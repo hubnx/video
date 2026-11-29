@@ -1,8 +1,8 @@
 /**
  * Checks that a released Windows or Linux copy updates itself to the next release (electron/updates.ts), the whole
  * way, with the releases' own files: the older installed as a person installs it (.github/workflows/update-check.yml
- * does that, then runs this), the newer's feed and files served here as the website serves them, byte ranges too, so
- * the updater can download only what changed, as it does from CloudFront. The older copy opens behind, reading updates
+ * does that, then runs this), the newer's feed and files served here as the website serves them (a single byte range
+ * too, as CloudFront answers one). The older copy opens behind, reading updates
  * from here (VIDEO_UPDATE_FEED); its notice must say the newer is ready; Restart now; then the newer must be in the
  * older's place and open: on Windows the same program at the newer version, on Linux the newer AppImage under its own
  * name in the older's folder, the older gone. The Mac's is scripts/check-update.ts. The result is one
@@ -50,6 +50,17 @@ function windowsVersion(file: string): string {
 /** Windows' paths are the same in any case. */
 const samePath = (one: string, other: string) =>
   process.platform === "win32" ? path.resolve(one).toLowerCase() === path.resolve(other).toLowerCase() : path.resolve(one) === path.resolve(other);
+
+/** Every process of the app's, for a failure's report. */
+function processes(): string {
+  try {
+    return process.platform === "win32"
+      ? powershell(`Get-CimInstance Win32_Process -Filter "Name='${INSTALLED_NAME}.exe' OR Name LIKE 'hubnx-Video-Setup%'" | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)" }`)
+      : execFileSync("sh", ["-c", `ps -eo pid,ppid,etimes,args | grep -E 'mount_|AppImage|${INSTALLED_NAME}' | grep -v grep`], { encoding: "utf8" }).trim();
+  } catch {
+    return "(none)";
+  }
+}
 
 /** The app's main processes open now: each one's program and version. Chromium's helpers (--type=…) aren't the app. */
 function appsOpen(): { pid: number; program: string; version: string }[] {
@@ -120,10 +131,15 @@ let olderOpen = true;
 older.on("close", () => {
   olderOpen = false;
 });
+let olderVersion = "";
+/** Whether the older app has quit. On Linux, by its own process: the AppImage's runtime, the process started here,
+ * goes on serving the mounted contents while anything still uses them, and outlived the app on GitHub's Ubuntu
+ * (2026-11-29) while the newer copy it opened ran. */
+const olderQuit = () => (process.platform === "linux" ? !appsOpen().some((app) => app.version === olderVersion) : !olderOpen);
 let result: Record<string, unknown> = {};
 try {
   const page = await older.firstWindow();
-  const olderVersion = await older.evaluate(({ app }) => app.getVersion());
+  olderVersion = await older.evaluate(({ app }) => app.getVersion());
   const notice = page.locator(".notice");
   const restart = notice.getByRole("button", { name: "Restart now" });
   await restart.or(notice.getByRole("button", { name: "Download it" })).waitFor({ timeout: 10 * 60_000 });
@@ -134,7 +150,7 @@ try {
   await restart.click().catch((error: unknown) => {
     if (!/closed|Target/i.test(String(error))) throw error;
   });
-  await waitFor("the older copy to quit", 120, () => !olderOpen);
+  await waitFor("the older copy to quit", 120, olderQuit);
 
   let placed: string;
   if (process.platform === "win32") {
@@ -157,13 +173,14 @@ try {
   result = { system: target, from: olderVersion, to: newer, noticeAfter, updatedIn: seconds(), differential: requests.some((line) => line.endsWith(" 206")), passed: true };
 } catch (error) {
   result = { system: target, to: newer, failed: String(error), passed: false };
+  console.log(`the app's processes:\n${processes()}`);
   throw error;
 } finally {
   console.log(`served: ${requests.join(", ") || "nothing"}`);
   console.log(`UPDATE_CHECK_RESULT ${JSON.stringify(result)}`);
-  // Only the older copy while it's still open: closing it later could end the installer it started (Windows ends a
-  // program's whole tree).
-  if (olderOpen) await older.close().catch(() => undefined);
+  // The older only while it's still the app: closing it later could end the installer it started (Windows ends a
+  // program's whole tree), and on Linux would wait on its runtime until the newer quits.
+  if (!olderQuit()) await Promise.race([older.close().catch(() => undefined), sleep(15_000)]);
   for (const app of appsOpen()) {
     try {
       process.kill(app.pid);
@@ -171,5 +188,13 @@ try {
       // gone already
     }
   }
+  if (process.platform === "linux") {
+    try {
+      process.kill(olderPid); // the runtime, once nothing uses its mount
+    } catch {
+      // gone already
+    }
+  }
   server.close();
+  process.exit(result.passed ? 0 : 1); // never waiting on Playwright's link to a copy that's gone
 }
