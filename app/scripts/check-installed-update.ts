@@ -186,7 +186,7 @@ try {
   await waitFor(`${newer} open`, 120, newerOpen);
   await sleep(10_000); // still open: a second copy that loses the single-instance lock quits at once
   if (!newerOpen()) throw new Error(`UPDATE_CLOSED_AFTER_RESTART: ${newer} opened, then quit`);
-  result = { system: target, from: olderVersion, to: newer, noticeAfter, updatedIn: seconds(), differential: requests.some((line) => line.endsWith(" 206")), passed: true };
+  result = { system: target, from: olderVersion, to: newer, noticeAfter, updatedIn: seconds(), rangeRequests: requests.filter((line) => line.endsWith(" 206")).length, passed: true };
 } catch (error) {
   result = { system: target, to: newer, failed: String(error), passed: false };
   console.log(`the app's processes:\n${processes()}\nseen as the app: ${JSON.stringify(appsOpen())}`);
