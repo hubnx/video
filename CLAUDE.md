@@ -91,6 +91,12 @@ Dependencies point one way: window → preload → main process → FFmpeg.
   run starts bills at least a minute, even one that skips its steps.
 - **A `DOMException` crosses the preload bridge as an empty object** (WebCodecs' errors are DOMExceptions): the window
   describes its own errors (`src/problems.ts`) and the bridge carries only text.
+- **An AppImage's runtime outlives its app** (the static runtime, `toolsets.appimage` 1.0.3): the process a check starts
+  is the runtime, which goes on serving the mounted contents while anything uses them, so it can run on after the app
+  quits. A check watches the app's own process inside the mount (`scripts/check-installed-update.ts`), and never waits
+  on Playwright closing the runtime (it hung a GitHub job for 37 minutes, 2026-11-29).
+- **GitHub's Ubuntu 24.04 has a stock desktop's rule** `kernel.apparmor_restrict_unprivileged_userns=1`, and the AppImage
+  opens under it with its sandbox (the update check's `SANDBOX_PROBE`, 2026-11-29).
 - **Electron refuses a native add-on's own memory** ("External buffers are not allowed"): sherpa-onnx's `readWave` and
   `Vad.front(true)` hand it over, so the transcriber reads the WAV itself and asks for copies (`front(false)`).
 
