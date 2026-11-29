@@ -1,0 +1,123 @@
+# Before a release reaches installed copies: the last release, installed as a person installs it on GitHub's Windows
+# (its installer) and Ubuntu (its AppImage, the Linux download that updates itself), updates itself to this release
+# from this release's own feed and files, served on the machine as the website serves them
+# (app/scripts/check-installed-update.ts). Both releases' files come from GitHub Releases, never the website (whose
+# downloads would count: ops' Traps). The Mac's update is checked on the owner's Mac (scripts/check-update.ts). Each
+# run's result is its log's UPDATE_CHECK_RESULT line. Ubuntu also records whether the older AppImage opens under a stock
+# Ubuntu desktop's rule against unprivileged user namespaces (SANDBOX_PROBE), which GitHub's machines don't set.
+# Started by hand:
+#   gh workflow run update-check.yml -f from=v1.0.0 -f to=v1.0.1
+name: Update check
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: The release installed first, such as v1.0.0
+        required: true
+      to:
+        description: The release it updates to (its feed and files are on it), such as v1.0.1
+        required: true
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  FROM: ${{ inputs.from }}
+  TO: ${{ inputs.to }}
+  ELECTRON_SKIP_BINARY_DOWNLOAD: "1" # the check runs the installed app, never Electron from node_modules
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: The releases asked for
+        run: |
+          for tag in "$FROM" "$TO"; do [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a release tag: $tag"; exit 1; }; done
+          echo "OLDER=${FROM#v}" >> "$GITHUB_ENV"
+          echo "NEWER=${TO#v}" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: The check's own packages
+        working-directory: app
+        run: corepack enable && corepack prepare pnpm@12.15.0 --activate && pnpm install --frozen-lockfile
+
+      - name: Both releases' files
+        run: |
+          get() { gh release download "$1" -R "$GITHUB_REPOSITORY" -p "$2" -D "$3"; }
+          if [ "${{ runner.os }}" = Windows ]; then
+            get "$FROM" "hubnx-Video-Setup-$OLDER.exe" "$RUNNER_TEMP/older"
+            # The older's blockmap too, as the website keeps it: the updater downloads only the blocks that changed.
+            for name in "hubnx-Video-Setup-$NEWER.exe" "hubnx-Video-Setup-$NEWER.exe.blockmap" latest.yml; do get "$TO" "$name" "$RUNNER_TEMP/newer"; done
+            get "$FROM" "hubnx-Video-Setup-$OLDER.exe.blockmap" "$RUNNER_TEMP/newer"
+          else
+            get "$FROM" "hubnx-Video-$OLDER-x86_64.AppImage" "$RUNNER_TEMP/older"
+            for name in "hubnx-Video-$NEWER-x86_64.AppImage" latest-linux.yml; do get "$TO" "$name" "$RUNNER_TEMP/newer"; done
+          fi
+          ls -la "$RUNNER_TEMP/older" "$RUNNER_TEMP/newer"
+
+      - name: Install the older (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem "$env:RUNNER_TEMP\older\*.exe" | Select-Object -First 1
+          Start-Process -Wait -FilePath $setup.FullName -ArgumentList '/S'
+          $program = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter hubnx-video.exe | Select-Object -First 1
+          if (-not $program) { throw "INSTALL_FAILED: no hubnx-video.exe under $env:LOCALAPPDATA\Programs" }
+          "PROGRAM=$($program.FullName)" >> $env:GITHUB_ENV
+
+      # What the .deb names as its dependencies (app/scripts/package.ts › deb), which an AppImage expects of a desktop;
+      # FUSE 3, which mounts it; a virtual screen.
+      - name: The older AppImage, as a person keeps it (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb fuse3 libgtk-3-0t64 libnotify4 libnss3 libxss1 libxtst6 xdg-utils \
+            libatspi2.0-0t64 libuuid1 libsecret-1-0 libasound2t64 libgbm1
+          image="$RUNNER_TEMP/older/hubnx-Video-$OLDER-x86_64.AppImage"
+          chmod +x "$image"
+          echo "PROGRAM=$image" >> "$GITHUB_ENV"
+
+      # A stock Ubuntu 24.04 desktop sets kernel.apparmor_restrict_unprivileged_userns=1, under which Chromium's sandbox
+      # may refuse to start from an AppImage. Recorded, never the verdict.
+      - name: Does the AppImage open under a stock desktop's rule? (Ubuntu)
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        run: |
+          before=$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo unset)
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1 >/dev/null
+          set +e
+          VIDEO_BEHIND=1 VIDEO_CHECK_DATA="$RUNNER_TEMP/probe-data" timeout 30 xvfb-run -a "$PROGRAM" > "$RUNNER_TEMP/probe.txt" 2>&1
+          code=$?
+          set -e
+          if [ "$code" = 124 ]; then opened=yes; else opened=no; fi # still running at 30 s: it opened
+          echo "SANDBOX_PROBE runner-had=$before opened=$opened exit=$code"
+          grep -i -m3 -E "sandbox|namespace|FATAL" "$RUNNER_TEMP/probe.txt" || true
+          pkill -f '/tmp/\.mount_' || true
+
+      - name: The update
+        working-directory: app
+        run: |
+          check=(pnpm exec node scripts/check-installed-update.ts --program "$PROGRAM" --serve "$RUNNER_TEMP/newer" --version "$NEWER")
+          if [ "${{ runner.os }}" = Linux ]; then
+            # As GitHub's machines have it, so both copies keep their sandbox (the probe above tried the stock rule).
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null
+            xvfb-run -a --server-args="-screen 0 1920x1080x24" "${check[@]}"
+          else
+            "${check[@]}"
+          fi
