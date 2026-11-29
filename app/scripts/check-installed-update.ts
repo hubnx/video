@@ -85,9 +85,20 @@ function appsOpen(): { pid: number; program: string; version: string }[] {
       const mount = path.dirname(args[0]!);
       const entry = readdirSync(mount).find((name) => name.endsWith(".desktop"));
       const version = entry ? readFileSync(path.join(mount, entry), "utf8").match(/^X-AppImage-Version=(.+)$/m)?.[1] ?? "" : "";
-      return [{ pid: Number(pid), program: readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").find((line) => line.startsWith("APPIMAGE="))?.slice(9) ?? "", version }];
+      return [{ pid: Number(pid), program: mount, version }];
     } catch {
       return []; // gone while being looked at
+    }
+  });
+}
+
+/** Whether an AppImage file's own runtime is running: what serves its mounted contents to the app inside. */
+function imageRunning(image: string): boolean {
+  return readdirSync("/proc").filter((name) => /^\d+$/.test(name)).some((pid) => {
+    try {
+      return readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0")[0] === image;
+    } catch {
+      return false;
     }
   });
 }
@@ -166,14 +177,19 @@ try {
     if (sha512 !== value("sha512")) throw new Error(`UPDATE_FILE_WRONG: ${placed} isn't the feed's ${value("path")}`);
     if ((statSync(placed).mode & 0o111) === 0) throw new Error(`UPDATE_NOT_EXECUTABLE: ${placed}`);
   }
-  const newerOpen = () => appsOpen().some((app) => app.version === newer && app.pid !== olderPid && samePath(app.program, placed));
+  // Windows: the program in the older's place, at the newer version. Linux: the newer AppImage's runtime, and an app
+  // inside a mount at the newer version (matching the app to its file through its environment failed on GitHub's
+  // Ubuntu, 2026-11-29, with the newer open).
+  const newerOpen = () => process.platform === "win32"
+    ? appsOpen().some((app) => app.version === newer && app.pid !== olderPid && samePath(app.program, placed))
+    : imageRunning(placed) && appsOpen().some((app) => app.version === newer);
   await waitFor(`${newer} open`, 120, newerOpen);
   await sleep(10_000); // still open: a second copy that loses the single-instance lock quits at once
   if (!newerOpen()) throw new Error(`UPDATE_CLOSED_AFTER_RESTART: ${newer} opened, then quit`);
   result = { system: target, from: olderVersion, to: newer, noticeAfter, updatedIn: seconds(), differential: requests.some((line) => line.endsWith(" 206")), passed: true };
 } catch (error) {
   result = { system: target, to: newer, failed: String(error), passed: false };
-  console.log(`the app's processes:\n${processes()}`);
+  console.log(`the app's processes:\n${processes()}\nseen as the app: ${JSON.stringify(appsOpen())}`);
   throw error;
 } finally {
   console.log(`served: ${requests.join(", ") || "nothing"}`);
