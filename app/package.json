@@ -22,7 +22,7 @@
     "check-package": "node scripts/check-package.ts"
   },
   "devDependencies": {
-    "@hubnx/web-parts": "github:hubnx/web-parts#cef9bda0dea2aa062fa609ffd4f04452368aba74",
+    "@hubnx/web-parts": "github:hubnx/web-parts#2637170f4d0c3333bc65e706f140d7406b32c573",
     "@mediapipe/tasks-vision": "1.2.3",
     "@types/node": "26.6.6",
     "electron": "45.2.1",
