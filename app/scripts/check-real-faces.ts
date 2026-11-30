@@ -3,20 +3,25 @@
  * followed). Each openly licensed clip in local/real-faces/clips/ (made by scripts/fetch-real-footage.ts, its sources
  * and licences in SOURCE.md there; never in git, never in a public picture) is opened in the app, run behind, with Short
  * on. Measured per clip: how often the
- * face finder saw a face (its kept faces.json), the face's usual height in the picture, and at eight moments whether
- * the 9:16 window holds the face it saw. Each clip also gets a picture of those eight moments, the window drawn in
- * yellow and the face found in red, for a person to judge what the numbers can't: a face the finder missed.
+ * face finder saw a face (its kept faces.json), the face's usual height in the picture, how often the speaker was
+ * found at all (a face, or a person where no face is: 1.1.1, shorts/track.ts), and at eight moments whether the 9:16
+ * window holds the speaker found. Each clip also gets a picture of those eight moments, the window drawn in yellow and
+ * the speaker found marked (a face in red, a face held in orange, a person's head as guessed in green), for a person
+ * to judge what the numbers can't: a speaker the finders missed.
  *
- *   pnpm build && TEST_FFMPEG=/usr/local/bin/ffmpeg pnpm exec node scripts/check-real-faces.ts
+ *   pnpm build && TEST_FFMPEG=/usr/local/bin/ffmpeg pnpm exec node scripts/check-real-faces.ts [clip]
+ *
+ * A clip's name (walking) checks that one alone, its app log left in video/local/app-data/logs/ to read.
  *
  * Into video/local/real-faces/results/ (replaced each run; its own folder, as the shorts check empties its own): the
  * <clip>-moments.png and results.json; one REAL_FACES_RESULT line on the console.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { _electron as electron, type Page } from "playwright-core";
 import { FACE_STEP_SECONDS } from "../src/shared/faces.ts";
+import { speakerTrack } from "../src/shorts/track.ts";
 import { appFolder, electronEnvironment, electronProgram, oursRunning, watchFrontmost } from "./start.ts";
 
 const stillBehind = watchFrontmost();
@@ -28,7 +33,8 @@ const maker = process.env.TEST_FFMPEG ?? "ffmpeg";
 const MOMENTS = 8;
 interface Box { x: number; y: number; width: number; height: number }
 
-const clips = existsSync(real) ? readdirSync(real).filter((name) => name.endsWith(".mp4")).sort() : [];
+const only = process.argv[2];
+const clips = existsSync(real) ? readdirSync(real).filter((name) => name.endsWith(".mp4") && (!only || name === `${only}.mp4`)).sort() : [];
 if (!clips.length) throw new Error(`REAL_FACES_NO_CLIPS: none in ${real}`);
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -47,8 +53,8 @@ async function viewAt(page: Page, seconds: number): Promise<{ left: number; widt
   return view ? (JSON.parse(view) as { left: number; width: number }) : null;
 }
 
-/** The faces kept for the clip open now: the only clip folder, as each clip starts from an empty data folder. */
-function keptFaces(): { samples: Box[][] } {
+/** The faces and people kept for the clip open now: the only clip folder, as each clip starts from an empty data folder. */
+function keptFaces(): { samples: Box[][]; people: Box[][] } {
   const folder = path.join(appData, "clips");
   const file = readdirSync(folder).map((id) => path.join(folder, id, "faces.json")).find(existsSync);
   if (!file) throw new Error("REAL_FACES_NONE_KEPT");
@@ -79,23 +85,27 @@ for (const name of clips) {
     const search = await page.locator(".shorts-status").getAttribute("data-search");
     const status = (await page.locator(".shorts-status").textContent()) ?? "";
     const searchSeconds = Math.round((Date.now() - started) / 100) / 10;
-    const samples = search === "found" ? keptFaces().samples : [];
+    // A failed search keeps the app's log beside the results: the next clip empties the data folder it's in.
+    if (search !== "found") copyFileSync(path.join(appData, "logs", "app.log"), path.join(out, `${clip}-app.log`));
+    const kept = search === "found" ? keptFaces() : { samples: [], people: [] };
+    const samples = kept.samples;
     const withFace = samples.filter((sample) => sample.length > 0);
     const heights = withFace.map((sample) => Math.max(...sample.map((box) => box.height))).sort((one, other) => one - other);
-    const moments: { at: number; window: { left: number; width: number } | null; face: Box | null; inside: boolean | null }[] = [];
+    const track = speakerTrack(kept.samples, kept.people);
+    const moments: { at: number; window: { left: number; width: number } | null; speaker: (typeof track)[number]; inside: boolean | null }[] = [];
     for (let index = 0; index < MOMENTS; index++) {
       const at = Math.round(((index + 0.5) * duration! / MOMENTS) * 10) / 10;
       const window = await viewAt(page, at);
-      const sample = samples[Math.min(samples.length - 1, Math.round(at / FACE_STEP_SECONDS))] ?? [];
-      const face = sample.length ? sample.reduce((largest, box) => (box.height > largest.height ? box : largest)) : null;
-      const centre = face ? face.x + face.width / 2 : null;
-      moments.push({ at, window, face, inside: window && centre !== null ? centre >= window.left && centre <= window.left + window.width : null });
+      const speaker = track[Math.min(track.length - 1, Math.round(at / FACE_STEP_SECONDS))] ?? null;
+      moments.push({ at, window, speaker, inside: window && speaker ? speaker.x >= window.left && speaker.x <= window.left + window.width : null });
     }
-    // The picture: each moment's frame from the file, the window in yellow and the face found in red, 4 × 2.
+    // The picture: each moment's frame from the file, the window in yellow and the speaker found marked, 4 × 2.
+    const COLOURS = { face: "red", held: "orange", person: "lime" };
     const tiles = moments.map((moment, index) => {
       const tile = path.join(out, `${clip}-${index}.png`);
+      const mark = moment.speaker && { size: moment.speaker.height * height!, x: moment.speaker.x * width!, y: moment.speaker.y * height! };
       const boxes = [moment.window ? `drawbox=x=${Math.round(moment.window.left * width!)}:y=0:w=${Math.round(moment.window.width * width!)}:h=ih:color=yellow@0.9:t=6` : "",
-        moment.face ? `drawbox=x=${Math.round(moment.face.x * width!)}:y=${Math.round(moment.face.y * height!)}:w=${Math.round(moment.face.width * width!)}:h=${Math.round(moment.face.height * height!)}:color=red@0.9:t=4` : ""]
+        mark ? `drawbox=x=${Math.round(mark.x - mark.size / 2)}:y=${Math.round(mark.y - mark.size / 2)}:w=${Math.round(mark.size)}:h=${Math.round(mark.size)}:color=${COLOURS[moment.speaker!.found]}@0.9:t=4` : ""]
         .filter(Boolean).join(",");
       execFileSync(maker, ["-hide_banner", "-loglevel", "error", "-y", "-ss", String(moment.at), "-i", file, "-frames:v", "1",
         "-vf", `${boxes ? `${boxes},` : ""}scale=640:-2`, tile]);
@@ -110,8 +120,10 @@ for (const name of clips) {
       seconds: Math.round(duration!), size: `${width}×${height}`, search, status, searchSeconds,
       faceSeen: samples.length ? Math.round((withFace.length / samples.length) * 100) / 100 : 0,
       faceHeight: heights.length ? Math.round(heights[Math.floor(heights.length / 2)]! * 100) / 100 : null,
+      speakerFound: track.length ? Math.round((track.filter(Boolean).length / track.length) * 100) / 100 : 0,
+      byPerson: track.length ? Math.round((track.filter((point) => point?.found === "person").length / track.length) * 100) / 100 : 0,
       severalFaces: withFace.length ? Math.round((withFace.filter((sample) => sample.length > 1).length / withFace.length) * 100) / 100 : 0,
-      windowHoldsFace: `${judged.filter((moment) => moment.inside).length} of ${judged.length}`,
+      windowHoldsSpeaker: `${judged.filter((moment) => moment.inside).length} of ${judged.length}`,
     };
     console.log(`${clip}: ${JSON.stringify(results[clip])}`);
   } catch (error) {

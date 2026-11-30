@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { ClipEditor } from "../src/edit/clip-editor.ts";
-import { FACE_DETECTOR, FACE_STEP_SECONDS, type ClipFaces, type FaceBox } from "../src/shared/faces.ts";
+import { SPEAKER_FINDERS, FACE_STEP_SECONDS, type ClipFaces, type Box } from "../src/shared/faces.ts";
 import { flicksOf, type Flicks } from "../src/shared/time.ts";
 import type { SoundMap } from "../src/shared/transcript.ts";
 
@@ -25,8 +25,9 @@ function sound(): SoundMap {
   return { levels, voice };
 }
 
-const FACES: ClipFaces = { detector: FACE_DETECTOR,
-  samples: Array.from({ length: SECONDS / FACE_STEP_SECONDS + 1 }, (): FaceBox[] => [{ x: 0.55, y: 0.25, width: 0.1, height: 0.15 }]) };
+const FACES: ClipFaces = { detector: SPEAKER_FINDERS,
+  samples: Array.from({ length: SECONDS / FACE_STEP_SECONDS + 1 }, (): Box[] => [{ x: 0.55, y: 0.25, width: 0.1, height: 0.15 }]),
+  people: Array.from({ length: SECONDS / FACE_STEP_SECONDS + 1 }, (): Box[] => []) };
 
 function editor({ faces = true } = {}): ClipEditor {
   const made = new ClipEditor("c", flicksOf(SECONDS), null);

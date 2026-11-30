@@ -13,7 +13,7 @@
  *     cropped at the placed window, not at the followed one (SSIM).
  *   - A talk clip exported as a short: 1080 × 1920, the flash and the beep within a frame, captions in the lower third.
  *   - The window never reaches the web: no request got past its CSP to the main process's lock (MediaPipe's usage
- *     pings to Google, src/shorts/face-finder.ts), each refusal named in the app's log.
+ *     pings to Google, src/shorts/finders.ts), each refusal named in the app's log.
  * Into video/local/shorts-check/, replaced each run but for downloads/ (the model and the portrait). Needs a full
  * FFmpeg (TEST_FFMPEG or `ffmpeg`) and macOS's `say` for the talk.
  *

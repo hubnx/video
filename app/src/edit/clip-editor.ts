@@ -135,9 +135,9 @@ export class ClipEditor {
     this.changed();
   }
 
-  /** The faces found in the clip: the speaker's track, which shorts follow and smooth cuts punch in on. */
+  /** The faces and people found in the clip: the speaker's track, which shorts follow and smooth cuts punch in on. */
   setFaces(faces: ClipFaces): void {
-    this.speaker = speakerTrack(faces.samples);
+    this.speaker = speakerTrack(faces.samples, faces.people);
     this.changed();
   }
 

@@ -78,10 +78,10 @@ export const words = {
     finding: (percent: number) => `Finding the speaker… ${percent}%`,
     // Each says how to place the frame by hand (shorts/frame-drag.ts): the answer to a face missed or the wrong one
     // followed.
-    noFace: "No face found. Drag the picture to place the frame.",
+    noOne: "No one found. Drag the picture to place the frame.",
     failed: "The speaker couldn't be found. Drag the picture to place the frame.",
-    // Two or more faces in much of the clip: the frame follows the largest (shorts/track.ts), and says so.
-    larger: "Following the larger face. Drag the picture to move the frame.",
+    // Two or more faces or people in much of the clip: the frame follows one (shorts/track.ts), and says so.
+    several: "Following one of several people. Drag the picture to move the frame.",
     following: "Drag the picture to move the frame.",
     placeTitle: "Drag to move the 9:16 frame for this piece",
     job: "Finding the speaker for shorts",
