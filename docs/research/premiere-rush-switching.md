@@ -93,6 +93,8 @@ what hubnx Video doesn't have yet (titles, transitions, several tracks, a phone 
 (Premiere for Adobe's ecosystem and Rush projects, Resolve for professional editing, iMovie for a free Mac editor with
 titles).
 
-**Before it goes live with 1.1:** read Adobe's plans page and Rush's end-of-life page in a browser and check the
-$22.99 a month and the dates against them (both came from search snippets: Adobe's pages refuse automated reading), and
-check each linked page still says what the page claims. The page is `site/premiere-rush-alternative/`.
+**Checked again 2026-11-29, before 1.1:** Adobe's plans page refuses headless Chrome too ("Access Denied"), so the price
+is from search: $22.99 a month is Premiere's yearly plan billed monthly (month to month about $34.49), so the page now
+says "on a yearly plan". The dates (downloads stopped 2025-09-30, support and the Creative Cloud app ended 2026-09-30,
+installed copies "may no longer function") match Adobe's own end-of-life page and its community announcement, as search
+snippets show them. The page is `site/premiere-rush-alternative/`.
