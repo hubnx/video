@@ -197,7 +197,7 @@ for (const clip of TEST_CLIPS) {
     await openClip(app, page, talk);
     await page.getByRole("button", { name: /^Clean up/ }).waitFor({ timeout: 10 * 60_000 }); // the captions are made
     await page.getByRole("button", { name: "Export", exact: true }).first().click();
-    await page.getByRole("radio", { name: "Shorts" }).click();
+    await page.getByRole("radio", { name: "Short (9:16)" }).click();
     await app.evaluate(({ dialog }, chosen) => {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: chosen });
     }, exported);

@@ -82,8 +82,8 @@ try {
   await page.locator("dialog.export[open]").waitFor();
   await app.evaluate(({ dialog }, chosen) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: chosen });
-  }, path.join(out, "talk-edited.mp4"));
-  await page.getByRole("radio", { name: "YouTube" }).click();
+  }, path.join(out, "talk-short.mp4"));
+  await page.getByRole("radio", { name: "Short (9:16)" }).click();
   await page.getByRole("button", { name: "Change…" }).click();
   await page.waitForTimeout(2500);
   mark("exporting");

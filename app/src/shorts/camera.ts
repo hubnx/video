@@ -4,8 +4,10 @@
  * middle third. When the face leaves that, the window moves to centre it again, along a critically damped spring: no
  * overshoot, settled in about 0.6 s. A camera chasing every head movement is the first complaint about other apps'
  * auto-reframe. Each stretch of the edit starts with the window already on the speaker, as a new shot does, so a cut
- * never shows a pan catching up. With no speaker, the window eases back to the middle. Pure; derived again from the
- * faces whenever the edit changes, as it costs a few milliseconds for an hour.
+ * never shows a pan catching up. With no speaker seen (turned to a slide, looking down), the window holds where the
+ * speaker last was, as an operator would, rather than drifting to the middle and back (gate 3, 2026-11-29); a clip with
+ * no face at all stays in the middle. Pure; derived again from the faces whenever the edit changes, as it costs a few
+ * milliseconds for an hour.
  */
 import { FACE_STEP_SECONDS } from "../shared/faces.ts";
 import type { SpeakerPoint } from "./track.ts";
@@ -27,21 +29,32 @@ export function cameraPath(track: readonly (SpeakerPoint | null)[], stretches: r
   const lowest = width / 2;
   const highest = 1 - width / 2;
   const inside = (centre: number) => Math.min(Math.max(centre, lowest), highest);
-  const speakerAt = (seconds: number) => track[Math.min(track.length - 1, Math.floor(seconds / FACE_STEP_SECONDS + 1e-6))] ?? null;
+  const indexAt = (seconds: number) => Math.max(0, Math.min(track.length - 1, Math.floor(seconds / FACE_STEP_SECONDS + 1e-6)));
+  const speakerAt = (seconds: number) => track[indexAt(seconds)] ?? null;
+  // Where the speaker was last seen at or before each sample, else first seen after it: where a stretch starts when its
+  // first moment has no face. Worked out once, so a long edit's many stretches cost one pass.
+  const known = new Float32Array(track.length).fill(Number.NaN);
+  let last = Number.NaN;
+  for (let index = 0; index < track.length; index++) known[index] = last = track[index]?.x ?? last;
+  let next = Number.NaN;
+  for (let index = track.length - 1; index >= 0; index--) {
+    if (track[index]) next = track[index]!.x;
+    else if (Number.isNaN(known[index]!)) known[index] = next;
+  }
+  const knownAt = (seconds: number) => (track.length ? known[indexAt(seconds)]! : Number.NaN);
   const decay = Math.exp(-SETTLE_RATE * CAMERA_STEP_SECONDS);
   return {
     stretches: stretches.map(({ from, to }) => {
       const steps = Math.max(1, Math.ceil((to - from) / CAMERA_STEP_SECONDS) + 1);
       const centres = new Float32Array(steps);
-      const first = speakerAt(from);
-      let at = inside(first ? first.x : 0.5);
+      const first = knownAt(from);
+      let at = inside(Number.isNaN(first) ? 0.5 : first);
       let speed = 0;
       let goal = at;
       for (let step = 0; step < steps; step++) {
         centres[step] = at;
         const speaker = speakerAt(from + step * CAMERA_STEP_SECONDS);
-        if (!speaker) goal = inside(0.5);
-        else if (Math.abs(speaker.x - at) > width / 6) goal = inside(speaker.x);
+        if (speaker && Math.abs(speaker.x - at) > width / 6) goal = inside(speaker.x); // no speaker: the goal holds
         // One step of the critically damped spring, solved exactly, so the step's size never makes it ring.
         const offset = at - goal;
         const pull = speed + SETTLE_RATE * offset;

@@ -118,9 +118,16 @@ if (!failure) {
     });
     await page.waitForTimeout(500);
     await shoot(talking, page, "9-short");
+    // A punch-in selected on the timeline's strip: its outline, Remove punch-in, and the line explaining the strip.
+    const strip = await page.locator(".timeline-canvas").boundingBox();
+    for (let share = 0.05; strip && share < 1 && !(await page.getByRole("button", { name: "Remove punch-in" }).isVisible()); share += 0.04) {
+      await page.mouse.click(strip.x + strip.width * share, strip.y + 9);
+    }
+    if (!(await page.getByRole("button", { name: "Remove punch-in" }).isVisible())) throw new Error("SCREENS_NO_PUNCH_IN: none could be selected");
+    await shoot(talking, page, "9-punch-in");
     await page.getByRole("button", { name: "Export", exact: true }).click();
     await page.locator("dialog.export[open]").waitFor();
-    await page.getByRole("radio", { name: "Shorts" }).click();
+    await page.getByRole("radio", { name: "Short (9:16)" }).click();
     await shoot(talking, page, "9-short-export");
   } catch (error) {
     failure = error;

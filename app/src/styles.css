@@ -418,11 +418,29 @@ button:disabled {
   margin-top: 12px;
 }
 
+.timeline-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.timeline-tools button {
+  padding: 4px 12px;
+  font-size: 0.9rem;
+}
+
+.timeline-hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 .timeline-canvas {
   --timeline-wave: var(--line-strong);
   display: block;
   width: 100%;
-  height: 48px;
+  height: 52px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface);
@@ -449,6 +467,16 @@ button:disabled {
   aspect-ratio: 16 / 9;
   border-radius: var(--radius);
   background: #000;
+}
+
+/* Side by side, the picture gives up height before the timeline's tools fall below the window (gate 3, 2026-11-29:
+   at 1280 × 800, Split and Delete piece sat under the fold). It keeps the column's width, so every edge still lines up,
+   and the compositor fits the picture inside with black bars. 400 px: the header, title, controls, captions row,
+   timeline and its tools. */
+@media (min-width: 901px) {
+  .preview-canvas {
+    max-height: max(240px, calc(100vh - 400px));
+  }
 }
 
 .preview-controls {

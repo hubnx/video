@@ -75,10 +75,26 @@ describe("the camera path", () => {
     expect(cameraAt(path, 5)).toBeCloseTo(0.8, 5);
   });
 
-  it("eases to the middle with no speaker, and keeps the window inside the picture", () => {
-    const path = cameraPath([...still(0.99, 1), ...Array.from({ length: samplesFor(4) }, () => null)], [{ from: 0, to: 5 }], width);
+  const gone = (seconds: number) => Array.from({ length: samplesFor(seconds) }, () => null);
+
+  it("holds where the speaker was while no face is seen (turned to a slide), and keeps the window inside the picture", () => {
+    const path = cameraPath([...still(0.99, 1), ...gone(4)], [{ from: 0, to: 5 }], width);
     expect(cameraAt(path, 0)).toBeCloseTo(1 - width / 2);
-    expect(cameraAt(path, 4.9)).toBeCloseTo(0.5, 2);
+    expect(cameraAt(path, 4.9)).toBeCloseTo(1 - width / 2);
+  });
+
+  it("starts a stretch whose first moment has no face where the speaker was last seen, else first seen after", () => {
+    const track = [...still(0.25, 2), ...gone(3), ...still(0.75, 3)];
+    const path = cameraPath(track, [{ from: 3, to: 4 }], width);
+    expect(cameraAt(path, 3)).toBeCloseTo(0.25, 5);
+    const later = cameraPath([...gone(2), ...still(0.7, 2)], [{ from: 0, to: 1 }], width);
+    expect(cameraAt(later, 0)).toBeCloseTo(0.7, 5);
+  });
+
+  it("stays in the middle when no face is ever seen", () => {
+    const path = cameraPath(gone(5), [{ from: 0, to: 5 }], width);
+    expect(cameraAt(path, 0)).toBeCloseTo(0.5);
+    expect(cameraAt(path, 4.9)).toBeCloseTo(0.5);
   });
 });
 

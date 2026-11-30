@@ -64,8 +64,10 @@ export function cleanupPanel(editor: ClipEditor, search: () => SearchState): { e
     const found = search();
     smoothCuts.checked = editor.smoothCuts;
     smoothCuts.disabled = found.state !== "found" || !found.anyFace;
-    smoothCutsWaiting.textContent = found.state === "finding" ? words.cleanup.smoothCutsWaiting(Math.round(found.fraction * 100))
-      : found.state === "failed" || (found.state === "found" && !found.anyFace) ? words.cleanup.smoothCutsNoFace : "";
+    // Greyed out never without a reason beside it (gate 3): waiting for the captions, finding, or no face.
+    smoothCutsWaiting.textContent = found.state === "waiting" ? words.cleanup.smoothCutsAfterCaptions
+      : found.state === "finding" ? words.cleanup.smoothCutsWaiting(Math.round(found.fraction * 100))
+        : found.state === "failed" || (found.state === "found" && !found.anyFace) ? words.cleanup.smoothCutsNoFace : "";
     punchIns.textContent = editor.smoothCuts && found.state === "found" && found.anyFace
       ? words.cleanup.punchIns(editor.zooms.length, editor.edit.removed.length > 0) : "";
   };

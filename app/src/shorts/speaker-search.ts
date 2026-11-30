@@ -11,8 +11,12 @@ import { findFaces } from "./find-faces.ts";
 export type SearchState =
   | { state: "waiting" }
   | { state: "finding"; fraction: number }
-  | { state: "found"; anyFace: boolean }
+  // `severalFaces`: two or more faces in at least a fifth of the samples with any, so the switch can say which it follows.
+  | { state: "found"; anyFace: boolean; severalFaces: boolean }
   | { state: "failed" };
+
+/** The share of the samples with a face that must show two or more before the switch says it follows the larger. */
+const SEVERAL_SHARE = 0.2;
 
 export class SpeakerSearch {
   state: SearchState = { state: "waiting" };
@@ -73,7 +77,9 @@ export class SpeakerSearch {
   }
 
   private take(faces: ClipFaces): void {
-    this.state = { state: "found", anyFace: faces.samples.some((sample) => sample.length > 0) };
+    const withFaces = faces.samples.filter((sample) => sample.length > 0);
+    const several = withFaces.filter((sample) => sample.length > 1).length;
+    this.state = { state: "found", anyFace: withFaces.length > 0, severalFaces: withFaces.length > 0 && several >= withFaces.length * SEVERAL_SHARE };
     this.found(faces);
     this.changed();
   }
