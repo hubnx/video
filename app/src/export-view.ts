@@ -171,11 +171,13 @@ export function exportView(clip: Clip, editor: ClipEditor,
       // The edit as it is now, read once, so the picture, the sound and the captions file all agree.
       const segments = joinedSegments(editor.segments);
       if (segments.length === 0) throw new Error("EXPORT_NOTHING_LEFT");
-      // A short follows the speaker, so it waits for their face to have been looked for, with that progress shown.
+      // A short follows the speaker, so it waits for their face to have been looked for, with that progress shown
+      // only while the search is still going: a speaker already found says nothing.
       if (editor.shorts) {
-        status.textContent = words.export.findingSpeaker;
         await Promise.race([stopped, speaker((fraction) => {
-          if (!signal.aborted) bar.value = fraction;
+          if (signal.aborted) return;
+          status.textContent = words.export.findingSpeaker;
+          bar.value = fraction;
         })]);
       }
       const captionWords = editor.captionWords;
