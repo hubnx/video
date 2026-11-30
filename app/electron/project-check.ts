@@ -16,7 +16,9 @@ export function isEdit(value: unknown): value is Edit {
     && edit.removed.every((stretch) => isTime(stretch?.start) && isTime(stretch?.end) && stretch.start < stretch.end && REASONS.has(stretch.reason))
     && edit.splits.every(isTime)
     && Array.isArray(edit.zoomChanges) && edit.zoomChanges.every((change) => isTime(change?.at)
-      && (change.kind === "removed" || (change.kind === "shortened" && isTime(change.start) && isTime(change.end) && change.start < change.end)));
+      && (change.kind === "removed" || (change.kind === "shortened" && isTime(change.start) && isTime(change.end) && change.start < change.end)))
+    && Array.isArray(edit.framePlacements) && edit.framePlacements.every((placed) => isTime(placed?.from) && isTime(placed.to)
+      && placed.from < placed.to && typeof placed.centre === "number" && placed.centre >= 0 && placed.centre <= 1);
 }
 
 export function isChoices(value: unknown): value is Choices {

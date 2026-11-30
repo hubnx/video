@@ -9,7 +9,7 @@ import { ALL_FORMATS, Input, UrlSource } from "mediabunny";
 import { mediaAddress } from "./shared/app-api.ts";
 import type { Cut } from "./shared/cuts.ts";
 import { uprightSize, type Clip, type JobKind, type JobProgress } from "./shared/media.ts";
-import { flicksOf, secondsOf } from "./shared/time.ts";
+import { flicksOf, secondsOf, type Flicks } from "./shared/time.ts";
 import { captionLines, type TranscriptProgress, type Word } from "./shared/transcript.ts";
 import { element } from "./dom.ts";
 import { openFeedback } from "./feedback-view.ts";
@@ -18,7 +18,10 @@ import { cleanupPanel } from "./cleanup-panel.ts";
 import { ClipEditor } from "./edit/clip-editor.ts";
 import { joinedSegments } from "./edit/timeline.ts";
 import { CAPTION_STYLES, captionShape, type CaptionLook } from "./preview/captions.ts";
-import { framing } from "./shorts/framing.ts";
+import { frameDrag } from "./shorts/frame-drag.ts";
+import { framing, windowCentre, type FramingFacts } from "./shorts/framing.ts";
+import { withPlacement } from "./shorts/placements.ts";
+import { shortsWidth } from "./shorts/view.ts";
 import { SpeakerSearch } from "./shorts/speaker-search.ts";
 import type { Choices, Edit } from "./shared/project.ts";
 import { previewView, type Preview } from "./preview-view.ts";
@@ -90,6 +93,10 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
     statusText.textContent = left === null ? text : `${text} ${words.clip.timeLeft(left)}`;
     statusBar.value = fraction;
   };
+  /** What the preview frames: the edit as it is, or with a frame being dragged into place. */
+  const framingFacts = (placements = editor.edit.framePlacements): FramingFacts => ({ picture, shorts: editor.shorts, speaker: editor.speaker,
+    parts: joinedSegments(editor.segments), zooms: editor.zooms, placements });
+  const canPlaceFrame = () => editor.shorts && shortsWidth(picture.width, picture.height) < 1;
   /** Every view drawn again from the editor. */
   const showEdit = () => {
     transcript.render();
@@ -101,7 +108,9 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
     showSearch();
     const look: CaptionLook = editor.shorts ? "shorts" : "video";
     preview?.setCaptions(captionLines(editor.captionWords, captionShape(look)), editor.captionStyle, look);
-    preview?.setView(framing({ picture, shorts: editor.shorts, speaker: editor.speaker, parts: joinedSegments(editor.segments), zooms: editor.zooms }));
+    preview?.setView(framing(framingFacts()));
+    preview?.canvas.classList.toggle("can-place", canPlaceFrame());
+    if (preview) preview.canvas.title = canPlaceFrame() ? words.shorts.placeTitle : "";
     preview?.setSkips(editor.edit.removed.map((stretch) => ({ start: secondsOf(stretch.start), end: secondsOf(stretch.end) })));
   };
   editor.onChange(showEdit);
@@ -118,7 +127,7 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
       : found.state === "finding" ? words.shorts.finding(percent)
         : found.state === "failed" ? words.shorts.failed
           : found.state === "found" && !found.anyFace ? words.shorts.noFace
-            : found.state === "found" && found.severalFaces ? words.shorts.larger : "";
+            : found.state === "found" && found.severalFaces ? words.shorts.larger : words.shorts.following;
     facesRow.hidden = found.state === "waiting";
     facesRow.replaceChildren(element("span", { textContent: words.shorts.job }), element("span", { className: "job-state",
       textContent: found.state === "finding" ? `${percent}%` : found.state === "failed" ? words.clip.failed : words.clip.done }));
@@ -287,6 +296,26 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
     preview.onTime((seconds) => {
       transcript.at(seconds);
       timeline.at(seconds);
+    });
+    // The piece a drag places is the one playing when it was pressed, whatever the time does while dragging.
+    let placingAt: Flicks | null = null;
+    const shown = preview;
+    frameDrag(shown.canvas, {
+      picture,
+      begin: () => {
+        placingAt = flicksOf(shown.time);
+        if (!canPlaceFrame() || !editor.pieceAt(placingAt)) return null;
+        shown.pause();
+        return windowCentre(framingFacts())?.(shown.time) ?? null;
+      },
+      moving: (centre) => {
+        const piece = placingAt === null ? null : editor.pieceAt(placingAt);
+        if (piece) shown.setView(framing(framingFacts(withPlacement(editor.edit.framePlacements, piece.from, piece.to, centre))));
+      },
+      placed: (centre) => {
+        if (placingAt !== null) editor.placeFrame(placingAt, centre);
+      },
+      cancelled: showEdit,
     });
     previewPlace.replaceChildren(preview.element, captionControls, timeline.element);
     showEdit();

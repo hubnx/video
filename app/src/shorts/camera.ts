@@ -6,8 +6,9 @@
  * auto-reframe. Each stretch of the edit starts with the window already on the speaker, as a new shot does, so a cut
  * never shows a pan catching up. With no speaker seen (turned to a slide, looking down), the window holds where the
  * speaker last was, as an operator would, rather than drifting to the middle and back (gate 3, 2026-11-29); a clip with
- * no face at all stays in the middle. Pure; derived again from the faces whenever the edit changes, as it costs a few
- * milliseconds for an hour.
+ * no face at all stays in the middle. A stretch whose frame the person placed by hand (shorts/placements.ts) holds still
+ * where they put it. Pure; derived again from the faces whenever the edit changes, as it costs a few milliseconds for
+ * an hour.
  */
 import { FACE_STEP_SECONDS } from "../shared/faces.ts";
 import type { SpeakerPoint } from "./track.ts";
@@ -24,8 +25,9 @@ export interface CameraPath {
 }
 
 /** The path through `stretches` (the edit's kept stretches, seconds of the clip, in order), for a window `width` of the
- * picture's width wide. */
-export function cameraPath(track: readonly (SpeakerPoint | null)[], stretches: readonly { from: number; to: number }[], width: number): CameraPath {
+ * picture's width wide. A stretch with `placed` (a centre across the picture) was placed by hand and doesn't move. */
+export function cameraPath(track: readonly (SpeakerPoint | null)[], stretches: readonly { from: number; to: number; placed?: number }[],
+  width: number): CameraPath {
   const lowest = width / 2;
   const highest = 1 - width / 2;
   const inside = (centre: number) => Math.min(Math.max(centre, lowest), highest);
@@ -44,9 +46,10 @@ export function cameraPath(track: readonly (SpeakerPoint | null)[], stretches: r
   const knownAt = (seconds: number) => (track.length ? known[indexAt(seconds)]! : Number.NaN);
   const decay = Math.exp(-SETTLE_RATE * CAMERA_STEP_SECONDS);
   return {
-    stretches: stretches.map(({ from, to }) => {
+    stretches: stretches.map(({ from, to, placed }) => {
       const steps = Math.max(1, Math.ceil((to - from) / CAMERA_STEP_SECONDS) + 1);
       const centres = new Float32Array(steps);
+      if (placed !== undefined) return { from, to, centres: centres.fill(inside(placed)) };
       const first = knownAt(from);
       let at = inside(Number.isNaN(first) ? 0.5 : first);
       let speed = 0;

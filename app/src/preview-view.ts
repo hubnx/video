@@ -23,6 +23,8 @@ export function clockTime(seconds: number): string {
 
 export interface Preview {
   element: HTMLElement;
+  /** The picture, which a short's frame is dragged on (shorts/frame-drag.ts). */
+  canvas: HTMLCanvasElement;
   seek(seconds: number): void;
   /** The captions to draw, their style and look; an empty list draws none. */
   setCaptions(captions: readonly CaptionLine[], style: CaptionStyle, look: CaptionLook): void;
@@ -86,6 +88,7 @@ export async function previewView(address: string, duration: number): Promise<Pr
 
   return {
     element: element("div", { className: "preview" }, canvas, element("div", { className: "preview-controls" }, playButton, bar, time)),
+    canvas,
     seek: (seconds) => void player.seek(seconds),
     setCaptions,
     setView: (viewAt) => player.setView(viewAt),

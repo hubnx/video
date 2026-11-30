@@ -7,7 +7,7 @@ import type { ClipFacts } from "./media.ts";
 import type { Flicks } from "./time.ts";
 
 export const PROJECT_FORMAT = "hubnx-video-project";
-export const PROJECT_VERSION = 2;
+export const PROJECT_VERSION = 3;
 
 /** A stretch of a clip on the timeline: from `from` to `to` in the clip's own time (src/edit/timeline.ts edits them). */
 export interface Segment {
@@ -45,12 +45,21 @@ export interface Zoom {
  * applies. */
 export type ZoomChange = { at: Flicks; kind: "removed" } | { at: Flicks; kind: "shortened"; start: Flicks; end: Flicks };
 
-/** The edit (src/edit/timeline.ts): what's taken out of the clip, where it was split, and the person's changes to the
- * punch-ins (version 2). */
+/** A short's 9:16 window placed by hand over `from`–`to` of the clip (the piece of the edit it was placed on): its centre
+ * across the picture, a fraction of its width (shorts/placements.ts). */
+export interface FramePlacement {
+  from: Flicks;
+  to: Flicks;
+  centre: number;
+}
+
+/** The edit (src/edit/timeline.ts): what's taken out of the clip, where it was split, the person's changes to the
+ * punch-ins (version 2), and the frames they placed by hand (version 3). */
 export interface Edit {
   removed: Removed[];
   splits: Flicks[];
   zoomChanges: ZoomChange[];
+  framePlacements: FramePlacement[];
 }
 
 /** The person's choices for the clip, kept with the edit so a reopened project looks as they left it. */
@@ -87,6 +96,8 @@ const STEPS: Record<number, (project: Record<string, unknown>) => Record<string,
     edit: { ...(project.edit as object), zoomChanges: [] },
     choices: { ...(project.choices as object), shorts: false, smoothCuts: false },
   }),
+  // 1.1.1: no frames placed by hand yet.
+  2: (project) => ({ ...project, version: 3, edit: { ...(project.edit as object), framePlacements: [] } }),
 };
 
 /** A saved project, any version, as the current version; refuses what isn't a project, or one from a newer release. */

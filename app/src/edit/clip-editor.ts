@@ -10,6 +10,7 @@ import type { CaptionStyle } from "../preview/captions.ts";
 import type { Flicks } from "../shared/time.ts";
 import type { SoundMap, Word } from "../shared/transcript.ts";
 import { fillerCuts, isEnglish, isFiller, silenceProposals, type FillerCut, type Spacing } from "./cleanup.ts";
+import { placementAt, withoutStretch, withPlacement } from "../shorts/placements.ts";
 import { punchIns, type PunchIn } from "../shorts/smooth-cuts.ts";
 import { speakerTrack, type SpeakerPoint } from "../shorts/track.ts";
 import { History } from "./history.ts";
@@ -173,6 +174,37 @@ export class ClipEditor {
     this.history.change((edit) => {
       edit.zoomChanges = edit.zoomChanges.filter((change) => change.at !== at);
       edit.zoomChanges.push({ at, kind: "shortened", start: from as Flicks, end: to as Flicks });
+    });
+    this.changed();
+  }
+
+  /** The piece playing at a moment of the clip (what Split and the cuts make), or null where it's been taken out. */
+  pieceAt(clipTime: Flicks): Segment | null {
+    return this.segments.find((piece) => clipTime >= piece.from && clipTime < piece.to) ?? null;
+  }
+
+  /** Whether the short's frame was placed by hand at a moment of the clip. */
+  placedAt(clipTime: Flicks): boolean {
+    return placementAt(this.edit.framePlacements, clipTime) !== null;
+  }
+
+  /** The short's frame placed by hand at `centre` (across the picture, a fraction of its width) for the piece playing at
+   * `clipTime`, as one step. */
+  placeFrame(clipTime: Flicks, centre: number): void {
+    const piece = this.pieceAt(clipTime);
+    if (!piece) return;
+    this.history.change((edit) => {
+      edit.framePlacements = withPlacement(edit.framePlacements, piece.from, piece.to, centre);
+    });
+    this.changed();
+  }
+
+  /** The piece playing at `clipTime` framed by the face finder again, as one step. */
+  resetFrameAt(clipTime: Flicks): void {
+    const piece = this.pieceAt(clipTime);
+    if (!piece || !this.placedAt(clipTime)) return;
+    this.history.change((edit) => {
+      edit.framePlacements = withoutStretch(edit.framePlacements, piece.from, piece.to);
     });
     this.changed();
   }
