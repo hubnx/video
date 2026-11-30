@@ -76,10 +76,14 @@ export const words = {
   shorts: {
     switch: "Short (9:16)",
     finding: (percent: number) => `Finding the speaker… ${percent}%`,
-    noFace: "No face found, so the short stays centered.",
-    failed: "The speaker couldn't be found, so the short stays centered.",
+    // Each says how to place the frame by hand (shorts/frame-drag.ts): the answer to a face missed or the wrong one
+    // followed.
+    noFace: "No face found. Drag the picture to place the frame.",
+    failed: "The speaker couldn't be found. Drag the picture to place the frame.",
     // Two or more faces in much of the clip: the frame follows the largest (shorts/track.ts), and says so.
-    larger: "Following the larger face",
+    larger: "Following the larger face. Drag the picture to move the frame.",
+    following: "Drag the picture to move the frame.",
+    placeTitle: "Drag to move the 9:16 frame for this piece",
     job: "Finding the speaker for shorts",
   },
   cleanup: {
@@ -123,6 +127,8 @@ export const words = {
     deletePiece: "Delete piece",
     deletePieceTitle: "Delete the piece under the playhead (Delete)",
     removeZoom: "Remove punch-in",
+    resetFrame: "Reset frame",
+    resetFrameTitle: "Let the frame follow the face again in this piece",
     zooms: "Punch-ins, along the top: drag an end to shorten one, or click one to remove it.",
   },
   export: {

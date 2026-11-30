@@ -1,12 +1,18 @@
 /**
  * 1.1's shorts and smooth jump cuts, without a window (docs/design/1.1-shorts.md): the speaker followed through the
- * faces found, the 9:16 window's path, the views the compositor draws, and the punch-ins made at the cuts.
+ * faces found, the 9:16 window's path, the views the compositor draws, the punch-ins made at the cuts, and frames placed
+ * by hand (1.1.1).
  */
 import { describe, expect, it } from "vitest";
+import { isEdit } from "../electron/project-check.ts";
+import { ClipEditor } from "../src/edit/clip-editor.ts";
+import { emptyEdit } from "../src/edit/timeline.ts";
 import { FACE_STEP_SECONDS, facesFrom, FACE_DETECTOR, type FaceBox } from "../src/shared/faces.ts";
-import { migrate, PROJECT_FORMAT, type Segment } from "../src/shared/project.ts";
-import { flicksOf } from "../src/shared/time.ts";
+import { migrate, PROJECT_FORMAT, type FramePlacement, type Segment } from "../src/shared/project.ts";
+import { flicksOf, secondsOf } from "../src/shared/time.ts";
 import { cameraAt, cameraPath, CAMERA_STEP_SECONDS } from "../src/shorts/camera.ts";
+import { framing, windowCentre } from "../src/shorts/framing.ts";
+import { placementAt, withoutStretch, withPlacement } from "../src/shorts/placements.ts";
 import { PUNCH_IN, punchIns } from "../src/shorts/smooth-cuts.ts";
 import { HOLD_SECONDS, speakerTrack, type SpeakerPoint } from "../src/shorts/track.ts";
 import { WHOLE } from "../src/preview/compositor.ts";
@@ -161,8 +167,79 @@ describe("stored faces and older projects", () => {
     const old = { format: PROJECT_FORMAT, version: 1, clips: [], edit: { removed: [], splits: [] },
       choices: { spacing: "tight", captionStyle: "subtitles", hideFillersInCaptions: false, cleanVoice: true } };
     const opened = migrate(old);
-    expect(opened.version).toBe(2);
+    expect(opened.version).toBe(3);
     expect(opened.edit.zoomChanges).toEqual([]);
+    expect(opened.edit.framePlacements).toEqual([]);
     expect(opened.choices).toMatchObject({ spacing: "tight", cleanVoice: true, shorts: false, smoothCuts: false });
+  });
+
+  it("opens 1.1's project with no frames placed by hand, and keeps its punch-in changes", () => {
+    const change = { at: flicksOf(5), kind: "removed" };
+    const old = { format: PROJECT_FORMAT, version: 2, clips: [], edit: { removed: [], splits: [], zoomChanges: [change] },
+      choices: { spacing: "natural", captionStyle: "subtitles", hideFillersInCaptions: true, cleanVoice: false, shorts: true, smoothCuts: true } };
+    const opened = migrate(old);
+    expect(opened.version).toBe(3);
+    expect(opened.edit).toMatchObject({ zoomChanges: [change], framePlacements: [] });
+  });
+
+  it("saves only frames placed inside the picture over a real stretch of the clip", () => {
+    const placed = (placement: object) => ({ ...emptyEdit(), framePlacements: [placement] });
+    expect(isEdit(placed({ from: 0, to: flicksOf(5), centre: 0.3 }))).toBe(true);
+    expect(isEdit(placed({ from: 0, to: flicksOf(5), centre: 1.5 }))).toBe(false);
+    expect(isEdit(placed({ from: flicksOf(5), to: flicksOf(5), centre: 0.3 }))).toBe(false);
+    expect(isEdit({ removed: [], splits: [], zoomChanges: [] })).toBe(false);
+  });
+});
+
+describe("frames placed by hand", () => {
+  const at = (seconds: number) => flicksOf(seconds);
+  const placement = (from: number, to: number, centre: number): FramePlacement => ({ from: at(from), to: at(to), centre });
+
+  it("takes a newly placed piece's time from a placement already there, in clip order", () => {
+    const placed = withPlacement([placement(0, 30, 0.3)], at(10), at(20), 0.7);
+    expect(placed).toEqual([placement(0, 10, 0.3), placement(10, 20, 0.7), placement(20, 30, 0.3)]);
+    expect(withoutStretch(placed, at(10), at(20))).toEqual([placement(0, 10, 0.3), placement(20, 30, 0.3)]);
+    expect(placementAt(placed, at(15))?.centre).toBe(0.7);
+    expect(placementAt(placed, at(30))).toBeNull();
+  });
+
+  it("holds a placed stretch still where it was put, kept inside the picture", () => {
+    const width = shortsWidth(1920, 1080);
+    const walking = Array.from({ length: samplesFor(4) }, (_, index): SpeakerPoint => ({ x: 0.2 + index * 0.04, y: 0.4, height: 0.2, seen: true }));
+    const path = cameraPath(walking, [{ from: 0, to: 4, placed: 0.6 }, { from: 4, to: 5, placed: 0.99 }], width);
+    expect(cameraAt(path, 0)).toBeCloseTo(0.6);
+    expect(cameraAt(path, 3.9)).toBeCloseTo(0.6);
+    expect(cameraAt(path, 4.5)).toBeCloseTo(1 - width / 2);
+  });
+
+  it("frames a placed piece where it was put, and follows the speaker again on either side", () => {
+    const picture = { width: 1920, height: 1080 };
+    const speaker = Array.from({ length: samplesFor(20) }, (): SpeakerPoint => ({ x: 0.3, y: 0.4, height: 0.2, seen: true }));
+    const facts = { picture, shorts: true, speaker, parts: [{ clipId: "clip", from: at(0), to: at(20) }], zooms: [],
+      placements: [placement(5, 10, 0.8)] };
+    const centre = windowCentre(facts)!;
+    expect([centre(2), centre(7), centre(12)].map((each) => Math.round(each * 100) / 100)).toEqual([0.3, 0.8, 0.3]);
+    expect(framing(facts)!(7).left).toBeCloseTo(0.8 - shortsWidth(1920, 1080) / 2);
+    // Placed before the speaker is found: shown at once, the rest in the middle.
+    const waiting = windowCentre({ ...facts, speaker: null })!;
+    expect([waiting(2), waiting(7)]).toEqual([0.5, expect.closeTo(0.8)]);
+    expect(windowCentre({ ...facts, shorts: false })).toBeNull();
+  });
+
+  it("places and resets the piece playing, as steps to undo, and only that piece once it's split off", () => {
+    const editor = new ClipEditor("clip", at(40), null);
+    editor.placeFrame(at(12), 0.3);
+    expect(editor.edit.framePlacements).toEqual([placement(0, 40, 0.3)]);
+    editor.splitAt(at(20));
+    editor.placeFrame(at(25), 0.7);
+    expect(editor.edit.framePlacements).toEqual([placement(0, 20, 0.3), placement(20, 40, 0.7)]);
+    editor.resetFrameAt(at(5));
+    expect(editor.edit.framePlacements).toEqual([placement(20, 40, 0.7)]);
+    expect(editor.placedAt(at(5))).toBe(false);
+    editor.undo();
+    expect(editor.placedAt(at(5))).toBe(true);
+    editor.deleteSegmentAt(0);
+    editor.placeFrame(at(10), 0.9); // taken out: nothing to place
+    expect(editor.edit.framePlacements.map((each) => [secondsOf(each.from), secondsOf(each.to), each.centre])).toEqual([[0, 20, 0.3], [20, 40, 0.7]]);
   });
 });

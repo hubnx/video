@@ -479,6 +479,16 @@ button:disabled {
   }
 }
 
+/* A short's frame is placed by dragging the picture (shorts/frame-drag.ts); touch drags it rather than scrolling. */
+.preview-canvas.can-place {
+  cursor: grab;
+  touch-action: none;
+}
+
+.preview-canvas.placing {
+  cursor: grabbing;
+}
+
 .preview-controls {
   display: flex;
   align-items: center;

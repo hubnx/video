@@ -8,6 +8,9 @@
  *   - Each: Short on, the speaker found, then the frame drawn every half second read from the preview: the face inside
  *     the 9:16 window in at least 95% of the moments it's in the picture, and the window not moving at all where
  *     nothing in the picture moves (the still face, the face-less pattern).
+ *   - A frame placed by hand (1.1.1): on the two people, the picture dragged until the window holds the smaller face;
+ *     it stays there through the piece, undo and redo take it away and back, and the export's frame matches the clip
+ *     cropped at the placed window, not at the followed one (SSIM).
  *   - A talk clip exported as a short: 1080 × 1920, the flash and the beep within a frame, captions in the lower third.
  *   - The window never reaches the web: no request got past its CSP to the main process's lock (MediaPipe's usage
  *     pings to Google, src/shorts/face-finder.ts), each refusal named in the app's log.
@@ -16,7 +19,7 @@
  *
  *   pnpm build && pnpm exec node scripts/check-shorts.ts
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { _electron as electron, type ElectronApplication, type Page } from "playwright-core";
@@ -185,6 +188,81 @@ for (const clip of TEST_CLIPS) {
   }
 }
 
+/** Exports the clip open now as a short to `file`, through the export dialog as a person does. */
+async function exportShort(app: ElectronApplication, page: Page, file: string): Promise<void> {
+  await page.getByRole("button", { name: "Export", exact: true }).first().click();
+  await page.getByRole("radio", { name: "Short (9:16)" }).click();
+  await app.evaluate(({ dialog }, chosen) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: chosen });
+  }, file);
+  await page.getByRole("button", { name: "Change…" }).click();
+  await page.locator("dialog.export .export-place-name").filter({ hasText: path.basename(file, ".mp4") }).waitFor();
+  await page.locator("dialog.export").getByRole("button", { name: "Export", exact: true }).click();
+  await page.getByText(/^Saved as /).or(page.getByText("The export didn't finish")).first().waitFor({ timeout: 10 * 60_000 });
+}
+
+// A frame placed by hand: the frame follows the larger of the two faces, and the person wants the smaller one.
+{
+  const exported = path.join(folder, "placed-short.mp4");
+  const app = await electron.launch({ executablePath: electronProgram(), args: [appFolder], env: electronEnvironment() as Record<string, string> });
+  let followedLeft: number | null = null;
+  let placedLeft: number | null = null;
+  try {
+    const page = await app.firstWindow();
+    page.on("pageerror", (error) => failures.push(`placed: window error: ${error.message}`));
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
+    await page.getByRole("heading", { name: "Drop a video here" }).waitFor();
+    await openClip(app, page, path.join(clips, "two-people.mp4"));
+    await page.getByLabel("Short (9:16)").check();
+    await page.locator('.shorts-status[data-search="found"]').waitFor({ state: "attached", timeout: 5 * 60_000 });
+    followedLeft = (await viewAt(page, 6))!.left;
+    // The smaller face's centre across the picture: its left edge plus half its width (0.6 of the crop's).
+    const target = (1400 + (FACE_WIDTH * 0.6) / 2) / 1920;
+    for (let tries = 0; tries < 4; tries++) {
+      const view = (await viewAt(page, 6))!;
+      const centre = view.left + view.width / 2;
+      if (Math.abs(centre - target) < 0.01) break;
+      const box = (await page.locator(".preview-canvas").boundingBox())!;
+      const shown = Math.min(box.width, (box.height * 9) / 16); // the window's width on screen, fitted inside the canvas
+      // The picture dragged left moves the window right, as a photo under a crop; no more than the canvas per drag.
+      const pixels = Math.max(-(box.width - 20), Math.min(box.width - 20, (-(target - centre) * shown) / view.width));
+      const [startX, y] = [pixels < 0 ? box.x + box.width - 10 : box.x + 10, box.y + box.height / 2];
+      await page.mouse.move(startX, y);
+      await page.mouse.down();
+      await page.mouse.move(startX + pixels, y, { steps: 8 });
+      await page.mouse.up();
+    }
+    const placed = (await viewAt(page, 6))!;
+    placedLeft = placed.left;
+    const centre = placed.left + placed.width / 2;
+    expect(Math.abs(centre - target) < 0.02, `placed: the window's centre at ${centre.toFixed(3)} of the picture, the smaller face's at ${target.toFixed(3)}`);
+    expect(Math.abs((await viewAt(page, 10))!.left - placed.left) < 0.001, "placed: the frame stays where it was put through the piece");
+    expect(await page.getByRole("button", { name: "Reset frame" }).isVisible(), "placed: Reset frame shows on a placed piece");
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); // the switch, an input, keeps keys
+    await page.keyboard.press("ControlOrMeta+z");
+    expect(Math.abs((await viewAt(page, 6))!.left - followedLeft) < 0.002, "placed: undo gives the following back");
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    expect(Math.abs((await viewAt(page, 6))!.left - placed.left) < 0.001, "placed: redo places it again");
+    await page.screenshot({ path: path.join(folder, "placed.png") }).catch(() => undefined);
+    await exportShort(app, page, exported);
+    expect(existsSync(exported), "placed: the short was saved");
+  } finally {
+    await app.close();
+  }
+  if (existsSync(exported) && followedLeft !== null && placedLeft !== null) {
+    // The export's frame at 6 s against the clip cropped at each window, as the compositor crops it.
+    const likeness = (left: number) => {
+      const crop = `crop=608:1080:${Math.round(left * 1920)}:0,scale=1080:1920`;
+      const run = spawnSync(maker, ["-hide_banner", "-ss", "6", "-i", exported, "-ss", "6", "-i", path.join(clips, "two-people.mp4"),
+        "-filter_complex", `[1:v]${crop}[cropped];[0:v][cropped]ssim`, "-frames:v", "1", "-f", "null", "-"], { encoding: "utf8" });
+      return Number(/All:([\d.]+)/.exec(run.stderr)?.[1] ?? 0);
+    };
+    const [asPlaced, asFollowed] = [likeness(placedLeft), likeness(followedLeft)];
+    expect(asPlaced > 0.9 && asPlaced > asFollowed + 0.05, `placed: the export frames the placed window (SSIM ${asPlaced.toFixed(3)} against ${asFollowed.toFixed(3)} for the followed one)`);
+    results.placed = { followedLeft, placedLeft, ssim: { placed: asPlaced, followed: asFollowed } };
+  }
+}
+
 // The talk, exported as a short with its captions in the picture.
 {
   const exported = path.join(folder, "talk-short.mp4");
@@ -196,15 +274,7 @@ for (const clip of TEST_CLIPS) {
     await page.getByRole("heading", { name: "Drop a video here" }).waitFor();
     await openClip(app, page, talk);
     await page.getByRole("button", { name: /^Clean up/ }).waitFor({ timeout: 10 * 60_000 }); // the captions are made
-    await page.getByRole("button", { name: "Export", exact: true }).first().click();
-    await page.getByRole("radio", { name: "Short (9:16)" }).click();
-    await app.evaluate(({ dialog }, chosen) => {
-      dialog.showSaveDialog = async () => ({ canceled: false, filePath: chosen });
-    }, exported);
-    await page.getByRole("button", { name: "Change…" }).click();
-    await page.locator("dialog.export .export-place-name").filter({ hasText: "talk-short" }).waitFor();
-    await page.locator("dialog.export").getByRole("button", { name: "Export", exact: true }).click();
-    await page.getByText(/^Saved as /).or(page.getByText("The export didn't finish")).first().waitFor({ timeout: 10 * 60_000 });
+    await exportShort(app, page, exported);
     expect(existsSync(exported), "the short was saved");
     await page.screenshot({ path: path.join(folder, "export.png") }).catch(() => undefined);
   } finally {
