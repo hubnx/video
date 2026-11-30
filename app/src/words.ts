@@ -76,8 +76,10 @@ export const words = {
   shorts: {
     switch: "Short (9:16)",
     finding: (percent: number) => `Finding the speaker… ${percent}%`,
-    noFace: "No face found, so the short stays centred.",
-    failed: "The speaker couldn't be found, so the short stays centred.",
+    noFace: "No face found, so the short stays centered.",
+    failed: "The speaker couldn't be found, so the short stays centered.",
+    // Two or more faces in much of the clip: the frame follows the largest (shorts/track.ts), and says so.
+    larger: "Following the larger face",
     job: "Finding the speaker for shorts",
   },
   cleanup: {
@@ -98,6 +100,7 @@ export const words = {
     // Said beside the switch: what it will do, or what it's waiting for.
     smoothCutsWaiting: (percent: number) => `(finding the speaker… ${percent}%)`,
     smoothCutsNoFace: "(no face found)",
+    smoothCutsAfterCaptions: "(after the captions)",
     punchIns: (count: number, cutsMade: boolean) => count
       ? `${count} ${count === 1 ? "punch-in" : "punch-ins"}, on the timeline`
       : cutsMade ? "No cut with a face to punch in on" : "Punches in at the cuts Clean up makes",
@@ -114,20 +117,27 @@ export const words = {
   },
   timeline: {
     label: "Timeline",
-    zooms: "Punch-ins: drag an end to shorten one, or select it and press Delete",
+    // In view under the timeline, with their keys, so trimming a long talk down to a short needs nothing hidden.
+    split: "Split (S)",
+    splitTitle: "Split at the playhead (S)",
+    deletePiece: "Delete piece",
+    deletePieceTitle: "Delete the piece under the playhead (Delete)",
+    removeZoom: "Remove punch-in",
+    zooms: "Punch-ins, along the top: drag an end to shorten one, or click one to remove it.",
   },
   export: {
     open: "Export",
     heading: "Export",
     for: "For:",
-    destinations: { video: "YouTube", shorts: "Shorts" } satisfies Record<"video" | "shorts", string>,
+    // The same names as the Short switch, so one thing has one name.
+    destinations: { video: "Wide (16:9)", shorts: "Short (9:16)" } satisfies Record<"video" | "shorts", string>,
     size: "Size:",
     captions: "Captions:",
     captionOutputs: { burnedIn: "In the video", file: "As a file (.srt)", none: "None" } satisfies Record<CaptionOutput, string>,
     youtube: "Ready for YouTube: the format and loudness YouTube recommends.",
     shortsNote: "Ready for YouTube Shorts, TikTok and Reels: 9:16, following the speaker.",
     // YouTube Shorts and Instagram Reels take up to 3 minutes (both since 2024-25); TikTok takes 10 in the app.
-    tooLong: (length: string) => `This edit runs ${length}. YouTube Shorts and Reels take up to 3 minutes; TikTok takes longer.`,
+    tooLong: (length: string) => `This edit runs ${length}. YouTube Shorts and Reels take up to 3 minutes; TikTok takes longer. To keep one part, split at its start and end, then delete the pieces around it.`,
     findingSpeaker: "Finding the speaker…",
     details: "Details",
     detailsText: (width: number, height: number, frameRate: number, megabits: number) =>

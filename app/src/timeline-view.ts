@@ -1,8 +1,10 @@
 /**
  * The timeline: what plays across the width in the edit's own time, drawn as its sound; proposed silences hatched before
- * they're cut, a mark where each cut joins two pieces, and the playhead. Clicking moves the playhead there. Punch-ins
- * (smooth jump cuts) are blocks in a strip along the top: dragging a block's end shortens it, and a selected block goes
- * with Delete. Our own Canvas 2D (docs/research/engine-stack.md › 3); several tracks join it with release 1.3.
+ * they're cut, a mark where each cut joins two pieces, and the playhead. Clicking moves the playhead there. Under it,
+ * Split and Delete piece in view with their keys (S, Delete), so cutting a long talk down to a short needs nothing
+ * hidden (gate 3, 2026-11-29). Punch-ins (smooth jump cuts) are blocks in a strip along the top, explained in a line
+ * beneath while there are any: dragging a block's end shortens it, and a selected block goes with Remove punch-in or
+ * Delete. Our own Canvas 2D (docs/research/engine-stack.md › 3); several tracks join it with release 1.3.
  */
 import { element } from "./dom.ts";
 import type { ClipEditor } from "./edit/clip-editor.ts";
@@ -27,11 +29,11 @@ function hatching(context: CanvasRenderingContext2D, colour: string): CanvasPatt
 }
 
 /** The punch-ins' strip along the top, in CSS pixels, and how near an end a press must be to drag it. */
-const ZOOM_STRIP = 12;
-const GRAB = 6;
+const ZOOM_STRIP = 18;
+const GRAB = 8;
 
 export function timelineView(editor: ClipEditor, seek: (seconds: number) => void): { element: HTMLElement; render: () => void; at: (seconds: number) => void;
-  deleteSelectedZoom: () => boolean } {
+  split: () => void; deleteHere: () => void } {
   const canvas = element("canvas", { className: "timeline-canvas", attributes: { role: "slider", "aria-label": words.timeline.label, tabindex: "0" } });
   let playhead: Flicks = 0 as Flicks;
   // A punch-in is known by its cut (`at`), never by its place in the list, which changes as the cuts do.
@@ -130,7 +132,7 @@ export function timelineView(editor: ClipEditor, seek: (seconds: number) => void
         context.strokeRect(box.left, devicePixelRatio, Math.max(2, box.right - box.left), strip - 2 * devicePixelRatio);
       }
     }
-    canvas.title = editor.zooms.length ? words.timeline.zooms : "";
+    showControls();
     const at = timelineAt(parts, playhead);
     if (at !== null) {
       context.fillStyle = colour("--text");
@@ -192,23 +194,59 @@ export function timelineView(editor: ClipEditor, seek: (seconds: number) => void
     dragging = null;
     draw();
   });
+  // Over the strip, the pointer says what a press does: an end drags, a block selects.
+  canvas.addEventListener("pointermove", (event) => {
+    if (dragging) return;
+    let cursor = "";
+    if (onStrip(event)) {
+      const box = canvas.getBoundingClientRect();
+      const x = (event.clientX - box.left) * (canvas.width / box.width);
+      const scale = canvas.width / (timelineLength(editor.segments) || 1);
+      const grab = GRAB * devicePixelRatio;
+      const hit = zoomBoxes(scale).find((each) => each && x >= each.left - grab && x <= each.right + grab);
+      if (hit) cursor = Math.abs(x - hit.left) <= grab || Math.abs(x - hit.right) <= grab ? "ew-resize" : "default";
+    }
+    canvas.style.cursor = cursor;
+  });
   new ResizeObserver(draw).observe(canvas);
 
+  const split = () => editor.splitAt(playhead);
+  /** A selected punch-in goes first; otherwise the piece under the playhead, unless it's all that's left. */
+  const deleteHere = () => {
+    const zoom = zoomAt(selected);
+    if (zoom) {
+      selected = null;
+      editor.deleteZoom(zoom.at);
+      return;
+    }
+    const parts = editor.segments;
+    if (parts.length < 2) return;
+    const position = timelineAt(parts, playhead);
+    const under = position === null ? null : sourceAt(parts, position);
+    if (under) editor.deleteSegmentAt(under.index);
+  };
+  const splitButton = element("button", { type: "button", textContent: words.timeline.split, title: words.timeline.splitTitle, onclick: split });
+  const deleteButton = element("button", { type: "button", textContent: words.timeline.deletePiece, title: words.timeline.deletePieceTitle,
+    onclick: deleteHere });
+  const removeZoom = element("button", { type: "button", textContent: words.timeline.removeZoom, hidden: true, onclick: deleteHere });
+  const zoomsHint = element("span", { className: "timeline-hint", textContent: words.timeline.zooms, hidden: true });
+  function showControls(): void {
+    deleteButton.disabled = editor.segments.length < 2;
+    removeZoom.hidden = !zoomAt(selected);
+    zoomsHint.hidden = editor.zooms.length === 0;
+  }
+
   return {
-    element: element("div", { className: "timeline" }, canvas),
+    element: element("div", { className: "timeline" }, canvas,
+      element("div", { className: "timeline-tools" }, splitButton, deleteButton, removeZoom, zoomsHint)),
     render: () => {
       // A punch-in taken away, undone or moved with its cut is no longer selected or dragged.
       if (!zoomAt(selected)) selected = null;
       if (dragging && !zoomAt(dragging.at)) dragging = null;
       draw();
     },
-    deleteSelectedZoom: () => {
-      const zoom = zoomAt(selected);
-      if (!zoom) return false;
-      selected = null;
-      editor.deleteZoom(zoom.at);
-      return true;
-    },
+    split,
+    deleteHere,
     at: (seconds) => {
       playhead = flicksOf(seconds);
       draw();

@@ -31,7 +31,8 @@ interface Look {
 
 const LOOKS: Record<CaptionLook, Look> = {
   video: { shape: SUBTITLES, size: (width, height) => Math.min(height * 0.055, width * 0.045), weight: 600, widest: 0.94, bottom: (height, size) => height - size * 1.2 },
-  shorts: { shape: SHORTS_CAPTIONS, size: (width) => width * 0.085, weight: 800, widest: 0.8, bottom: (height) => height * 0.7 },
+  // At most 72% of a short's width, centred: clear of TikTok's and Reels' buttons down the right (gate 3, 2026-11-29).
+  shorts: { shape: SHORTS_CAPTIONS, size: (width) => width * 0.085, weight: 800, widest: 0.72, bottom: (height) => height * 0.7 },
 };
 
 /** How a look cuts the words into captions (shared/transcript.ts › captionLines). */

@@ -16,7 +16,7 @@ import { openFeedback } from "./feedback-view.ts";
 import { logProblem } from "./problems.ts";
 import { cleanupPanel } from "./cleanup-panel.ts";
 import { ClipEditor } from "./edit/clip-editor.ts";
-import { joinedSegments, sourceAt, timelineAt } from "./edit/timeline.ts";
+import { joinedSegments } from "./edit/timeline.ts";
 import { CAPTION_STYLES, captionShape, type CaptionLook } from "./preview/captions.ts";
 import { framing } from "./shorts/framing.ts";
 import { SpeakerSearch } from "./shorts/speaker-search.ts";
@@ -117,7 +117,8 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
     shortsStatus.textContent = !editor.shorts ? ""
       : found.state === "finding" ? words.shorts.finding(percent)
         : found.state === "failed" ? words.shorts.failed
-          : found.state === "found" && !found.anyFace ? words.shorts.noFace : "";
+          : found.state === "found" && !found.anyFace ? words.shorts.noFace
+            : found.state === "found" && found.severalFaces ? words.shorts.larger : "";
     facesRow.hidden = found.state === "waiting";
     facesRow.replaceChildren(element("span", { textContent: words.shorts.job }), element("span", { className: "job-state",
       textContent: found.state === "finding" ? `${percent}%` : found.state === "failed" ? words.clip.failed : words.clip.done }));
@@ -232,18 +233,13 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
       return;
     }
     if (!preview || command) return;
-    const at = flicksOf(preview.time);
     if (event.key === " ") {
       event.preventDefault();
       preview.togglePlay();
     } else if (event.key.toLowerCase() === "s") {
-      editor.splitAt(at);
+      timeline.split();
     } else if (event.key === "Delete" || event.key === "Backspace") {
-      if (timeline.deleteSelectedZoom()) return; // a selected punch-in goes first, not the piece under the playhead
-      const parts = editor.segments;
-      const position = timelineAt(parts, at);
-      const under = position === null ? null : sourceAt(parts, position);
-      if (under) editor.deleteSegmentAt(under.index);
+      timeline.deleteHere();
     }
   });
 

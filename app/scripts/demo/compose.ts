@@ -48,7 +48,7 @@ const STEPS: Step[] = [
   { at: "cleanVoice", from: marks.cleanVoice! - 0.3, to: marks.voiceReady! + 1, speed: Math.max(1, (marks.voiceReady! - marks.cleanVoice!) / 4), words: "One switch takes out the hum and room noise." },
   { at: null, from: marks.voiceReady! + 1, to: marks.short!, speed: 1, words: "One switch takes out the hum and room noise." },
   { at: "short", from: marks.short! - 0.3, to: marks.export!, speed: 1, words: "A vertical short for YouTube Shorts, TikTok and Reels." },
-  { at: "export", from: marks.export! - 0.3, to: marks.end!, speed: Math.max(1, (marks.end! - marks.export!) / 10), words: "Export up to 4K. No watermark. No account." },
+  { at: "export", from: marks.export! - 0.3, to: marks.end!, speed: Math.max(1, (marks.end! - marks.export!) / 10), words: "Export the short, or the whole video up to 4K. No watermark." },
 ];
 
 // The narration, the pause count filled in from the run (said as a word), voiced by voice.py.
