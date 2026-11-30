@@ -32,7 +32,7 @@ export function punchIns(parts: readonly Segment[], track: readonly (SpeakerPoin
     if (index % 2 === 0) return; // the first stretch, before any cut, and every second one after it stay as they are
     const first = Math.ceil(secondsOf(part.from) / FACE_STEP_SECONDS - 1e-6);
     const last = Math.floor(secondsOf(part.to) / FACE_STEP_SECONDS - 1e-6);
-    const seen = track.slice(first, last + 1).filter((point): point is SpeakerPoint => point?.seen === true);
+    const seen = track.slice(first, last + 1).filter((point): point is SpeakerPoint => point?.found === "face");
     if (seen.length < Math.max(1, last - first + 1) * FACE_SHARE) return;
     const change = changes.find((each) => each.at === part.from);
     if (change?.kind === "removed") return;

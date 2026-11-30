@@ -126,8 +126,8 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
     shortsStatus.textContent = !editor.shorts ? ""
       : found.state === "finding" ? words.shorts.finding(percent)
         : found.state === "failed" ? words.shorts.failed
-          : found.state === "found" && !found.anyFace ? words.shorts.noFace
-            : found.state === "found" && found.severalFaces ? words.shorts.larger : words.shorts.following;
+          : found.state === "found" && !found.anyone ? words.shorts.noOne
+            : found.state === "found" && found.severalPeople ? words.shorts.several : words.shorts.following;
     facesRow.hidden = found.state === "waiting";
     facesRow.replaceChildren(element("span", { textContent: words.shorts.job }), element("span", { className: "job-state",
       textContent: found.state === "finding" ? `${percent}%` : found.state === "failed" ? words.clip.failed : words.clip.done }));

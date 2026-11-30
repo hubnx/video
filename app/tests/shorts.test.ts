@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { isEdit } from "../electron/project-check.ts";
 import { ClipEditor } from "../src/edit/clip-editor.ts";
 import { emptyEdit } from "../src/edit/timeline.ts";
-import { FACE_STEP_SECONDS, facesFrom, FACE_DETECTOR, type FaceBox } from "../src/shared/faces.ts";
+import { FACE_STEP_SECONDS, facesFrom, SPEAKER_FINDERS, type Box } from "../src/shared/faces.ts";
 import { migrate, PROJECT_FORMAT, type FramePlacement, type Segment } from "../src/shared/project.ts";
 import { flicksOf, secondsOf } from "../src/shared/time.ts";
 import { cameraAt, cameraPath, CAMERA_STEP_SECONDS } from "../src/shorts/camera.ts";
@@ -18,41 +18,71 @@ import { HOLD_SECONDS, speakerTrack, type SpeakerPoint } from "../src/shorts/tra
 import { WHOLE } from "../src/preview/compositor.ts";
 import { shortsView, shortsWidth, zoomedView } from "../src/shorts/view.ts";
 
-const face = (centreX: number, centreY = 0.4, size = 0.2): FaceBox => ({ x: centreX - size / 2, y: centreY - size / 2, width: size, height: size });
+const face = (centreX: number, centreY = 0.4, size = 0.2): Box => ({ x: centreX - size / 2, y: centreY - size / 2, width: size, height: size });
 const samplesFor = (seconds: number) => Math.round(seconds / FACE_STEP_SECONDS);
+/** The track from faces alone, no person found anywhere. */
+const faceTrack = (samples: readonly (readonly Box[])[]) => speakerTrack(samples, samples.map(() => []));
 
 describe("the speaker's track", () => {
   it("follows the largest face, and keeps following it when another grows larger", () => {
-    const track = speakerTrack([[face(0.3, 0.4, 0.2), face(0.7, 0.4, 0.1)], [face(0.3, 0.4, 0.2), face(0.7, 0.4, 0.3)]]);
+    const track = faceTrack([[face(0.3, 0.4, 0.2), face(0.7, 0.4, 0.1)], [face(0.3, 0.4, 0.2), face(0.7, 0.4, 0.3)]]);
     expect(track.map((point) => point?.x)).toEqual([0.3, 0.3]);
   });
 
   it("holds a lost face where it was for two seconds, then lets it go", () => {
     const lost = samplesFor(HOLD_SECONDS) + 2;
-    const track = speakerTrack([[face(0.6)], ...Array.from({ length: lost }, () => [])]);
-    expect(track[1]).toMatchObject({ x: 0.6, seen: false });
+    const track = faceTrack([[face(0.6)], ...Array.from({ length: lost }, () => [])]);
+    expect(track[1]).toMatchObject({ x: 0.6, found: "held" });
     expect(track[samplesFor(HOLD_SECONDS)]).toBeNull();
   });
 
   it("never takes up a stranger while the speaker is held, and takes them up once the speaker's gone", () => {
     const stranger = face(0.15, 0.4, 0.3);
     const samples = [[face(0.7)], ...Array.from({ length: samplesFor(HOLD_SECONDS) + 2 }, () => [stranger])];
-    const track = speakerTrack(samples);
-    expect(track[1]).toMatchObject({ x: 0.7, seen: false });
-    expect(track.at(-1)).toMatchObject({ x: 0.15, seen: true });
+    const track = faceTrack(samples);
+    expect(track[1]).toMatchObject({ x: 0.7, found: "held" });
+    expect(track.at(-1)).toMatchObject({ x: 0.15, found: "face" });
+  });
+
+  /** A person's box, `height` of the picture tall, centred at `centreX`, standing on the bottom edge. */
+  const person = (centreX: number, height = 0.7): Box => ({ x: centreX - height / 6, y: 1 - height, width: height / 3, height });
+  const nobody = (count: number): Box[][] => Array.from({ length: count }, () => []);
+
+  it("lets a person found within half a second stand in where no face is, the head at the top of their box", () => {
+    const people = nobody(8);
+    people[0] = [person(0.3)];
+    people[4] = [person(0.35)];
+    const track = speakerTrack(nobody(8), people);
+    expect(track.slice(0, 3).map((point) => point?.x)).toEqual([0.3, 0.3, 0.3].map((x) => expect.closeTo(x)));
+    expect(track[3]).toMatchObject({ x: expect.closeTo(0.35), found: "person" });
+    expect(track[0]!.y).toBeCloseTo(0.3 + 0.7 / 14);
+    expect(track.slice(7)).toEqual([null]); // three samples from anyone found: no speaker
+  });
+
+  it("never lets the audience's heads take the frame, and keeps to whoever is nearest where the speaker was", () => {
+    const audience = [person(0.2, 0.12), person(0.8, 0.1)];
+    expect(speakerTrack(nobody(1), [[...audience, person(0.6)]])[0]!.x).toBeCloseTo(0.6);
+    const faces = [[face(0.25)], ...nobody(samplesFor(HOLD_SECONDS) + 1)];
+    const people = nobody(faces.length);
+    people[faces.length - 1] = [person(0.75), person(0.28), person(0.22, 0.1)];
+    expect(speakerTrack(faces, people).at(-1)).toMatchObject({ x: expect.closeTo(0.28), found: "person" });
+  });
+
+  it("takes a face over a person found at the same moment", () => {
+    expect(speakerTrack([[face(0.4)]], [[person(0.7)]])[0]).toMatchObject({ x: 0.4, found: "face" });
   });
 
   it("follows a face walking across, a sample at a time", () => {
     const samples = Array.from({ length: 40 }, (_, index) => [face(0.2 + index * 0.015)]);
-    const track = speakerTrack(samples);
-    expect(track.every((point) => point?.seen)).toBe(true);
+    const track = faceTrack(samples);
+    expect(track.every((point) => point?.found === "face")).toBe(true);
     expect(track.at(-1)!.x).toBeCloseTo(0.2 + 39 * 0.015);
   });
 });
 
 describe("the camera path", () => {
   const width = shortsWidth(1920, 1080); // 0.316
-  const still = (x: number, seconds: number): SpeakerPoint[] => Array.from({ length: samplesFor(seconds) }, () => ({ x, y: 0.4, height: 0.2, seen: true }));
+  const still = (x: number, seconds: number): SpeakerPoint[] => Array.from({ length: samplesFor(seconds) }, () => ({ x, y: 0.4, height: 0.2, found: "face" }));
 
   it("starts on the speaker and never moves while they sit still", () => {
     const path = cameraPath(still(0.62, 10), [{ from: 0, to: 10 }], width);
@@ -127,13 +157,19 @@ describe("views", () => {
 
 describe("smooth jump cuts", () => {
   const seconds = (from: number, to: number): Segment => ({ clipId: "c", from: flicksOf(from), to: flicksOf(to) });
-  const seen = (x: number, length: number): SpeakerPoint[] => Array.from({ length }, () => ({ x, y: 0.35, height: 0.2, seen: true }));
+  const seen = (x: number, length: number): SpeakerPoint[] => Array.from({ length }, () => ({ x, y: 0.35, height: 0.2, found: "face" }));
 
   it("punches in on every second stretch after a cut, about the face", () => {
     const parts = [seconds(0, 4), seconds(5, 9), seconds(10, 14), seconds(15, 19)];
     const zooms = punchIns(parts, seen(0.6, samplesFor(20)), []);
     expect(zooms.map((zoom) => [zoom.start, zoom.end])).toEqual([[parts[1]!.from, parts[1]!.to], [parts[3]!.from, parts[3]!.to]]);
     expect(zooms[0]).toMatchObject({ scale: PUNCH_IN, centre: { x: 0.6, y: 0.35 } });
+  });
+
+  it("never punches in on a person found where no face is: the head is only a guess", () => {
+    const parts = [seconds(0, 4), seconds(5, 9)];
+    const people: SpeakerPoint[] = Array.from({ length: samplesFor(10) }, () => ({ x: 0.6, y: 0.35, height: 0.1, found: "person" }));
+    expect(punchIns(parts, people, [])).toEqual([]);
   });
 
   it("leaves a stretch without a face as it is, and keeps the rhythm after it", () => {
@@ -158,9 +194,10 @@ describe("smooth jump cuts", () => {
 
 describe("stored faces and older projects", () => {
   it("trusts only faces from this detector, every box made of numbers", () => {
-    expect(facesFrom({ detector: FACE_DETECTOR, samples: [[face(0.5)], []] })).not.toBeNull();
-    expect(facesFrom({ detector: "another", samples: [] })).toBeNull();
-    expect(facesFrom({ detector: FACE_DETECTOR, samples: [[{ x: "0" }]] })).toBeNull();
+    expect(facesFrom({ detector: SPEAKER_FINDERS, samples: [[face(0.5)], []], people: [[], [face(0.3)]] })).not.toBeNull();
+    expect(facesFrom({ detector: "blaze-face-short-range-1", samples: [[face(0.5)]], people: [[]] })).toBeNull(); // 1.1's: found again
+    expect(facesFrom({ detector: SPEAKER_FINDERS, samples: [[{ x: "0" }]], people: [[]] })).toBeNull();
+    expect(facesFrom({ detector: SPEAKER_FINDERS, samples: [[], []], people: [[]] })).toBeNull(); // people for every sample
   });
 
   it("opens release 1's project with no punch-ins and shorts and smooth cuts off", () => {
@@ -205,7 +242,7 @@ describe("frames placed by hand", () => {
 
   it("holds a placed stretch still where it was put, kept inside the picture", () => {
     const width = shortsWidth(1920, 1080);
-    const walking = Array.from({ length: samplesFor(4) }, (_, index): SpeakerPoint => ({ x: 0.2 + index * 0.04, y: 0.4, height: 0.2, seen: true }));
+    const walking = Array.from({ length: samplesFor(4) }, (_, index): SpeakerPoint => ({ x: 0.2 + index * 0.04, y: 0.4, height: 0.2, found: "face" }));
     const path = cameraPath(walking, [{ from: 0, to: 4, placed: 0.6 }, { from: 4, to: 5, placed: 0.99 }], width);
     expect(cameraAt(path, 0)).toBeCloseTo(0.6);
     expect(cameraAt(path, 3.9)).toBeCloseTo(0.6);
@@ -214,7 +251,7 @@ describe("frames placed by hand", () => {
 
   it("frames a placed piece where it was put, and follows the speaker again on either side", () => {
     const picture = { width: 1920, height: 1080 };
-    const speaker = Array.from({ length: samplesFor(20) }, (): SpeakerPoint => ({ x: 0.3, y: 0.4, height: 0.2, seen: true }));
+    const speaker = Array.from({ length: samplesFor(20) }, (): SpeakerPoint => ({ x: 0.3, y: 0.4, height: 0.2, found: "face" }));
     const facts = { picture, shorts: true, speaker, parts: [{ clipId: "clip", from: at(0), to: at(20) }], zooms: [],
       placements: [placement(5, 10, 0.8)] };
     const centre = windowCentre(facts)!;

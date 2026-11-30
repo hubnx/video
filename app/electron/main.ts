@@ -182,7 +182,7 @@ async function start(): Promise<void> {
   protocol.handle("media", async (request) => {
     const url = new URL(request.url);
     // media://app/<file>: the face detector's WebAssembly and model from the window's own build, by name only, so the
-    // window's CSP lets it connect to media: alone and never to a file (src/shorts/face-finder.ts; the 1.1 review).
+    // window's CSP lets it connect to media: alone and never to a file (src/shorts/finders.ts; the 1.1 review).
     if (url.host === "app") {
       const name = url.pathname.slice(1);
       if (!/^[A-Za-z0-9_-]+\.(wasm|tflite)$/.test(name)) return new Response(null, { status: 404 });
@@ -428,7 +428,7 @@ async function start(): Promise<void> {
   // The window is the app, never a browser: it opens no other page, and links go to the browser through openWebsite.
   // A video dropped outside the drop area would otherwise open as a page.
   shown.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  // The window never reaches the web, so nothing it runs can send what the app doesn't name (src/shorts/face-finder.ts:
+  // The window never reaches the web, so nothing it runs can send what the app doesn't name (src/shorts/finders.ts:
   // MediaPipe posts usage numbers to Google). Its CSP refuses first; this is the second lock, and logs what got past.
   // The main process's own requests (updates, feedback) carry no window and pass.
   shown.webContents.session.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] }, (details, callback) => {

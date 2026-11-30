@@ -7,15 +7,17 @@
 import { logProblem } from "../problems.ts";
 import type { ClipFaces } from "../shared/faces.ts";
 import { findFaces } from "./find-faces.ts";
+import { likelySpeakers } from "./track.ts";
 
 export type SearchState =
   | { state: "waiting" }
   | { state: "finding"; fraction: number }
-  // `severalFaces`: two or more faces in at least a fifth of the samples with any, so the switch can say which it follows.
-  | { state: "found"; anyFace: boolean; severalFaces: boolean }
+  // `anyFace`: a face anywhere, which smooth cuts punch in on. `anyone`: a face or a person, which a short follows.
+  // `severalPeople`: two or more in at least a fifth of the samples with anyone, so the switch can say it follows one.
+  | { state: "found"; anyFace: boolean; anyone: boolean; severalPeople: boolean }
   | { state: "failed" };
 
-/** The share of the samples with a face that must show two or more before the switch says it follows the larger. */
+/** The share of the samples with anyone that must show two or more before the switch says it follows one of them. */
 const SEVERAL_SHARE = 0.2;
 
 export class SpeakerSearch {
@@ -77,9 +79,12 @@ export class SpeakerSearch {
   }
 
   private take(faces: ClipFaces): void {
-    const withFaces = faces.samples.filter((sample) => sample.length > 0);
-    const several = withFaces.filter((sample) => sample.length > 1).length;
-    this.state = { state: "found", anyFace: withFaces.length > 0, severalFaces: withFaces.length > 0 && several >= withFaces.length * SEVERAL_SHARE };
+    // Each sample's faces, or where it has none the people who could be the speaker (shared/faces.ts › ClipFaces).
+    const seen = faces.samples.map((sample, index) => (sample.length ? sample : likelySpeakers(faces.people[index] ?? [])))
+      .filter((sample) => sample.length > 0);
+    const several = seen.filter((sample) => sample.length > 1).length;
+    this.state = { state: "found", anyFace: faces.samples.some((sample) => sample.length > 0), anyone: seen.length > 0,
+      severalPeople: seen.length > 0 && several >= seen.length * SEVERAL_SHARE };
     this.found(faces);
     this.changed();
   }

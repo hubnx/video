@@ -31,7 +31,7 @@ window.video.onMenuCommand((command) => {
 });
 
 // What the window's CSP refused, by address only: the record that a library's attempt to reach the web was stopped
-// (shorts/face-finder.ts), which the shorts check reads.
+// (shorts/finders.ts), which the shorts check reads.
 document.addEventListener("securitypolicyviolation", (event) => {
   window.video.logProblem("csp_refused", `${event.effectiveDirective} ${hostOf(event.blockedURI)}`);
 });
