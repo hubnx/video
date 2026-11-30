@@ -1,15 +1,16 @@
 /**
  * Shorts on real footage (gate 3, 2026-11-29: until then only a still photo slid across a flat backdrop had been
- * followed). Each openly licensed clip in local/shorts-check/real/ (its sources and licences in SOURCE.md there; never
- * in git, never in a public picture) is opened in the app, run behind, with Short on. Measured per clip: how often the
+ * followed). Each openly licensed clip in local/real-faces/clips/ (made by scripts/fetch-real-footage.ts, its sources
+ * and licences in SOURCE.md there; never in git, never in a public picture) is opened in the app, run behind, with Short
+ * on. Measured per clip: how often the
  * face finder saw a face (its kept faces.json), the face's usual height in the picture, and at eight moments whether
  * the 9:16 window holds the face it saw. Each clip also gets a picture of those eight moments, the window drawn in
  * yellow and the face found in red, for a person to judge what the numbers can't: a face the finder missed.
  *
  *   pnpm build && TEST_FFMPEG=/usr/local/bin/ffmpeg pnpm exec node scripts/check-real-faces.ts
  *
- * Into video/local/shorts-check/real-results/ (replaced each run): <clip>-moments.png and results.json; one
- * REAL_FACES_RESULT line on the console.
+ * Into video/local/real-faces/results/ (replaced each run; its own folder, as the shorts check empties its own): the
+ * <clip>-moments.png and results.json; one REAL_FACES_RESULT line on the console.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -20,8 +21,8 @@ import { appFolder, electronEnvironment, electronProgram, oursRunning, watchFron
 
 const stillBehind = watchFrontmost();
 const local = path.resolve(appFolder, "..", "local");
-const real = path.join(local, "shorts-check", "real");
-const out = path.join(local, "shorts-check", "real-results");
+const real = path.join(local, "real-faces", "clips");
+const out = path.join(local, "real-faces", "results");
 const appData = path.join(local, "app-data");
 const maker = process.env.TEST_FFMPEG ?? "ffmpeg";
 const MOMENTS = 8;

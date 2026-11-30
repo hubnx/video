@@ -108,6 +108,9 @@ Dependencies point one way: window → preload → main process → FFmpeg.
   `build-resources/notices/npm/` and in `atSource` (MediaPipe's in `vite.config.ts`, others in `scripts/app-notices.ts`),
   with the notices of whatever its binary compiles in (MediaPipe's WebAssembly: TensorFlow Lite, Protocol Buffers,
   XNNPACK, FP16, Eigen and others, found by the names in its code).
+- **Each check owns its `local/<tool>/` folder and nothing else**: `scripts/check-shorts.ts` empties
+  `local/shorts-check/` (all but `downloads/`) every run, which took the real footage kept inside it on 2026-11-30. The
+  real footage lives in `local/real-faces/` and `scripts/fetch-real-footage.ts` makes it again.
 - **Electron refuses a native add-on's own memory** ("External buffers are not allowed"): sherpa-onnx's `readWave` and
   `Vad.front(true)` hand it over, so the transcriber reads the WAV itself and asks for copies (`front(false)`).
 
