@@ -299,8 +299,8 @@ installs passed again that morning on the public repo (0.7 and 0.5 minutes to fi
   `electron/feedback.ts`, proved by `scripts/check-feedback.ts`) through the shared parts' `feedback-report.ts`, which holds
   hubnx.com's `/api/feedback` contract: hubnx registered `video` for both, the site at
   exactly `https://video.hubnx.com` (hubnx's Assistant, 2026-11-20)
-- [x] For `hubnx.com/apps` at 1.1 (sent 2026-11-29 to hubnx's Assistant, which passed them to hubnx platform for
-  12-01): the link (`?from=hubnx-apps`), the icon `https://video.hubnx.com/favicon.svg`, one English line, where it
+- [x] For `hubnx.com/apps` at 1.1 (sent 2026-11-29 to hubnx's Assistant; **live on hubnx.com/apps › Our other apps
+  the same day, 18:40 PT**, in all 16 languages): the link (`?from=hubnx-apps`), the icon `https://video.hubnx.com/favicon.svg`, one English line, where it
   runs, and that it's free
 - [ ] No Stripe product: nothing is sold
 
