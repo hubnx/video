@@ -83,8 +83,8 @@ export const words = {
     // Two or more faces or people in much of the clip: the frame follows one (shorts/track.ts), and says so.
     several: "Following one of several people.",
     following: "Following the speaker.",
-    drag: "Drag the picture to place the frame, up to the next cut.",
-    placeTitle: "Drag to place the 9:16 frame for this piece, up to the next cut",
+    drag: "Drag the picture to move the frame. It stays put until the next cut.",
+    placeTitle: "Drag to move the 9:16 frame; it stays put until the next cut",
     job: "Finding the speaker for shorts",
   },
   cleanup: {
