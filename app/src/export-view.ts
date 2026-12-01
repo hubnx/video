@@ -187,7 +187,7 @@ export function exportView(clip: Clip, editor: ClipEditor,
       const style = editor.captionStyle;
       const { bitrate, ...dimensions } = output();
       const view = framing({ picture: upright, shorts: editor.shorts, speaker: editor.speaker, parts: segments, zooms: editor.zooms,
-        placements: editor.edit.framePlacements });
+        placements: editor.placements });
       exportId = await window.video.beginExport(target.path);
       if (signal.aborted) throw new Error("EXPORT_CANCELLED"); // stopped while it began: its listener had no number yet
       const id = exportId;

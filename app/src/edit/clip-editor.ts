@@ -5,16 +5,19 @@
  */
 import type { Cut, Stretch } from "../shared/cuts.ts";
 import type { ClipFaces } from "../shared/faces.ts";
-import { DEFAULT_CHOICES, type Choices, type Edit, type Segment } from "../shared/project.ts";
+import { DEFAULT_CHOICES, type Choices, type Edit, type FramePlacement, type Segment } from "../shared/project.ts";
 import type { CaptionStyle } from "../preview/captions.ts";
-import type { Flicks } from "../shared/time.ts";
+import { flicksOf, type Flicks } from "../shared/time.ts";
 import type { SoundMap, Word } from "../shared/transcript.ts";
 import { fillerCuts, isEnglish, isFiller, silenceProposals, type FillerCut, type Spacing } from "./cleanup.ts";
-import { placementAt, withoutStretch, withPlacement } from "../shorts/placements.ts";
+import { onPieces, placementAt, withPlacement, withoutStretch } from "../shorts/placements.ts";
 import { punchIns, type PunchIn } from "../shorts/smooth-cuts.ts";
 import { speakerTrack, type SpeakerPoint } from "../shorts/track.ts";
 import { History } from "./history.ts";
 import { deleteSegment, emptyEdit, joinedSegments, remove, restore, segments, split } from "./timeline.ts";
+
+/** The shortest piece a drag places: under it, a frame placed would snap back before anyone saw it held. */
+const SHORTEST_PLACED = flicksOf(0.5);
 
 export class ClipEditor {
   private readonly history: History<Edit>;
@@ -183,9 +186,24 @@ export class ClipEditor {
     return this.segments.find((piece) => clipTime >= piece.from && clipTime < piece.to) ?? null;
   }
 
+  /** The short's frames placed by hand, matched to the pieces playing now: what the preview, the export and the timeline
+   * show. */
+  get placements(): FramePlacement[] {
+    return onPieces(this.edit.framePlacements, this.segments);
+  }
+
   /** Whether the short's frame was placed by hand at a moment of the clip. */
   placedAt(clipTime: Flicks): boolean {
-    return placementAt(this.edit.framePlacements, clipTime) !== null;
+    return placementAt(this.placements, clipTime) !== null;
+  }
+
+  /** The piece a drag on the picture places at a moment: the one playing, unless it's under half a second (the quarter
+   * second Clean up keeps before a talk's first word, where the preview opens) or there's none (the clip's end, a cut
+   * stretch); then the next piece long enough, else the last one before (gate 3's review, 2026-12-01). */
+  pieceToPlace(clipTime: Flicks): Segment | null {
+    const long = this.segments.filter((piece) => piece.to - piece.from >= SHORTEST_PLACED);
+    return long.find((piece) => clipTime >= piece.from && clipTime < piece.to) ?? long.find((piece) => piece.from >= clipTime)
+      ?? long.findLast((piece) => piece.to <= clipTime) ?? null;
   }
 
   /** The short's frame placed by hand at `centre` (across the picture, a fraction of its width) for the piece playing at
@@ -203,8 +221,15 @@ export class ClipEditor {
   resetFrameAt(clipTime: Flicks): void {
     const piece = this.pieceAt(clipTime);
     if (!piece || !this.placedAt(clipTime)) return;
+    // The stored placement can reach past the piece into the cut stretches beside it (made before a spacing change):
+    // that goes too, but never into the next piece, which may be placed on its own.
+    const pieces = this.segments; // a new list each time it's read, so the piece is found in it by its edges
+    const index = pieces.findIndex((each) => each.from === piece.from && each.to === piece.to);
+    const stored = placementAt(this.edit.framePlacements, ((piece.from + piece.to) / 2) as Flicks);
+    const from = Math.max(pieces[index - 1]?.to ?? 0, Math.min(piece.from, stored?.from ?? piece.from)) as Flicks;
+    const to = Math.min(pieces[index + 1]?.from ?? Infinity, Math.max(piece.to, stored?.to ?? piece.to)) as Flicks;
     this.history.change((edit) => {
-      edit.framePlacements = withoutStretch(edit.framePlacements, piece.from, piece.to);
+      edit.framePlacements = withoutStretch(edit.framePlacements, from, to);
     });
     this.changed();
   }

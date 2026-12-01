@@ -1,12 +1,13 @@
 /**
  * Smooth jump cuts through the editor (src/edit/clip-editor.ts): the punch-ins follow the cuts as they are (Clean up,
  * a new spacing, a cut put back), the switch and the faces, whenever each arrives; the person's own changes (taken away,
- * shortened) are kept by the cut each follows and undone like any edit (the 1.1 review, 2026-11-26).
+ * shortened) are kept by the cut each follows and undone like any edit (the 1.1 review, 2026-11-26). And frames placed
+ * by hand, which hold a whole piece however the cuts move its edges (1.1.1).
  */
 import { describe, expect, it } from "vitest";
 import { ClipEditor } from "../src/edit/clip-editor.ts";
 import { SPEAKER_FINDERS, FACE_STEP_SECONDS, type ClipFaces, type Box } from "../src/shared/faces.ts";
-import { flicksOf, type Flicks } from "../src/shared/time.ts";
+import { flicksOf, secondsOf, type Flicks } from "../src/shared/time.ts";
 import type { SoundMap } from "../src/shared/transcript.ts";
 
 const SECONDS = 40;
@@ -120,5 +121,46 @@ describe("smooth jump cuts in the editor", () => {
     const first = made.zooms[0]!;
     made.shortenZoom(first.at, first.end, first.end);
     expect(made.zooms.map((zoom) => zoom.at)).not.toContain(first.at);
+  });
+});
+
+describe("frames placed by hand as the cuts change (gate 3's review, 2026-12-01)", () => {
+  const seconds = (pieces: { from: Flicks; to: Flicks }[]) => pieces.map((each) => [secondsOf(each.from), secondsOf(each.to)]);
+
+  it("keeps a placed piece placed end to end when the silences are cut again at another spacing, and undoes it", () => {
+    const made = editor();
+    made.cutSilences();
+    made.placeFrame(flicksOf(14), 0.7);
+    for (const spacing of ["relaxed", "tight"] as const) {
+      made.setSpacing(spacing);
+      const piece = made.pieceAt(flicksOf(14))!;
+      expect(made.placements).toEqual([{ from: piece.from, to: piece.to, centre: 0.7 }]);
+    }
+    made.undo();
+    made.undo();
+    const piece = made.pieceAt(flicksOf(14))!;
+    expect(made.placements).toEqual([{ from: piece.from, to: piece.to, centre: 0.7 }]);
+  });
+
+  it("resets a piece placed before a spacing change, leaving nothing of it in the cuts beside it", () => {
+    const made = editor();
+    made.cutSilences();
+    made.placeFrame(flicksOf(14), 0.7);
+    made.setSpacing("tight");
+    made.resetFrameAt(flicksOf(14));
+    expect(made.edit.framePlacements).toEqual([]);
+    made.setSpacing("relaxed");
+    expect(made.placements).toEqual([]);
+  });
+
+  it("places a piece long enough to see held: past a sliver at the start, after a cut stretch, before the clip's end", () => {
+    const made = editor();
+    made.splitAt(flicksOf(0.2));
+    expect(seconds([made.pieceToPlace(flicksOf(0))!])).toEqual([[0.2, 40]]);
+    made.cutSilences();
+    const cut = made.edit.removed[0]!;
+    expect(made.pieceToPlace(cut.start)!.from).toBe(cut.end);
+    expect(made.pieceToPlace(flicksOf(40))!.to).toBe(flicksOf(40));
+    expect(new ClipEditor("c", flicksOf(0.3), null).pieceToPlace(flicksOf(0))).toBeNull();
   });
 });

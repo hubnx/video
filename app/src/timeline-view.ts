@@ -133,12 +133,13 @@ export function timelineView(editor: ClipEditor, seek: (seconds: number) => void
         context.strokeRect(box.left, devicePixelRatio, Math.max(2, box.right - box.left), strip - 2 * devicePixelRatio);
       }
     }
-    // A short's frames placed by hand: a bar along the foot of each placed stretch.
-    if (editor.shorts && editor.edit.framePlacements.length) {
-      context.fillStyle = colour("--text");
-      context.globalAlpha = 0.5;
-      const bar = 3 * devicePixelRatio;
-      for (const placed of editor.edit.framePlacements) {
+    // A short's frames placed by hand: a bar along the foot of each placed piece, in the accent as the punch-ins are.
+    const placements = editor.shorts ? editor.placements : [];
+    if (placements.length) {
+      context.fillStyle = colour("--accent");
+      context.globalAlpha = 0.85;
+      const bar = 5 * devicePixelRatio;
+      for (const placed of placements) {
         let left = 0;
         for (const part of parts) {
           const [from, to] = [Math.max(placed.from, part.from), Math.min(placed.to, part.to)];

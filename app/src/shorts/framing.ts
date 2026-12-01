@@ -1,7 +1,7 @@
 /**
  * What the compositor shows at each moment of the clip: the whole picture, or a short's 9:16 window following the
- * speaker or where the person placed it, either one punched in where the edit has a zoom. Made again from the editor's state whenever it changes
- * (the camera path costs a few milliseconds for an hour); the preview and the export ask it for every frame, so both
+ * speaker or where the person placed it, either one punched in where the edit has a zoom. Made again from the editor's
+ * state whenever it changes (the camera path costs a few milliseconds for an hour); the preview and the export ask it for every frame, so both
  * frame alike.
  */
 import { WHOLE, type View } from "../preview/compositor.ts";
@@ -44,10 +44,15 @@ export function framing(facts: FramingFacts): Framing | null {
   if (!shorts && !facts.zooms.length) return null;
   const centreAt = windowCentre(facts);
   const zooms = facts.zooms.map((zoom) => ({ ...zoom, from: secondsOf(zoom.start), to: secondsOf(zoom.end) }));
+  const placed = shorts ? facts.placements.map((each) => ({ from: secondsOf(each.from), to: secondsOf(each.to) })) : [];
   return (seconds) => {
     const base = shorts ? shortsView(picture.width, picture.height, centreAt ? centreAt(seconds) : 0.5) : WHOLE;
     const zoom = zooms.find((each) => seconds >= each.from && seconds < each.to);
-    return zoom ? zoomedView(base, zoom.centre, zoom.scale) : base;
+    if (!zoom) return base;
+    // In a frame placed by hand, a punch-in zooms about the window's middle, keeping whom the person framed where they
+    // put them, rather than about the finder's face, which may be someone else (gate 3's review, 2026-12-01).
+    const inPlaced = placed.some((each) => seconds >= each.from && seconds < each.to);
+    return zoomedView(base, inPlaced ? { x: base.left + base.width / 2, y: zoom.centre.y } : zoom.centre, zoom.scale);
   };
 }
 

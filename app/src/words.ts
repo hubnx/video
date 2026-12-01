@@ -76,14 +76,15 @@ export const words = {
   shorts: {
     switch: "Short (9:16)",
     finding: (percent: number) => `Finding the speaker… ${percent}%`,
-    // Each says how to place the frame by hand (shorts/frame-drag.ts): the answer to a face missed or the wrong one
-    // followed.
-    noOne: "No one found. Drag the picture to place the frame.",
-    failed: "The speaker couldn't be found. Drag the picture to place the frame.",
+    // What the search found; where the frame can be placed by hand (shorts/frame-drag.ts), `drag` follows it, the answer
+    // to a face missed or the wrong one followed. A placed frame holds until the next cut or split (shorts/placements.ts).
+    noOne: "No one found.",
+    failed: "The speaker couldn't be found.",
     // Two or more faces or people in much of the clip: the frame follows one (shorts/track.ts), and says so.
-    several: "Following one of several people. Drag the picture to move the frame.",
-    following: "Drag the picture to move the frame.",
-    placeTitle: "Drag to move the 9:16 frame for this piece",
+    several: "Following one of several people.",
+    following: "Following the speaker.",
+    drag: "Drag the picture to place the frame, up to the next cut.",
+    placeTitle: "Drag to place the 9:16 frame for this piece, up to the next cut",
     job: "Finding the speaker for shorts",
   },
   cleanup: {
@@ -128,8 +129,8 @@ export const words = {
     deletePieceTitle: "Delete the piece under the playhead (Delete)",
     removeZoom: "Remove punch-in",
     resetFrame: "Reset frame",
-    resetFrameTitle: "Let the frame follow the face again in this piece",
-    zooms: "Punch-ins, along the top: drag an end to shorten one, or click one to remove it.",
+    resetFrameTitle: "Let the frame find the speaker again in this piece",
+    zooms: "Punch-ins, along the top: drag an end to shorten one, or click one and press Delete to remove it.",
   },
   export: {
     open: "Export",
@@ -141,7 +142,7 @@ export const words = {
     captions: "Captions:",
     captionOutputs: { burnedIn: "In the video", file: "As a file (.srt)", none: "None" } satisfies Record<CaptionOutput, string>,
     youtube: "Ready for YouTube: the format and loudness YouTube recommends.",
-    shortsNote: "Ready for YouTube Shorts, TikTok and Reels: 9:16, following the speaker.",
+    shortsNote: "Ready for YouTube Shorts, TikTok and Reels: 9:16, framed as in the preview.",
     // YouTube Shorts and Instagram Reels take up to 3 minutes (both since 2024-25); TikTok takes 10 in the app.
     tooLong: (length: string) => `This edit runs ${length}. YouTube Shorts and Reels take up to 3 minutes; TikTok takes longer. To keep one part, split at its start and end, then delete the pieces around it.`,
     findingSpeaker: "Finding the speaker…",
