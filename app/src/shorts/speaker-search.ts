@@ -68,9 +68,11 @@ export class SpeakerSearch {
     try {
       const address = await this.address;
       this.set({ state: "finding", fraction: 0 });
-      const faces = await findFaces(address, this.durationSeconds, (fraction) => this.set({ state: "finding", fraction }), new AbortController().signal);
-      // Kept for next time if it can be; used now either way: a failed save costs a second search, not this one.
-      await window.video.saveFaces(this.clipId, faces).catch((error: unknown) => logProblem("faces_unsaved", error));
+      const { faces, peopleMissed } = await findFaces(address, this.durationSeconds, (fraction) => this.set({ state: "finding", fraction }),
+        new AbortController().signal);
+      // Kept for next time if it can be; used now either way: a failed save costs a second search, not this one. Faces
+      // found while the person finder failed aren't kept, so the next opening looks for the people too.
+      if (!peopleMissed) await window.video.saveFaces(this.clipId, faces).catch((error: unknown) => logProblem("faces_unsaved", error));
       this.take(faces);
     } catch (error) {
       logProblem("faces_failed", error);

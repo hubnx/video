@@ -125,6 +125,15 @@ if (!failure) {
     }
     if (!(await page.getByRole("button", { name: "Remove punch-in" }).isVisible())) throw new Error("SCREENS_NO_PUNCH_IN: none could be selected");
     await shoot(talking, page, "9-punch-in");
+    // A frame placed by hand (1.1.1): the picture dragged, the placed piece's bar along the timeline's foot, Reset frame.
+    const picture = (await page.locator(".preview-canvas").boundingBox())!;
+    const [fromX, middle] = [picture.x + picture.width / 2, picture.y + picture.height / 2];
+    await page.mouse.move(fromX, middle);
+    await page.mouse.down();
+    await page.mouse.move(fromX - 60, middle, { steps: 8 });
+    await page.mouse.up();
+    await page.getByRole("button", { name: "Reset frame" }).waitFor();
+    await shoot(talking, page, "9-placed");
     await page.getByRole("button", { name: "Export", exact: true }).click();
     await page.locator("dialog.export[open]").waitFor();
     await page.getByRole("radio", { name: "Short (9:16)" }).click();

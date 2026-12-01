@@ -13,6 +13,8 @@ export interface FrameDragHandlers {
   picture: { width: number; height: number };
   /** A press on the picture: the window's centre across the picture now, or null when there's no window to move. */
   begin(): number | null;
+  /** The press became a drag (a click never does): the moment to pause and show the piece being placed. */
+  started(): void;
   /** The window's centre while dragging. */
   moving(centre: number): void;
   /** Let go after a drag: the centre to keep. */
@@ -38,6 +40,7 @@ export function frameDrag(canvas: HTMLCanvasElement, handlers: FrameDragHandlers
     if (!pressed || event.pointerId !== pressed.pointer) return;
     const moved = event.clientX - pressed.startX;
     if (!pressed.moved && Math.abs(moved) < DRAG_START) return;
+    if (!pressed.moved) handlers.started();
     pressed.moved = true;
     canvas.classList.add("placing");
     pressed.centre = Math.min(Math.max(pressed.startCentre - moved * pressed.perPixel, width / 2), 1 - width / 2);

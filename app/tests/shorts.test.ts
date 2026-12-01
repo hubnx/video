@@ -280,3 +280,17 @@ describe("frames placed by hand", () => {
     expect(editor.edit.framePlacements.map((each) => [secondsOf(each.from), secondsOf(each.to), each.centre])).toEqual([[0, 20, 0.3], [20, 40, 0.7]]);
   });
 });
+
+describe("a punch-in inside a frame placed by hand (gate 3's review, 2026-12-01)", () => {
+  it("zooms about the placed window's middle, not the finder's face elsewhere", () => {
+    const at = (seconds: number) => flicksOf(seconds);
+    const picture = { width: 1920, height: 1080 };
+    const speaker = Array.from({ length: samplesFor(20) }, (): SpeakerPoint => ({ x: 0.3, y: 0.4, height: 0.2, found: "face" }));
+    const zoom = { at: at(5), start: at(5), end: at(10), centre: { x: 0.3, y: 0.4 }, scale: 1.08 };
+    const facts = { picture, shorts: true, speaker, parts: [{ clipId: "clip", from: at(0), to: at(20) }], zooms: [zoom],
+      placements: [{ from: at(5), to: at(10), centre: 0.8 }] };
+    const view = framing(facts)!(7);
+    expect(view.left + view.width / 2).toBeCloseTo(0.8);
+    expect(view.width).toBeCloseTo(shortsWidth(1920, 1080) / 1.08);
+  });
+});

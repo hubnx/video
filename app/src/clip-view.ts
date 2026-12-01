@@ -23,7 +23,7 @@ import { framing, windowCentre, type FramingFacts } from "./shorts/framing.ts";
 import { withPlacement } from "./shorts/placements.ts";
 import { shortsWidth } from "./shorts/view.ts";
 import { SpeakerSearch } from "./shorts/speaker-search.ts";
-import type { Choices, Edit } from "./shared/project.ts";
+import type { Choices, Edit, Segment } from "./shared/project.ts";
 import { previewView, type Preview } from "./preview-view.ts";
 import { exportView } from "./export-view.ts";
 import { timelineView } from "./timeline-view.ts";
@@ -94,9 +94,9 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
     statusBar.value = fraction;
   };
   /** What the preview frames: the edit as it is, or with a frame being dragged into place. */
-  const framingFacts = (placements = editor.edit.framePlacements): FramingFacts => ({ picture, shorts: editor.shorts, speaker: editor.speaker,
+  const framingFacts = (placements = editor.placements): FramingFacts => ({ picture, shorts: editor.shorts, speaker: editor.speaker,
     parts: joinedSegments(editor.segments), zooms: editor.zooms, placements });
-  const canPlaceFrame = () => editor.shorts && shortsWidth(picture.width, picture.height) < 1;
+  const canPlaceFrame = () => editor.shorts && shortsWidth(picture.width, picture.height) < 1 && editor.pieceToPlace(0 as Flicks) !== null;
   /** Every view drawn again from the editor. */
   const showEdit = () => {
     transcript.render();
@@ -123,11 +123,12 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
     const found = search.state;
     shortsStatus.dataset.search = found.state; // what the shorts check waits on
     const percent = found.state === "finding" ? Math.round(found.fraction * 100) : 0;
-    shortsStatus.textContent = !editor.shorts ? ""
-      : found.state === "finding" ? words.shorts.finding(percent)
-        : found.state === "failed" ? words.shorts.failed
-          : found.state === "found" && !found.anyone ? words.shorts.noOne
-            : found.state === "found" && found.severalPeople ? words.shorts.several : words.shorts.following;
+    const said = found.state === "failed" ? words.shorts.failed
+      : found.state === "found" && !found.anyone ? words.shorts.noOne
+        : found.state === "found" && found.severalPeople ? words.shorts.several : words.shorts.following;
+    // Where dragging works, the drag sentence; "following" then goes without saying, beside a picture that follows.
+    const status = !canPlaceFrame() ? said : said === words.shorts.following ? words.shorts.drag : `${said} ${words.shorts.drag}`;
+    shortsStatus.textContent = !editor.shorts ? "" : found.state === "finding" ? words.shorts.finding(percent) : status;
     facesRow.hidden = found.state === "waiting";
     facesRow.replaceChildren(element("span", { textContent: words.shorts.job }), element("span", { className: "job-state",
       textContent: found.state === "finding" ? `${percent}%` : found.state === "failed" ? words.clip.failed : words.clip.done }));
@@ -266,9 +267,11 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
     }
     return mediaAddress(clip.id, "editCopy");
   };
-  // A short waits for the speaker before its export starts, with the search's progress shown.
+  // A short, or an export with smooth jump cuts (their punch-ins come from the faces), waits for the speaker before it
+  // starts, with the search's progress shown: otherwise a 1.1 project reopened, its faces being found again, would export
+  // without its punch-ins (gate 3's review, 2026-12-01).
   const speakerForExport = async (progress: (fraction: number) => void) => {
-    if (!editor.shorts) return;
+    if (!editor.shorts && !editor.smoothCuts) return;
     const listen = () => {
       if (search.state.state === "finding") progress(search.state.fraction);
     };
@@ -297,23 +300,28 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
       transcript.at(seconds);
       timeline.at(seconds);
     });
-    // The piece a drag places is the one playing when it was pressed, whatever the time does while dragging.
-    let placingAt: Flicks | null = null;
+    // The piece a drag places is chosen when it's pressed (editor.pieceToPlace: the one playing, or the nearest that's
+    // long enough), whatever the time does while dragging.
+    let placing: Segment | null = null;
     const shown = preview;
     frameDrag(shown.canvas, {
       picture,
       begin: () => {
-        placingAt = flicksOf(shown.time);
-        if (!canPlaceFrame() || !editor.pieceAt(placingAt)) return null;
+        placing = canPlaceFrame() ? editor.pieceToPlace(flicksOf(shown.time)) : null;
+        if (!placing) return null;
+        const playing = flicksOf(shown.time) >= placing.from && flicksOf(shown.time) < placing.to;
+        return windowCentre(framingFacts())?.(playing ? shown.time : secondsOf(placing.from)) ?? null;
+      },
+      started: () => {
         shown.pause();
-        return windowCentre(framingFacts())?.(shown.time) ?? null;
+        // Shows the piece being placed when it isn't the one under the playhead.
+        if (placing && !(flicksOf(shown.time) >= placing.from && flicksOf(shown.time) < placing.to)) shown.seek(secondsOf(placing.from));
       },
       moving: (centre) => {
-        const piece = placingAt === null ? null : editor.pieceAt(placingAt);
-        if (piece) shown.setView(framing(framingFacts(withPlacement(editor.edit.framePlacements, piece.from, piece.to, centre))));
+        if (placing) shown.setView(framing(framingFacts(withPlacement(editor.placements, placing.from, placing.to, centre))));
       },
       placed: (centre) => {
-        if (placingAt !== null) editor.placeFrame(placingAt, centre);
+        if (placing) editor.placeFrame(placing.from, centre);
       },
       cancelled: showEdit,
     });
