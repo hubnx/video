@@ -1,7 +1,8 @@
 /**
  * The home page's picture (site/index.html, under the hero): hubnx Video with the demo's talk (make-talk.ts) open and
  * cleaned up, paused on a caption, in the light theme and the dark, as the site shows each with the visitor's own
- * (site/public/screens/clean-up-light.webp and -dark.webp). The app runs behind, as every check does.
+ * (site/public/screens/clean-up-light.webp and -dark.webp), and the light one cut to 1200 × 630 for link previews
+ * (share.png). The app runs behind, as every check does.
  *
  *   pnpm build && pnpm exec node scripts/demo/hero.ts
  */
@@ -52,6 +53,9 @@ try {
     await page.screenshot({ path: png });
     // WebP at a quality where interface text stays crisp, about a tenth of the PNG's bytes.
     execFileSync("cwebp", ["-quiet", "-q", "88", "-m", "6", png, "-o", path.join(site, `clean-up-${theme}.webp`)]);
+    // The same picture, cut to the 1200 × 630 that link previews show, for every page's share tags (site/src/share.ts).
+    if (theme === "light") execFileSync(process.env.TEST_FFMPEG ?? "ffmpeg", ["-y", "-loglevel", "error", "-i", png, "-vf", "scale=1200:-1,crop=1200:630:0:0",
+      path.join(site, "share.png")]);
   }
 } finally {
   await app.close();

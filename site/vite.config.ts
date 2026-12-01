@@ -15,6 +15,7 @@ import { renderFooter } from "./src/footer.ts";
 import { renderHeader } from "./src/header.ts";
 import { renderIconLinks } from "./src/icons.ts";
 import { renderMoreOnAbout, renderMoreOnHome } from "./src/more-from-hub-nexus.ts";
+import { renderShareTags } from "./src/share.ts";
 import { robotsMeta, robotsTxt, SITE_URL, sitemapXml } from "./src/site.ts";
 
 const PARTS: Record<string, () => string> = {
@@ -70,6 +71,8 @@ function prerender(): Plugin {
       handler(html) {
         // A part or a word named but not known fails the build, rather than leaving a page without it.
         const page = html
+          // The share tags read the page's own title and description, so they go in before the other parts.
+          .replace("<!--share-->", () => renderShareTags(html, SITE_URL))
           .replace(/<!--([a-zA-Z]+)-->/g, (_comment, name: string) => {
             const part = PARTS[name];
             if (!part) throw new Error(`no part called ${name} for <!--${name}-->`);
