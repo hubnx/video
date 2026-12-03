@@ -2,9 +2,9 @@
  * What the window sends to be saved is checked before it's written: the window is never trusted to send a well-formed
  * project, and a malformed one saved would be a project that won't open.
  */
-import type { Choices, Edit } from "../src/shared/project.ts";
+import { REMOVED_REASONS, type Choices, type Edit } from "../src/shared/project.ts";
 
-const REASONS = new Set(["silence", "filler", "deleted"]);
+const REASONS = new Set<string>(REMOVED_REASONS);
 
 function isTime(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
