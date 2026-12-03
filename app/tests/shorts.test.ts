@@ -8,7 +8,7 @@ import { isEdit } from "../electron/project-check.ts";
 import { ClipEditor } from "../src/edit/clip-editor.ts";
 import { emptyEdit } from "../src/edit/timeline.ts";
 import { FACE_STEP_SECONDS, facesFrom, SPEAKER_FINDERS, type Box } from "../src/shared/faces.ts";
-import { migrate, PROJECT_FORMAT, type FramePlacement, type Segment } from "../src/shared/project.ts";
+import { migrate, PROJECT_FORMAT, PROJECT_VERSION, type FramePlacement, type Segment } from "../src/shared/project.ts";
 import { flicksOf, secondsOf } from "../src/shared/time.ts";
 import { cameraAt, cameraPath, CAMERA_STEP_SECONDS } from "../src/shorts/camera.ts";
 import { framing, windowCentre } from "../src/shorts/framing.ts";
@@ -204,7 +204,7 @@ describe("stored faces and older projects", () => {
     const old = { format: PROJECT_FORMAT, version: 1, clips: [], edit: { removed: [], splits: [] },
       choices: { spacing: "tight", captionStyle: "subtitles", hideFillersInCaptions: false, cleanVoice: true } };
     const opened = migrate(old);
-    expect(opened.version).toBe(3);
+    expect(opened.version).toBe(PROJECT_VERSION);
     expect(opened.edit.zoomChanges).toEqual([]);
     expect(opened.edit.framePlacements).toEqual([]);
     expect(opened.choices).toMatchObject({ spacing: "tight", cleanVoice: true, shorts: false, smoothCuts: false });
@@ -215,7 +215,7 @@ describe("stored faces and older projects", () => {
     const old = { format: PROJECT_FORMAT, version: 2, clips: [], edit: { removed: [], splits: [], zoomChanges: [change] },
       choices: { spacing: "natural", captionStyle: "subtitles", hideFillersInCaptions: true, cleanVoice: false, shorts: true, smoothCuts: true } };
     const opened = migrate(old);
-    expect(opened.version).toBe(3);
+    expect(opened.version).toBe(PROJECT_VERSION);
     expect(opened.edit).toMatchObject({ zoomChanges: [change], framePlacements: [] });
   });
 
