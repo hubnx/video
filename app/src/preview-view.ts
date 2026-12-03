@@ -38,6 +38,8 @@ export interface Preview {
   playStretch(seconds: number, until: number): void;
   /** Where in the clip the preview is, in seconds. */
   readonly time: number;
+  /** Whether it's playing: Space in the transcript plays from the caret, or pauses (transcript-view.ts). */
+  readonly playing: boolean;
   togglePlay(): void;
   pause(): void;
   /** Plays the sound of the file at `address` (the clean voice) in place of the clip's own, or the clip's own again with
@@ -96,6 +98,9 @@ export async function previewView(address: string, duration: number): Promise<Pr
     setSkips: (skips) => player.setSkips(skips),
     get time() {
       return player.time;
+    },
+    get playing() {
+      return player.playing;
     },
     togglePlay: () => (player.playing ? player.pause() : player.play()),
     pause: () => player.pause(),
