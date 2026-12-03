@@ -7,7 +7,7 @@ import type { ClipFacts } from "./media.ts";
 import type { Flicks } from "./time.ts";
 
 export const PROJECT_FORMAT = "hubnx-video-project";
-export const PROJECT_VERSION = 3;
+export const PROJECT_VERSION = 4;
 
 /** A stretch of a clip on the timeline: from `from` to `to` in the clip's own time (src/edit/timeline.ts edits them). */
 export interface Segment {
@@ -23,8 +23,10 @@ export interface ProjectClip {
   facts: ClipFacts;
 }
 
-/** Why a stretch of the clip was taken out: a silence or a possible "um" the clean-up proposed, or a piece deleted. */
-export type RemovedReason = "silence" | "filler" | "deleted";
+/** Why a stretch of the clip was taken out: a silence or a possible "um" the clean-up proposed, a piece deleted, or words
+ * cut from the transcript (version 4). A saved project may hold these and no others (electron/project-check.ts). */
+export const REMOVED_REASONS = ["silence", "filler", "deleted", "words"] as const;
+export type RemovedReason = (typeof REMOVED_REASONS)[number];
 
 export interface Removed extends Stretch {
   reason: RemovedReason;
@@ -54,7 +56,8 @@ export interface FramePlacement {
 }
 
 /** The edit (src/edit/timeline.ts): what's taken out of the clip, where it was split, the person's changes to the
- * punch-ins (version 2), and the frames they placed by hand (version 3). */
+ * punch-ins (version 2), and the frames they placed by hand (version 3). Taken-out stretches may overlap (a word cut
+ * over a silence cut): ClipEditor.cuts merges them. */
 export interface Edit {
   removed: Removed[];
   splits: Flicks[];
@@ -98,6 +101,9 @@ const STEPS: Record<number, (project: Record<string, unknown>) => Record<string,
   }),
   // 1.1.1: no frames placed by hand yet.
   2: (project) => ({ ...project, version: 3, edit: { ...(project.edit as object), framePlacements: [] } }),
+  // 1.2: words cut from the transcript, a new reason, and nothing else; the version moves so that an older release
+  // refuses the file rather than misread a reason it doesn't know.
+  3: (project) => ({ ...project, version: 4 }),
 };
 
 /** A saved project, any version, as the current version; refuses what isn't a project, or one from a newer release. */
