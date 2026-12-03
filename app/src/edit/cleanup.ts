@@ -95,14 +95,20 @@ function quietestIn(levels: Float32Array, fromSeconds: number, toSeconds: number
   return (quietest + 0.5) * LEVEL_SECONDS;
 }
 
-/** What places a word cut's edges: the clip's words, which of them are cut already, its loudness and the spacing. */
+/** What places a word cut's edges: the clip's words, which of them are cut already, its loudness, its quiet stretches
+ * (`quietWithoutVoice`, in order) and the spacing. */
 export interface WordCutSetting {
   words: readonly Word[];
   states: readonly WordState[];
   levels: Float32Array;
+  quiet: readonly Stretch[];
   spacing: Spacing;
   duration: Flicks;
 }
+
+/** How far a word's token time may sit from the quiet beside it and still count as touching it: Parakeet's word starts
+ * sit within about 0.12 s of the sound's for 80% of words (local/filler-check/results.md). */
+const TOUCHING_SECONDS = 0.15;
 
 /** Where a cut of the words `firstIndex` to `lastIndex` starts and ends (docs/design/1.2-edit-by-transcript.md, item
  * 6). Each edge goes in the gap between the nearest kept word and the first cut word beside it: words already cut next
@@ -115,25 +121,43 @@ export function wordCutEdges(setting: WordCutSetting, firstIndex: number, lastIn
   while (keptBefore >= 0 && states[keptBefore] === "cut") keptBefore--;
   let keptAfter = lastIndex + 1;
   while (keptAfter < words.length && states[keptAfter] === "cut") keptAfter++;
-  const start = keptBefore < 0 ? (0 as Flicks)
-    : edgeInGap(setting, { keptEdge: words[keptBefore]!.end, cutEdge: words[keptBefore + 1]!.start, cutLies: "after" });
-  const end = keptAfter >= words.length ? setting.duration
-    : edgeInGap(setting, { keptEdge: words[keptAfter]!.start, cutEdge: words[keptAfter - 1]!.end, cutLies: "before" });
+  const start = edgeInGap(setting, { keptEdge: keptBefore < 0 ? (0 as Flicks) : words[keptBefore]!.end,
+    cutEdge: words[keptBefore + 1]!.start, cutLies: "after", clipEdge: keptBefore < 0 });
+  const end = edgeInGap(setting, { keptEdge: keptAfter >= words.length ? setting.duration : words[keptAfter]!.start,
+    cutEdge: words[keptAfter - 1]!.end, cutLies: "before", clipEdge: keptAfter >= words.length });
   return { start, end };
 }
 
-/** One edge of a word cut, in the gap between the kept word's edge (its end when the cut lies after it, its start when
- * before) and the cut word's: never inside the kept word, never past the cut word's edge. */
-function edgeInGap({ levels, spacing }: WordCutSetting, gap: { keptEdge: Flicks; cutEdge: Flicks; cutLies: "after" | "before" }): Flicks {
+/** One edge of a word cut, in the gap between the kept side's edge (the kept word's end when the cut lies after it, its
+ * start when before; the clip's own start or end when no word is kept that side) and the cut word's: never inside the
+ * kept word, never past the cut word's edge.
+ *
+ * A short gap is cut at its quietest point. A long gap, or the stretch out to the clip's edge, is cut only as far as it
+ * is quiet: a gap with no words isn't always a pause, and music, applause, a demo or an intro stays (gate 3's fresh
+ * review, 2026-12-03: one word cut took 40 s of music with it). The quiet beside the cut word goes with the cut; where
+ * it reaches the kept side, the join keeps the spacing's own pause (none at the clip's edge); where sound comes first,
+ * the cut stops the spacing's pause short of it; with no quiet beside the word, the cut stops at the quietest point
+ * within the spacing's pause of it. */
+function edgeInGap(setting: WordCutSetting, gap: { keptEdge: Flicks; cutEdge: Flicks; cutLies: "after" | "before"; clipEdge: boolean }): Flicks {
+  const { levels, quiet, spacing } = setting;
   const towardCut = gap.cutLies === "after" ? 1 : -1;
+  // Distances from the kept side, toward the cut word: the kept side at 0, the cut word at `length`.
+  const distance = (time: number) => (time - gap.keptEdge) * towardCut;
   // Words can overlap by a hair (token times): then there's no gap, and the edge is the kept word's own.
-  const length = Math.max(0, (gap.cutEdge - gap.keptEdge) * towardCut);
+  const length = Math.max(0, distance(gap.cutEdge));
+  const timeAt = (fromKept: number) => (gap.keptEdge + towardCut * Math.min(Math.max(fromKept, 0), length)) as Flicks;
+  const quietestBetween = (one: number, other: number) =>
+    distance(flicksOf(quietestIn(levels, secondsOf(Math.min(one, other) as Flicks), secondsOf(Math.max(one, other) as Flicks))));
   const padding = flicksOf(SPACINGS[spacing]);
-  let fromKept: number;
-  if (length < flicksOf(LEVEL_SECONDS)) fromKept = Math.round(length / 2); // no 20 ms window fits: the boundary
-  else if (length <= 2 * padding) {
-    const [from, to] = [Math.min(gap.keptEdge, gap.cutEdge), Math.max(gap.keptEdge, gap.cutEdge)] as Flicks[];
-    fromKept = (flicksOf(quietestIn(levels, secondsOf(from!), secondsOf(to!))) - gap.keptEdge) * towardCut;
-  } else fromKept = padding; // a long pause goes with the cut, and the join keeps the spacing's own pause
-  return (gap.keptEdge + towardCut * Math.min(Math.max(fromKept, 0), length)) as Flicks;
+  const touching = flicksOf(TOUCHING_SECONDS);
+  if (length < flicksOf(LEVEL_SECONDS)) return timeAt(gap.clipEdge ? 0 : Math.round(length / 2)); // no 20 ms window fits
+  if (length <= 2 * padding && !gap.clipEdge) return timeAt(quietestBetween(gap.keptEdge, gap.cutEdge));
+  // The quiet stretch beside the cut word, in distances from the kept side.
+  const beside = quiet
+    .map((stretch) => [distance(stretch.start), distance(stretch.end)].sort((one, other) => one - other) as [number, number])
+    .find(([near, far]) => near < length && far >= length - touching);
+  if (!beside) return timeAt(quietestBetween(gap.cutEdge, gap.cutEdge - towardCut * Math.min(padding, length)));
+  const reach = Math.max(beside[0], 0);
+  if (reach <= touching) return timeAt(gap.clipEdge ? 0 : padding);
+  return timeAt(reach + padding);
 }

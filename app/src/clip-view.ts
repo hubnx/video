@@ -328,6 +328,7 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
       cancelled: showEdit,
     });
     previewPlace.replaceChildren(preview.element, captionControls, timeline.element);
+    for (const pressed of [preview.element, timeline.element]) pressed.addEventListener("pointerdown", () => transcript.clearSelection());
     showEdit();
     if (editor.cleanVoice && !voiceAsked) {
       voiceAsked = true;

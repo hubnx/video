@@ -51,6 +51,9 @@ export interface TranscriptView {
   at(seconds: number): void;
   /** ⌘F: the find bar, its text chosen. */
   openFind(): void;
+  /** Drops the selection, its bar and its band on the timeline: a press on the timeline or the picture means the next
+   * Delete is the timeline's, and a selection left showing would say otherwise (gate 3's fresh review, 2026-12-03). */
+  clearSelection(): void;
 }
 
 /** A pause pill as drawn: its proposal, the word it sits before, and the state it shows. */
@@ -184,7 +187,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
       const placed: Pill[] = [];
       for (const cut of cuts) {
         const seconds = secondsOf((cut.end - cut.start) as Flicks).toFixed(1);
-        const pill = element("span", { className: "pause", id: `${PAUSE_ID}${pills.length}`, textContent: shown.pause(seconds), title: shown.cutPause,
+        const pill = element("span", { className: "pause", id: `${PAUSE_ID}${pills.length + placed.length}`, textContent: shown.pause(seconds), title: shown.cutPause,
           dataset: { from: String(secondsOf(cut.start)), to: String(secondsOf(cut.end)) }, attributes: { role: "option", "aria-selected": "false" } });
         const space = document.createTextNode(" ");
         spans[index]!.before(pill, space);
@@ -605,6 +608,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     element: view,
     render,
     openFind,
+    clearSelection: () => setCursor(clearSelection(cursor)),
     at(seconds) {
       const now = flicksOf(seconds);
       let [low, high] = [0, drawnWords.length - 1];

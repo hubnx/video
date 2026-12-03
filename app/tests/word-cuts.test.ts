@@ -77,6 +77,38 @@ describe("where a word cut's edges go", () => {
     expect(wordCut(tight)).toMatchObject({ start: flicksOf(1.15), end: flicksOf(5.85) });
   });
 
+  /** Words with music (loud, but no voice heard) in `music`, quiet elsewhere between words. */
+  function editorWithMusic(words: Word[], length: number, music: [number, number][]): ClipEditor {
+    const sound = soundOf(words, length);
+    for (const [from, to] of music) for (let index = Math.round(from * 50); index < Math.round(to * 50); index++) sound.levels[index] = -20;
+    const made = new ClipEditor("c", flicksOf(length), null);
+    made.setHeard(words, sound);
+    return made;
+  }
+
+  it("keeps sound that isn't speech in a long gap: one word cut beside 38 s of music takes only the quiet next to it (gate 3, 2026-12-03)", () => {
+    const made = editorWithMusic([word("so", 0.5, 1), word("okay", 41, 41.4)], 45, [[1.5, 40.6]]);
+    expect(made.cutWords(1, 1)).toBeNull();
+    const [start] = seconds(wordCut(made));
+    expect(start).toBeCloseTo(40.85, 6); // the quiet from 40.6, less the spacing's 0.25 s pause beside the music
+    expect(made.cuts.every((cut) => secondsOf(cut.end) <= 40.6 || secondsOf(cut.start) >= 40.6)).toBe(true);
+  });
+
+  it("keeps a loud intro before the first word: a cut from it reaches back only through the quiet", () => {
+    const made = editorWithMusic([word("hi", 30, 30.4), word("there", 30.6, 31)], 33, [[0, 29.5]]);
+    expect(made.cutWords(0, 0)).toBeNull();
+    const [start] = seconds(wordCut(made));
+    expect(start).toBeCloseTo(29.75, 6);
+  });
+
+  it("stops within the spacing's pause of the word when sound runs right up to it, never into the sound beyond", () => {
+    const made = editorWithMusic([word("so", 0.5, 1), word("okay", 41, 41.4), word("then", 41.6, 42)], 45, [[1.2, 41]]);
+    expect(made.cutWords(1, 1)).toBeNull();
+    const [start] = seconds(wordCut(made));
+    expect(start).toBeGreaterThanOrEqual(40.75);
+    expect(start).toBeLessThanOrEqual(41);
+  });
+
   it("starts a cut from the clip's first word at 0, and ends one to its last word at the clip's end", () => {
     const made = editorOf(FOUR, 5);
     made.cutWords(0, 0);
@@ -270,6 +302,20 @@ describe("refusals", () => {
     expect(made.edit.removed).toEqual([]);
     expect(made.canUndo).toBe(false);
     expect(made.cutWords(0, 2)).toBeNull();
+  });
+
+  it("refuses a cut no selected word would read as: a word inside another word's token time leaves only a sliver (gate 3, 2026-12-03)", () => {
+    const words = [word("long", 1, 1.6), word("tiny", 1.2, 1.4), word("next", 2, 2.4)];
+    const made = editorOf(words, 4);
+    expect(made.cutWords(1, 1)).toBe("nothing-selected");
+    expect(made.edit.removed).toEqual([]);
+    expect(made.canUndo).toBe(false);
+  });
+
+  it("puts all the silences back only when Clean up's own cuts are there: none, and nothing changes, with no empty undo step", () => {
+    const made = editorOf(FOUR, 5);
+    made.restoreSilences();
+    expect(made.canUndo).toBe(false);
   });
 
   it("refuses to cut while the words arrive, before the sound map comes with the finished transcript", () => {

@@ -93,7 +93,7 @@ export function transcriptCommand(press: KeyPress, state: TranscriptState, mac: 
     return { kind: "nothing" };
   }
   if (key === "Escape") return state.holding === "none" ? null : { kind: "clear" };
-  if (key === " ") return { kind: "play" };
+  if (key === " ") return press.repeat ? { kind: "nothing" } : { kind: "play" }; // a held Space plays once, not on and off
   if (key.toLowerCase() === "s") return null; // S splits at the playhead, wherever the focus is
   if (key.length === 1) return { kind: "nothing" }; // typing never cuts, corrects or plays
   return null;
