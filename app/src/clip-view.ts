@@ -17,7 +17,6 @@ import { logProblem } from "./problems.ts";
 import { cleanupPanel } from "./cleanup-panel.ts";
 import { ClipEditor } from "./edit/clip-editor.ts";
 import { joinedSegments } from "./edit/timeline.ts";
-import type { WordEditing } from "./edit/word-editing.ts";
 import { keyPress, windowCommand, type WindowCommand } from "./key-routing.ts";
 import { CAPTION_STYLES, captionShape, type CaptionLook } from "./preview/captions.ts";
 import { frameDrag } from "./shorts/frame-drag.ts";
@@ -40,10 +39,6 @@ const HEAR_AROUND_SECONDS = 1;
  * does. Every change is saved about a second later (electron/project-file.ts). */
 export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | null): HTMLElement {
   const editor = new ClipEditor(clip.id, flicksOf(clip.facts.durationSeconds), saved);
-  // The same editor, read through the words contract: the transcript cuts words with it, and every "is it cut" reads its
-  // merged cuts (docs/design/1.2-edit-by-transcript.md › 5).
-  // @ts-expect-error ClipEditor implements WordEditing once 1.2-edit is merged
-  const edits: ClipEditor & WordEditing = editor;
   // A clip with no picture never frames anything; its size only keeps the types simple.
   const picture = clip.facts.video ? uprightSize(clip.facts.video) : { width: 16, height: 9 };
   editor.onChange(() => window.video.saveEdit(clip.id, editor.edit, editor.choices));
@@ -66,9 +61,9 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
   editor.onChange(() => {
     if (editor.shorts) void search.start();
   });
-  const panel = cleanupPanel(edits, () => search.state);
-  const timeline = timelineView(edits, seek);
-  const transcript = transcriptView(edits, editor, {
+  const panel = cleanupPanel(editor, () => search.state);
+  const timeline = timelineView(editor, seek);
+  const transcript = transcriptView(editor, editor, {
     seek,
     playOrPause: (seconds) => {
       if (preview?.playing) preview.pause();
@@ -126,7 +121,7 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
     preview?.canvas.classList.toggle("can-place", canPlaceFrame());
     if (preview) preview.canvas.title = canPlaceFrame() ? words.shorts.placeTitle : "";
     // The merged cuts: overlapping cuts (words over a silence) play as one jump.
-    preview?.setSkips(edits.cuts.map((stretch) => ({ start: secondsOf(stretch.start), end: secondsOf(stretch.end) })));
+    preview?.setSkips(editor.cuts.map((stretch) => ({ start: secondsOf(stretch.start), end: secondsOf(stretch.end) })));
   };
   editor.onChange(showEdit);
 

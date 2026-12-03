@@ -94,7 +94,6 @@ export class ClipEditor implements WordEditing {
   private readonly mergedCuts = remembered(mergedStretches);
   private readonly fillerCutsByWord = remembered((fillers: readonly FillerCut[]) => new Map(fillers.map(({ word, cut }) => [word, cut])));
   private readonly states = remembered(wordStatesOf);
-  private readonly wordIndexes = remembered((words: readonly Word[]) => new Map(words.map((word, index) => [word, index])));
 
   get cuts(): readonly Stretch[] {
     return this.mergedCuts(this.edit.removed);
@@ -120,18 +119,6 @@ export class ClipEditor implements WordEditing {
     this.english = isEnglish(this.words);
     this.silences = this.sound ? silenceProposals(this.sound, this.words, this.spacing) : [];
     this.fillers = this.sound && this.english ? fillerCuts(this.words, this.sound) : [];
-  }
-
-  /** The views' first name for isCovered, kept until the transcript, the clean-up panel and the timeline read isCovered
-   * (1.2's transcript work), then deleted with its last caller. */
-  isRemoved(stretch: Stretch): boolean {
-    return this.isCovered(stretch);
-  }
-
-  /** Whether a word is taken out, by wordStates' rule. */
-  isWordRemoved(word: Word): boolean {
-    const index = this.wordIndexes(this.words).get(word);
-    return index !== undefined && this.wordStates()[index] === "cut";
   }
 
   /** The words the captions show: none taken out, and no "um" when hidden. */
