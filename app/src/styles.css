@@ -264,7 +264,7 @@ button:disabled {
 }
 
 .transcript-hint {
-  margin-bottom: 8px;
+  margin: 0;
   font-size: 0.85rem;
 }
 
@@ -386,20 +386,11 @@ button:disabled {
   text-decoration: line-through;
 }
 
-/* Over the selected words: what's selected, then Cut and Put back, one row, its edges the page's. */
+/* In the head's row, in place of the hint: what's selected, then Cut or Put back. */
 .selection-bar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 1;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 4px 4px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  background: var(--page);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
   white-space: nowrap;
 }
 
@@ -419,19 +410,31 @@ button:disabled {
   font-size: 0.85rem;
 }
 
-/* Find, held at the top of the transcript as it scrolls, across its full width. */
-.find-bar {
+/* Find and the hint's row, held at the top of the transcript as it scrolls, across its full width. */
+.transcript-head {
   position: sticky;
   top: 0;
   z-index: 2;
+  margin: -12px -16px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+/* One height whether it holds the hint or the bar, so the words never jump when a selection starts. */
+.transcript-head-row {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 4px 16px;
+}
+
+.find-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
-  margin: -12px -16px 12px;
   padding: 8px 16px;
   border-bottom: 1px solid var(--line);
-  background: var(--surface);
 }
 
 /* The text box across the top row; the count, then Previous, Next and Close at the right, on the row under it. */

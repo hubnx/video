@@ -69,7 +69,6 @@ type Mark = { kind: "pause"; pill: Pill } | { kind: "um"; index: number; filler:
 const WORD_ID = "transcript-word-";
 const PAUSE_ID = "transcript-pause-";
 /** The room between the selection and the bar over it, in CSS pixels. */
-const BAR_GAP = 6;
 
 export function transcriptView(editing: WordEditing, marks: TranscriptMarks, host: TranscriptHost): TranscriptView {
   const mac = onMac(navigator.userAgent);
@@ -94,7 +93,10 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     element("button", { type: "button", textContent: shown.find.previous, title: shown.find.previousTitle, onclick: () => goToMatch("back") }),
     element("button", { type: "button", textContent: shown.find.next, title: shown.find.nextTitle, onclick: () => goToMatch("forward") }),
     element("button", { type: "button", textContent: shown.find.close, title: shown.find.closeTitle, onclick: () => closeFind() }));
-  const view = element("section", { className: "transcript", attributes: { "aria-label": shown.label } }, findBar, waiting, hint, list, bar, said);
+  // Find, then the hint or (while words are selected) the selection bar, held at the top as the transcript scrolls: the
+  // bar never covers the words or the hint, and stays in view far down an hour's talk (gate 2's screens, 2026-12-03).
+  const head = element("div", { className: "transcript-head" }, findBar, element("div", { className: "transcript-head-row" }, hint, bar));
+  const view = element("section", { className: "transcript", attributes: { "aria-label": shown.label } }, head, waiting, list, said);
 
   // What's drawn, kept to redraw only what changes.
   let drawnWords: readonly Word[] = [];
@@ -166,7 +168,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     drawnWords = words;
     phrases = null;
     waiting.hidden = words.length > 0;
-    hint.hidden = words.length === 0;
+    hint.hidden = words.length === 0 || !bar.hidden;
     list.hidden = words.length === 0;
   };
 
@@ -303,9 +305,9 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   };
 
   const showBar = (range: WordRange | null) => {
-    // Out of the way while dragging, where it could sit over the words the pointer is reaching for.
-    if (!range || press?.dragged) {
+    if (!range) {
       bar.hidden = true;
+      hint.hidden = drawnWords.length === 0;
       return;
     }
     const { kept, cut } = countStates(states, range);
@@ -314,22 +316,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     cutButton.hidden = kept === 0 || waitingForWords;
     putBackButton.hidden = cut === 0;
     bar.hidden = false;
-    placeBar(range);
-  };
-
-  /** The bar just above the selection's first line; below its last when that's out of view; else at the caret. */
-  const placeBar = (range: WordRange) => {
-    const [first, last] = [spans[range.first]!, spans[range.last]!];
-    const height = bar.offsetHeight;
-    const top = view.scrollTop + (findBar.hidden ? 0 : findBar.offsetHeight);
-    const bottom = view.scrollTop + view.clientHeight;
-    const above = first.offsetTop - height - BAR_GAP;
-    const below = last.offsetTop + last.offsetHeight + BAR_GAP;
-    const atCaret = spans[cursor.caret]!.offsetTop - height - BAR_GAP;
-    const y = above >= top ? above : below + height <= bottom ? below : Math.min(Math.max(atCaret, top), bottom - height);
-    const from = y === above ? first : y === below ? last : spans[cursor.caret]!;
-    const x = Math.max(BAR_GAP, Math.min(from.offsetLeft, view.clientWidth - bar.offsetWidth - BAR_GAP));
-    bar.style.transform = `translate(${x}px, ${y}px)`;
+    hint.hidden = true;
   };
 
   const announce = (text: string) => {
