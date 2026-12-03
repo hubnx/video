@@ -233,7 +233,6 @@ describe("possible ums and word cuts", () => {
     expect(filler!.cut.start).toBeGreaterThan((filler!.word.start + filler!.word.end) / 2);
     made.toggle(filler!.cut);
     expect(made.wordStates()[UM]).toBe("cut");
-    expect(made.isWordRemoved(made.words[UM]!)).toBe(true);
     made.setHideFillers(false);
     expect(made.captionWords).not.toContain(made.words[UM]);
     expect(made.captionWords).toHaveLength(made.words.length - 1);

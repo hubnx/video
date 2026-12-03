@@ -11,7 +11,6 @@
 import { element } from "./dom.ts";
 import type { ClipEditor } from "./edit/clip-editor.ts";
 import { sourceAt, timelineAt, timelineLength } from "./edit/timeline.ts";
-import type { WordEditing } from "./edit/word-editing.ts";
 import { timelineDeleteTarget } from "./key-routing.ts";
 import type { Stretch } from "./shared/cuts.ts";
 import type { Segment } from "./shared/project.ts";
@@ -50,7 +49,7 @@ function playingRuns(parts: readonly Segment[], stretch: Stretch, scale: number)
 const ZOOM_STRIP = 18;
 const GRAB = 8;
 
-export function timelineView(editor: ClipEditor & WordEditing, seek: (seconds: number) => void): { element: HTMLElement; render: () => void;
+export function timelineView(editor: ClipEditor, seek: (seconds: number) => void): { element: HTMLElement; render: () => void;
   at: (seconds: number) => void; split: () => void; deleteHere: () => void; showSelection: (stretch: Stretch | null) => void } {
   const canvas = element("canvas", { className: "timeline-canvas", attributes: { role: "slider", "aria-label": words.timeline.label, tabindex: "0",
     "aria-valuemin": "0" } });

@@ -7,14 +7,13 @@
 import { element } from "./dom.ts";
 import type { ClipEditor } from "./edit/clip-editor.ts";
 import { SPACINGS, type Spacing } from "./edit/cleanup.ts";
-import type { WordEditing } from "./edit/word-editing.ts";
 import { secondsSaved } from "./shared/cuts.ts";
 import type { SearchState } from "./shorts/speaker-search.ts";
 import { words } from "./words.ts";
 
 /** The panel; `voice` shows how the clean voice is coming along, and `voiceTime` how long it would take, on the switch
  * (null for nothing to say). */
-export function cleanupPanel(editor: ClipEditor & WordEditing, search: () => SearchState): { element: HTMLElement; render: () => void; voice: (status: string | null) => void;
+export function cleanupPanel(editor: ClipEditor, search: () => SearchState): { element: HTMLElement; render: () => void; voice: (status: string | null) => void;
   voiceTime: (time: string | null) => void } {
   const action = element("button", { type: "button", className: "primary" });
   const saved = element("span", { className: "cleanup-saved" });
