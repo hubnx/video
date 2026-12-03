@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { History } from "../src/edit/history.ts";
-import { deleteSegment, emptyEdit, joinedSegments, remove, restore, segments, sourceAt, split, timelineAt, timelineLength } from "../src/edit/timeline.ts";
+import { deleteSegment, emptyEdit, joinedSegments, overlapping, remove, restore, segments, sourceAt, split, timelineAt, timelineLength } from "../src/edit/timeline.ts";
 import type { Edit } from "../src/shared/project.ts";
 import { flicksOf, secondsOf } from "../src/shared/time.ts";
 
@@ -34,7 +34,7 @@ describe("editing the timeline", () => {
   it("restores one cut of several on its own", () => {
     const edit = emptyEdit();
     for (const [start, end] of [[1, 2], [4, 6], [8, 9]]) remove(edit, { start: s(start!), end: s(end!), reason: "silence" });
-    restore(edit, { start: s(4), end: s(6) });
+    restore(edit, overlapping(edit.removed, { start: s(4), end: s(6) }));
     expect(parts(edit)).toEqual([[0, 1], [2, 8], [9, 10]]);
   });
 
@@ -63,7 +63,7 @@ describe("undo and redo", () => {
       (edit) => remove(edit, { start: s(1), end: s(2), reason: "silence" }),
       (edit) => split(edit, s(5)),
       (edit) => deleteSegment(edit, segments(edit, "a", DURATION), 1),
-      (edit) => restore(edit, { start: s(1), end: s(2) }),
+      (edit) => restore(edit, overlapping(edit.removed, { start: s(1), end: s(2) })),
       (edit) => remove(edit, { start: s(7), end: s(7.5), reason: "filler" }),
     ];
     for (const change of changes) states.push(history.change(change));
@@ -73,7 +73,7 @@ describe("undo and redo", () => {
 
   it("doesn't count a change that changed nothing, and a new change ends the redo", () => {
     const history = new History(emptyEdit());
-    history.change((edit) => restore(edit, { start: s(1), end: s(2) }));
+    history.change((edit) => restore(edit, overlapping(edit.removed, { start: s(1), end: s(2) })));
     expect(history.canUndo).toBe(false);
     history.change((edit) => split(edit, s(5)));
     history.undo();
