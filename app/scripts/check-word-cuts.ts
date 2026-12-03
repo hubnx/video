@@ -166,6 +166,12 @@ try {
     expect((await struck(page)) === 0, "Enter put it back");
     await page.keyboard.press("Escape");
     expect((await selected(page)) === 0, "Esc cleared the selection");
+    // A press on the timeline drops the transcript's selection, so the next Delete is plainly the timeline's.
+    await page.keyboard.press("Shift+ArrowRight");
+    const timelineBox = (await page.locator(".timeline-canvas").boundingBox())!;
+    await page.mouse.click(timelineBox.x + timelineBox.width * 0.9, timelineBox.y + timelineBox.height * 0.6);
+    expect((await selected(page)) === 0 && (await page.locator(".selection-bar").isHidden()), "a press on the timeline cleared the selection and its bar");
+    await page.locator(".transcript-words").focus();
 
     // A caret alone: Delete does nothing, and a held Delete cuts once.
     const length = await editSeconds(page);

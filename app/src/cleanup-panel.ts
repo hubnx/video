@@ -38,9 +38,12 @@ export function cleanupPanel(editor: ClipEditor, search: () => SearchState): { e
     element("div", { className: "cleanup-row" }, element("label", { className: "switch" }, smoothCuts, words.cleanup.smoothCuts, smoothCutsWaiting), punchIns),
     fillers, element("div", { className: "cleanup-row history" }, undo, redo));
 
+  // Put back only when Clean up's own cuts are there to put back: silences that read as cut only because words cut
+  // around them come back with those words, not with this button (gate 3's fresh review, 2026-12-03: it did nothing).
+  const canPutBack = () => editor.silences.every((cut) => editor.isCovered(cut)) && editor.edit.removed.some((each) => each.reason === "silence");
+
   action.addEventListener("click", () => {
-    const allCut = editor.silences.every((cut) => editor.isCovered(cut));
-    if (allCut) editor.restoreSilences();
+    if (canPutBack()) editor.restoreSilences();
     else editor.cutSilences();
   });
 
@@ -53,7 +56,7 @@ export function cleanupPanel(editor: ClipEditor, search: () => SearchState): { e
     const cutCount = silences.filter((each) => editor.isCovered(each)).length;
     const allCut = silences.length > 0 && cutCount === silences.length;
     const someCut = cutCount > 0 && !allCut;
-    action.disabled = silences.length === 0;
+    action.disabled = silences.length === 0 || (allCut && !canPutBack());
     action.textContent = silences.length === 0 ? words.cleanup.noPauses : allCut ? words.cleanup.putBackAll
       : someCut ? words.cleanup.cutTheRest : words.cleanup.cleanUp(silences.length);
     action.className = allCut || silences.length === 0 ? "" : "primary";

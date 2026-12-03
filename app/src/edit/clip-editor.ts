@@ -137,12 +137,17 @@ export class ClipEditor implements WordEditing {
   cutWords(firstIndex: number, lastIndex: number): WordCutRefusal | null {
     if (!this.isWordRange(firstIndex, lastIndex)) return "nothing-selected";
     if (!this.sound) return "transcript-not-done";
-    const stretch = wordCutEdges({ words: this.words, states: this.wordStates(), levels: this.sound.levels, spacing: this.spacing,
+    const stretch = wordCutEdges({ words: this.words, states: this.wordStates(), levels: this.sound.levels, quiet: this.quietOf(this.sound), spacing: this.spacing,
       duration: this.duration }, firstIndex, lastIndex);
     // Zero-length words between words that touch them: no time to cut.
     if (stretch.end <= stretch.start) return "nothing-selected";
     if (this.isCovered(stretch)) return null; // cut already: not a step to undo
-    if (secondsOf(this.duration) - secondsSaved(mergedStretches([...this.cuts, stretch])) < SHORTEST_LEFT_SECONDS) return "too-little-left";
+    const after = mergedStretches([...this.cuts, stretch]);
+    // Token times can overlap, so a word inside another leaves only a sliver beside it: a cut no selected word would read
+    // as, which would hide a jump in the video (gate 3's fresh review, 2026-12-03).
+    const states = wordStatesOf(this.words, after, this.fillerCutsByWord(this.fillers));
+    if (!states.slice(firstIndex, lastIndex + 1).includes("cut")) return "nothing-selected";
+    if (secondsOf(this.duration) - secondsSaved(after) < SHORTEST_LEFT_SECONDS) return "too-little-left";
     // One word cut where cuts of words meet, so Put back and undo treat what reads as one cut as one.
     const joined = new Set<number>();
     let [start, end] = [stretch.start, stretch.end];
@@ -213,6 +218,7 @@ export class ClipEditor implements WordEditing {
 
   /** Puts back every silence cut, as one step. */
   restoreSilences(): void {
+    if (!this.edit.removed.some((each) => each.reason === "silence")) return; // nothing to put back: no empty undo step
     this.history.change((edit) => {
       edit.removed = edit.removed.filter((each) => each.reason !== "silence");
     });
