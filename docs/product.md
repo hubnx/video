@@ -110,6 +110,23 @@ Every number with its date and source. Raw data and the scripts behind the count
 `local/reviews/` (community: `community/themes.md`, `projects.md`, `community_notes.md`; stores:
 `app-store/themes.md`). Features, prices and workflows: `video`'s `research/`.
 
+**Top rivals per surface** (Apps HQ, relaying the owner's rule of 2026-12-03; each gets the control-by-control
+inventory, `research/inventory/`, the week of 12-08). From our studies and vendors' pages; a cell marked *?* is unverified
+until then.
+
+| Rival | Web | Desktop | Phone |
+|---|---|---|---|
+| CapCut | yes | Mac, Windows | yes |
+| Descript | yes | Mac, Windows | no official app |
+| DaVinci Resolve | no | Mac, Windows, Linux | iPad |
+| Clipchamp | yes | Windows | iPhone app retired June 2026 |
+| Riverside | yes | ? | yes ? |
+| Opus Clip | yes | no ? | yes ? |
+| Kapwing | yes | no | ? |
+| VEED | yes | no ? | ? |
+| Submagic | yes | no ? | ? |
+| TimeBolt | no | Mac, Windows | no ? |
+
 | Rival | Kind | Where it stands (2026-11-17) | Watch for |
 |---|---|---|---|
 | CapCut | Closed, free with Pro; desktop, web, phone | Pro went from $9.99 to $19.99 a month in January 2026, 1080p export paid (decisions, 2026-11-17). App Store, 500 reviews 2026-10-29 to 11-15 (one listing for iPhone, iPad and Mac): 310 at 1–3★; paywall 101, AI 75, crashes 37, features moved to paid by an update 26: "now we have to pay for basic tools like captions". Google Play 3.5 from 13.2M; Microsoft Store 4.8 from 94,305. Product Hunt 4.3 from 43: "The pro features paywall is getting a little aggressive lately". A cheaper *Standard* plan beside Pro since 2026-03-25, Pro's cloud storage 100 GB → 1 TB, prices shown only at payment, by region (CapCut's help pages, read 2026-11-30) | Prices and paywalls, terms, AI features |
