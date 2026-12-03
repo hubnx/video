@@ -27,7 +27,8 @@ const SIZES = [
   { name: "wide", width: 1920, height: 1080 },
 ];
 
-async function shoot(running: ElectronApplication, page: Page, screen: string): Promise<void> {
+/** `show`: a part of the screen scrolled into view at each size first, where the narrow layouts stack it below the fold. */
+async function shoot(running: ElectronApplication, page: Page, screen: string, { show }: { show?: string } = {}): Promise<void> {
   for (const theme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await running.evaluate(({ nativeTheme }, chosen) => {
@@ -38,6 +39,7 @@ async function shoot(running: ElectronApplication, page: Page, screen: string): 
         BrowserWindow.getAllWindows()[0]?.setSize(wanted.width, wanted.height);
       }, size);
       await page.waitForTimeout(300);
+      if (show) await page.locator(show).scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(folder, `${screen}-${size.name}-${theme}.png`) });
     }
   }
@@ -134,6 +136,29 @@ if (!failure) {
     await page.mouse.up();
     await page.getByRole("button", { name: "Reset frame" }).waitFor();
     await shoot(talking, page, "9-placed");
+    // Edit by transcript (1.2), in the plain 16:9 layout: words selected with the bar offering Cut, then cut and struck
+    // through with Put back, then Find's bar with its count.
+    await page.getByLabel("Short (9:16)").uncheck();
+    const transcriptWords = page.locator(".transcript .word");
+    const [first, last] = [transcriptWords.nth(3), transcriptWords.nth(6)];
+    await first.scrollIntoViewIfNeeded();
+    const [from, to] = [(await first.boundingBox())!, (await last.boundingBox())!];
+    await page.mouse.move(from.x + 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width - 2, to.y + to.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await page.locator(".selection-bar:not([hidden])").waitFor();
+    await shoot(talking, page, "12-selected", { show: ".transcript" });
+    await page.keyboard.press("Delete");
+    await page.waitForTimeout(300);
+    await shoot(talking, page, "12-cut", { show: ".transcript" });
+    await page.keyboard.press("Escape");
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+f" : "Control+f");
+    await page.locator(".find-input").fill("the");
+    await page.waitForTimeout(300);
+    await shoot(talking, page, "12-find", { show: ".transcript" });
+    await page.keyboard.press("Escape");
+    await page.getByLabel("Short (9:16)").check();
     await page.getByRole("button", { name: "Export", exact: true }).click();
     await page.locator("dialog.export[open]").waitFor();
     await page.getByRole("radio", { name: "Short (9:16)" }).click();
