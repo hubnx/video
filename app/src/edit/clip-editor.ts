@@ -9,7 +9,7 @@ import { DEFAULT_CHOICES, type Choices, type Edit, type FramePlacement, type Rem
 import type { CaptionStyle } from "../preview/captions.ts";
 import { flicksOf, secondsOf, type Flicks } from "../shared/time.ts";
 import type { SoundMap, Word } from "../shared/transcript.ts";
-import { fillerCuts, isEnglish, isFiller, silenceProposals, wordCutEdges, type FillerCut, type Spacing } from "./cleanup.ts";
+import { fillerCuts, isEnglish, isFiller, quietWithoutVoice, silenceProposalsIn, wordCutEdges, type FillerCut, type Spacing } from "./cleanup.ts";
 import { onPieces, placementAt, withPlacement, withoutStretch } from "../shorts/placements.ts";
 import { punchIns, type PunchIn } from "../shorts/smooth-cuts.ts";
 import { speakerTrack, type SpeakerPoint } from "../shorts/track.ts";
@@ -94,6 +94,7 @@ export class ClipEditor implements WordEditing {
   private readonly mergedCuts = remembered(mergedStretches);
   private readonly fillerCutsByWord = remembered((fillers: readonly FillerCut[]) => new Map(fillers.map(({ word, cut }) => [word, cut])));
   private readonly states = remembered(wordStatesOf);
+  private readonly quietOf = remembered(quietWithoutVoice);
 
   get cuts(): readonly Stretch[] {
     return this.mergedCuts(this.edit.removed);
@@ -117,8 +118,13 @@ export class ClipEditor implements WordEditing {
    * the language can't be told). */
   private propose(): void {
     this.english = isEnglish(this.words);
-    this.silences = this.sound ? silenceProposals(this.sound, this.words, this.spacing) : [];
+    this.proposeSilences();
     this.fillers = this.sound && this.english ? fillerCuts(this.words, this.sound) : [];
+  }
+
+  /** Only the silences depend on the spacing, and their quiet stretches don't, so a spacing change re-pads those. */
+  private proposeSilences(): void {
+    this.silences = this.sound ? silenceProposalsIn(this.quietOf(this.sound), this.words, this.spacing) : [];
   }
 
   /** The words the captions show: none taken out, and no "um" when hidden. */
@@ -324,7 +330,7 @@ export class ClipEditor implements WordEditing {
   setSpacing(spacing: Spacing): void {
     const hadCut = this.edit.removed.some((each) => each.reason === "silence");
     this.spacing = spacing;
-    this.propose();
+    this.proposeSilences();
     if (hadCut) {
       const proposals = this.silences;
       this.history.change((edit) => {
