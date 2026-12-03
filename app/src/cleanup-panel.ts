@@ -7,13 +7,14 @@
 import { element } from "./dom.ts";
 import type { ClipEditor } from "./edit/clip-editor.ts";
 import { SPACINGS, type Spacing } from "./edit/cleanup.ts";
+import type { WordEditing } from "./edit/word-editing.ts";
 import { secondsSaved } from "./shared/cuts.ts";
 import type { SearchState } from "./shorts/speaker-search.ts";
 import { words } from "./words.ts";
 
 /** The panel; `voice` shows how the clean voice is coming along, and `voiceTime` how long it would take, on the switch
  * (null for nothing to say). */
-export function cleanupPanel(editor: ClipEditor, search: () => SearchState): { element: HTMLElement; render: () => void; voice: (status: string | null) => void;
+export function cleanupPanel(editor: ClipEditor & WordEditing, search: () => SearchState): { element: HTMLElement; render: () => void; voice: (status: string | null) => void;
   voiceTime: (time: string | null) => void } {
   const action = element("button", { type: "button", className: "primary" });
   const saved = element("span", { className: "cleanup-saved" });
@@ -39,7 +40,7 @@ export function cleanupPanel(editor: ClipEditor, search: () => SearchState): { e
     fillers, element("div", { className: "cleanup-row history" }, undo, redo));
 
   action.addEventListener("click", () => {
-    const allCut = editor.silences.every((cut) => editor.isRemoved(cut));
+    const allCut = editor.silences.every((cut) => editor.isCovered(cut));
     if (allCut) editor.restoreSilences();
     else editor.cutSilences();
   });
@@ -48,13 +49,18 @@ export function cleanupPanel(editor: ClipEditor, search: () => SearchState): { e
     const silences = editor.silences;
     panel.hidden = editor.sound === null;
     // The button keeps its place and its height whatever's proposed, so the transcript under it never jumps (gate on
-    // day 5): disabled with nothing to cut, "put back" once cut.
-    const cut = silences.filter((each) => editor.isRemoved(each));
-    const allCut = silences.length > 0 && cut.length === silences.length;
+    // day 5): disabled with nothing to cut, "put back" once cut, "cut the rest" once some are put back by hand. A
+    // silence is cut when the merged cuts cover it, whatever made them; "shorter" counts everything cut.
+    const cutCount = silences.filter((each) => editor.isCovered(each)).length;
+    const allCut = silences.length > 0 && cutCount === silences.length;
+    const someCut = cutCount > 0 && !allCut;
     action.disabled = silences.length === 0;
-    action.textContent = silences.length === 0 ? words.cleanup.noPauses : allCut ? words.cleanup.putBackAll : words.cleanup.cleanUp(silences.length);
+    action.textContent = silences.length === 0 ? words.cleanup.noPauses : allCut ? words.cleanup.putBackAll
+      : someCut ? words.cleanup.cutTheRest : words.cleanup.cleanUp(silences.length);
     action.className = allCut || silences.length === 0 ? "" : "primary";
-    saved.textContent = silences.length ? (allCut ? words.cleanup.shorter(secondsSaved(cut)) : words.cleanup.wouldSave(secondsSaved(silences))) : "";
+    const shorter = secondsSaved(editor.cuts);
+    saved.textContent = !silences.length ? "" : allCut ? words.cleanup.shorter(shorter)
+      : someCut ? words.cleanup.someCut(cutCount, silences.length, shorter) : words.cleanup.wouldSave(secondsSaved(silences));
     for (const button of spacing.querySelectorAll<HTMLElement>("button")) button.setAttribute("aria-checked", String(button.dataset.spacing === editor.spacing));
     fillers.hidden = editor.fillers.length === 0;
     fillers.textContent = words.cleanup.possibleFillers(editor.fillers.length);
@@ -69,7 +75,7 @@ export function cleanupPanel(editor: ClipEditor, search: () => SearchState): { e
       : found.state === "finding" ? words.cleanup.smoothCutsWaiting(Math.round(found.fraction * 100))
         : found.state === "failed" || (found.state === "found" && !found.anyFace) ? words.cleanup.smoothCutsNoFace : "";
     punchIns.textContent = editor.smoothCuts && found.state === "found" && found.anyFace
-      ? words.cleanup.punchIns(editor.zooms.length, editor.edit.removed.length > 0) : "";
+      ? words.cleanup.punchIns(editor.zooms.length, editor.cuts.length > 0) : "";
   };
   render();
   return { element: panel, render, voice: (status) => (voiceStatus.textContent = status ?? ""),
