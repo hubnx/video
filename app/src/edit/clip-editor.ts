@@ -3,23 +3,28 @@
  * spacing. The transcript, the captions, the preview's playing and the timeline all read what they show from here, and
  * every change goes through here, so each is one step of undo and every view hears of it.
  */
-import type { Cut, Stretch } from "../shared/cuts.ts";
+import { isCoveredBy, mergedStretches, secondsSaved, type Cut, type Stretch } from "../shared/cuts.ts";
 import type { ClipFaces } from "../shared/faces.ts";
-import { DEFAULT_CHOICES, type Choices, type Edit, type FramePlacement, type Segment } from "../shared/project.ts";
+import { DEFAULT_CHOICES, type Choices, type Edit, type FramePlacement, type Removed, type Segment } from "../shared/project.ts";
 import type { CaptionStyle } from "../preview/captions.ts";
-import { flicksOf, type Flicks } from "../shared/time.ts";
+import { flicksOf, secondsOf, type Flicks } from "../shared/time.ts";
 import type { SoundMap, Word } from "../shared/transcript.ts";
-import { fillerCuts, isEnglish, isFiller, silenceProposals, type FillerCut, type Spacing } from "./cleanup.ts";
+import { fillerCuts, isEnglish, isFiller, silenceProposals, wordCutEdges, type FillerCut, type Spacing } from "./cleanup.ts";
 import { onPieces, placementAt, withPlacement, withoutStretch } from "../shorts/placements.ts";
 import { punchIns, type PunchIn } from "../shorts/smooth-cuts.ts";
 import { speakerTrack, type SpeakerPoint } from "../shorts/track.ts";
 import { History } from "./history.ts";
-import { deleteSegment, emptyEdit, joinedSegments, remove, restore, segments, split } from "./timeline.ts";
+import { deleteSegment, emptyEdit, joinedSegments, overlapping, remove, restore, segments, split } from "./timeline.ts";
+import type { WordCutRefusal, WordEditing, WordState } from "./word-editing.ts";
 
 /** The shortest piece a drag places: under it, a frame placed would snap back before anyone saw it held. */
 const SHORTEST_PLACED = flicksOf(0.5);
 
-export class ClipEditor {
+/** The least of the clip a word cut may leave (docs/design/1.2-edit-by-transcript.md, item 6): under it there's nothing
+ * left worth exporting, and the preview and the timeline have nothing to show. */
+const SHORTEST_LEFT_SECONDS = 1;
+
+export class ClipEditor implements WordEditing {
   private readonly history: History<Edit>;
   private readonly listeners: (() => void)[] = [];
   private readonly clipId: string;
@@ -80,7 +85,33 @@ export class ClipEditor {
 
   /** What plays, in order. */
   get segments(): Segment[] {
-    return segments(this.edit, this.clipId, this.duration);
+    return segments({ removed: this.cuts, splits: this.edit.splits }, this.clipId, this.duration);
+  }
+
+  // Worked out again only when what they're made from is replaced: Immer gives the edit's `removed` a new list only when
+  // it changes, and setHeard and propose replace the words and the "um"s, so a change of caption style, faces or the
+  // short switch costs nothing here, and a view can tell by the same list that nothing moved.
+  private readonly mergedCuts = remembered(mergedStretches);
+  private readonly fillerCutsByWord = remembered((fillers: readonly FillerCut[]) => new Map(fillers.map(({ word, cut }) => [word, cut])));
+  private readonly states = remembered(wordStatesOf);
+  private readonly wordIndexes = remembered((words: readonly Word[]) => new Map(words.map((word, index) => [word, index])));
+
+  get cuts(): readonly Stretch[] {
+    return this.mergedCuts(this.edit.removed);
+  }
+
+  /** The sound map comes with the finished transcript (clip-view.ts gives setHeard none while words arrive), and the
+   * cut's edges are placed by its loudness: no sound map, no cutting. */
+  get canCutWords(): boolean {
+    return this.sound !== null;
+  }
+
+  wordStates(): readonly WordState[] {
+    return this.states(this.words, this.cuts, this.fillerCutsByWord(this.fillers));
+  }
+
+  isCovered(stretch: Stretch): boolean {
+    return isCoveredBy(this.cuts, stretch);
   }
 
   /** The silences proposed at the chosen spacing, whether cut yet or not; the possible "um"s, in English only (none when
@@ -91,27 +122,84 @@ export class ClipEditor {
     this.fillers = this.sound && this.english ? fillerCuts(this.words, this.sound) : [];
   }
 
+  /** The views' first name for isCovered, kept until the transcript, the clean-up panel and the timeline read isCovered
+   * (1.2's transcript work), then deleted with its last caller. */
   isRemoved(stretch: Stretch): boolean {
-    return this.edit.removed.some((each) => each.start === stretch.start && each.end === stretch.end);
+    return this.isCovered(stretch);
   }
 
-  /** Whether a moment of the clip has been taken out. */
-  removedAt(time: Flicks): Stretch | null {
-    return this.edit.removed.find((each) => time >= each.start && time < each.end) ?? null;
-  }
-
-  /** Whether a word is taken out: its middle falls in a removed stretch, or it's a possible "um" whose own cut was made
-   * (that cut starts a little after the word, at the quiet point: cleanup.ts › fillerCuts). */
+  /** Whether a word is taken out, by wordStates' rule. */
   isWordRemoved(word: Word): boolean {
-    if (this.removedAt(((word.start + word.end) / 2) as Flicks)) return true;
-    const filler = this.fillers.find((each) => each.word === word);
-    return filler !== undefined && this.isRemoved(filler.cut);
+    const index = this.wordIndexes(this.words).get(word);
+    return index !== undefined && this.wordStates()[index] === "cut";
   }
 
   /** The words the captions show: none taken out, and no "um" when hidden. */
   get captionWords(): Word[] {
     const hideFillers = this.hideFillersInCaptions && this.english;
-    return this.words.filter((word) => !(hideFillers && isFiller(word.text)) && !this.isWordRemoved(word));
+    const states = this.wordStates();
+    return this.words.filter((word, index) => states[index] === "kept" && !(hideFillers && isFiller(word.text)));
+  }
+
+  cutWords(firstIndex: number, lastIndex: number): WordCutRefusal | null {
+    if (!this.isWordRange(firstIndex, lastIndex)) return "nothing-selected";
+    if (!this.sound) return "transcript-not-done";
+    const stretch = wordCutEdges({ words: this.words, states: this.wordStates(), levels: this.sound.levels, spacing: this.spacing,
+      duration: this.duration }, firstIndex, lastIndex);
+    // Zero-length words between words that touch them: no time to cut.
+    if (stretch.end <= stretch.start) return "nothing-selected";
+    if (this.isCovered(stretch)) return null; // cut already: not a step to undo
+    if (secondsOf(this.duration) - secondsSaved(mergedStretches([...this.cuts, stretch])) < SHORTEST_LEFT_SECONDS) return "too-little-left";
+    // One word cut where cuts of words meet, so Put back and undo treat what reads as one cut as one.
+    const joined = new Set<number>();
+    let [start, end] = [stretch.start, stretch.end];
+    this.edit.removed.forEach((each, place) => {
+      if (each.reason !== "words" || each.start > stretch.end || each.end < stretch.start) return;
+      joined.add(place);
+      [start, end] = [Math.min(start, each.start) as Flicks, Math.max(end, each.end) as Flicks];
+    });
+    this.history.change((edit) => {
+      restore(edit, joined);
+      edit.removed.push({ start, end, reason: "words" });
+    });
+    this.changed();
+    return null;
+  }
+
+  cutsCovering(firstIndex: number, lastIndex: number): readonly Removed[] {
+    const removed = this.edit.removed;
+    return [...this.placesCovering(firstIndex, lastIndex)].map((place) => removed[place]!);
+  }
+
+  putBack(firstIndex: number, lastIndex: number): void {
+    const places = this.placesCovering(firstIndex, lastIndex);
+    this.history.change((edit) => restore(edit, places));
+    this.changed();
+  }
+
+  putBackStretch(stretch: Stretch): void {
+    const places = overlapping(this.edit.removed, stretch);
+    this.history.change((edit) => restore(edit, places));
+    this.changed();
+  }
+
+  private isWordRange(firstIndex: number, lastIndex: number): boolean {
+    return Number.isInteger(firstIndex) && Number.isInteger(lastIndex) && firstIndex >= 0 && firstIndex <= lastIndex && lastIndex < this.words.length;
+  }
+
+  /** Where in the edit every removed stretch covering the words `firstIndex`–`lastIndex` is: one that covers any of the
+   * words, one lying between the first and the last (a pause inside the selection is part of it), and every one under
+   * the own cut of an "um" among them that reads as cut by it. */
+  private placesCovering(firstIndex: number, lastIndex: number): Set<number> {
+    if (!this.isWordRange(firstIndex, lastIndex)) return new Set();
+    const fillerCuts = this.fillerCutsByWord(this.fillers);
+    let start = this.words[firstIndex]!.start;
+    let end = this.words[lastIndex]!.end;
+    for (let index = firstIndex; index <= lastIndex; index++) {
+      const fillerCut = fillerCuts.get(this.words[index]!);
+      if (fillerCut && this.isCovered(fillerCut)) [start, end] = [Math.min(start, fillerCut.start) as Flicks, Math.max(end, fillerCut.end) as Flicks];
+    }
+    return overlapping(this.edit.removed, { start, end });
   }
 
   setHeard(words: Word[], sound: SoundMap | null): void {
@@ -234,10 +322,14 @@ export class ClipEditor {
     this.changed();
   }
 
-  /** Cuts or restores one proposal: a silence, or one possible "um" (one press, one cut). */
+  /** Cuts or puts back one proposal: a silence, or one possible "um" (one press, one cut). One that reads as cut, by its
+   * own cut or under a word cut, is put back with every cut covering it. */
   toggle(cut: Cut): void {
-    const removed = this.isRemoved(cut);
-    this.history.change((edit) => (removed ? restore(edit, cut) : remove(edit, { start: cut.start, end: cut.end, reason: cut.kind })));
+    if (this.isCovered(cut)) {
+      this.putBackStretch(cut);
+      return;
+    }
+    this.history.change((edit) => remove(edit, { start: cut.start, end: cut.end, reason: cut.kind }));
     this.changed();
   }
 
@@ -299,4 +391,34 @@ export class ClipEditor {
     this.zooms = this.smoothCuts && this.speaker ? punchIns(joinedSegments(this.segments), this.speaker, this.edit.zoomChanges) : [];
     for (const listener of this.listeners) listener();
   }
+}
+
+/** Each word's state, in one pass over the words (in time order, as the transcript gives them) and the merged cuts
+ * (sorted, never overlapping). A word is cut when its middle is inside a cut, start included and end not; a zero-length
+ * word only when strictly inside one, so one at a cut's very edge stays with the words it touches. A possible "um" is
+ * also cut when its own cut is covered: that cut starts a little after the word, at the quiet point (cleanup.ts ›
+ * fillerCuts), so the word's middle can sit just outside it. */
+function wordStatesOf(words: readonly Word[], cuts: readonly Stretch[], fillerCuts: ReadonlyMap<Word, Stretch>): WordState[] {
+  const states: WordState[] = [];
+  let next = 0; // the first cut ending after this word's start: the words' starts only grow, so it only moves on
+  for (const word of words) {
+    while (next < cuts.length && cuts[next]!.end <= word.start) next++;
+    const middle = (word.start + word.end) / 2;
+    let holder = next;
+    while (holder < cuts.length && cuts[holder]!.end <= middle) holder++;
+    const cut = cuts[holder];
+    const inside = cut !== undefined && (word.start === word.end ? cut.start < middle : cut.start <= middle) && middle < cut.end;
+    const fillerCut = fillerCuts.get(word);
+    states.push(inside || (fillerCut !== undefined && isCoveredBy(cuts, fillerCut)) ? "cut" : "kept");
+  }
+  return states;
+}
+
+/** `work`, worked out again only when one of its inputs is a different object from last time. */
+function remembered<Inputs extends unknown[], Result>(work: (...inputs: Inputs) => Result): (...inputs: Inputs) => Result {
+  let last: { inputs: Inputs; result: Result } | null = null;
+  return (...inputs) => {
+    if (!last || inputs.some((input, index) => input !== last!.inputs[index])) last = { inputs, result: work(...inputs) };
+    return last.result;
+  };
 }

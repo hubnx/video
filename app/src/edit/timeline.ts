@@ -1,11 +1,12 @@
 /**
  * The edit of release 1's one clip: the stretches of it taken out (a silence cut, a possible "um" cut, a piece deleted
- * on the timeline), and where the person split it. What plays is the clip minus what's taken out, in segments split at
- * the splits and the cuts; restoring one cut is taking it off the list, and undo is the list put back (history.ts).
+ * on the timeline, words cut from the transcript), and where the person split it. What plays is the clip minus what's
+ * taken out, in segments split at the splits and the cuts; restoring cuts is taking them off the list, and undo is the
+ * list put back (history.ts).
  * Time inside a segment is the clip's own; time on the timeline is the sum of the segments before. Pure: the tests
  * check every edit without a window. Several clips and tracks come with release 1.3.
  */
-import type { Stretch } from "../shared/cuts.ts";
+import { kept, type Stretch } from "../shared/cuts.ts";
 import type { Edit, Removed, Segment } from "../shared/project.ts";
 import type { Flicks } from "../shared/time.ts";
 
@@ -13,18 +14,11 @@ export function emptyEdit(): Edit {
   return { removed: [], splits: [], zoomChanges: [], framePlacements: [] };
 }
 
-/** What plays, in order: the clip minus every removed stretch, split at the splits. */
-export function segments(edit: Edit, clipId: string, duration: Flicks): Segment[] {
-  const removed = [...edit.removed].sort((one, other) => one.start - other.start);
-  const kept: Stretch[] = [];
-  let at = 0 as Flicks;
-  for (const stretch of removed) {
-    if (stretch.start > at) kept.push({ start: at, end: stretch.start });
-    at = Math.max(at, stretch.end) as Flicks;
-  }
-  if (at < duration) kept.push({ start: at, end: duration });
+/** What plays, in order: the clip minus every removed stretch, split at the splits. `removed` may overlap; ClipEditor
+ * passes its merged cuts, worked out once per change. */
+export function segments(edit: { removed: readonly Stretch[]; splits: readonly Flicks[] }, clipId: string, duration: Flicks): Segment[] {
   const splits = [...edit.splits].sort((one, other) => one - other);
-  return kept.flatMap((stretch) => {
+  return kept(duration, edit.removed).flatMap((stretch) => {
     const inside = splits.filter((split) => split > stretch.start && split < stretch.end);
     const bounds = [stretch.start, ...inside, stretch.end];
     return bounds.slice(1).map((end, index) => ({ clipId, from: bounds[index]!, to: end }));
@@ -74,11 +68,24 @@ export function remove(edit: Edit, stretch: Removed): void {
   edit.removed.push(stretch);
 }
 
-/** Puts a taken-out stretch back: restoring one cut, even one of many accepted at once. */
-export function restore(edit: Edit, stretch: Stretch): void {
-  // Spliced in place, and only when found: a new list, even an equal one, would count as a change to undo.
-  const index = edit.removed.findIndex((each) => each.start === stretch.start && each.end === stretch.end);
-  if (index >= 0) edit.removed.splice(index, 1);
+/** Where in `removed` every stretch overlapping `stretch` is: all that keeps any of it from playing. A zero-length
+ * stretch is a moment, inside a removed stretch from its start up to (not at) its end, as a word's middle is. */
+export function overlapping(removed: readonly Stretch[], stretch: Stretch): Set<number> {
+  const places = new Set<number>();
+  removed.forEach((each, place) => {
+    const overlaps = stretch.start === stretch.end ? each.start <= stretch.start && stretch.start < each.end
+      : each.start < stretch.end && each.end > stretch.start;
+    if (overlaps) places.add(place);
+  });
+  return places;
+}
+
+/** Puts back the taken-out stretches at these places in `edit.removed`: restoring cuts, even one of many accepted at
+ * once. */
+export function restore(edit: Edit, places: ReadonlySet<number>): void {
+  // Spliced in place, last first so the places still hold, and only those: a new list, even an equal one, would count
+  // as a change to undo.
+  for (let place = edit.removed.length - 1; place >= 0; place--) if (places.has(place)) edit.removed.splice(place, 1);
 }
 
 /** Splits at a moment of the clip; a split where one already is changes nothing. */

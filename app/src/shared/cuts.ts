@@ -85,7 +85,36 @@ export function kept(duration: Flicks, cuts: readonly Stretch[]): Stretch[] {
   return stretches;
 }
 
-/** How much shorter the cuts make it, in seconds: for "23 silences, 1 min 40 s shorter". */
+/** How much shorter the cuts make it, in seconds: for "23 silences, 1 min 40 s shorter". Overlapping cuts count twice,
+ * so a count of everything cut reads the merged list (`mergedStretches`). */
 export function secondsSaved(cuts: readonly Stretch[]): number {
   return cuts.reduce((sum, cut) => sum + (cut.end - cut.start), 0) / FLICKS_PER_SECOND;
+}
+
+/** The stretches sorted, with those that overlap or touch joined into one: cuts made for different reasons (a silence,
+ * a word cut, a piece deleted) often meet, and what plays must jump them as one, the counts must count them once, and
+ * "is it cut" must find one stretch covering it rather than two halves. */
+export function mergedStretches(stretches: readonly Stretch[]): Stretch[] {
+  const sorted = [...stretches].sort((one, other) => one.start - other.start);
+  const merged: Stretch[] = [];
+  for (const stretch of sorted) {
+    const last = merged.at(-1);
+    if (last && stretch.start <= last.end) last.end = Math.max(last.end, stretch.end) as Flicks;
+    else merged.push({ start: stretch.start, end: stretch.end });
+  }
+  return merged;
+}
+
+/** Whether `stretch` lies wholly inside one of `merged` (sorted and joined, as `mergedStretches` makes them). */
+export function isCoveredBy(merged: readonly Stretch[], stretch: Stretch): boolean {
+  // The last cut starting at or before the stretch: the only one that can hold it, since merged cuts never overlap.
+  let low = 0;
+  let high = merged.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (merged[middle]!.start <= stretch.start) low = middle + 1;
+    else high = middle;
+  }
+  const holder = merged[low - 1];
+  return holder !== undefined && holder.end >= stretch.end;
 }
