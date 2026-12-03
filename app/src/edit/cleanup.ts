@@ -19,7 +19,19 @@ export const SPACINGS = { tight: 0.15, natural: 0.25, relaxed: 0.4 } as const sa
 export type Spacing = Choices["spacing"];
 
 export function silenceProposals(sound: SoundMap, words: readonly Word[], spacing: Spacing): Cut[] {
-  return silenceCuts(withoutSpeech(quietStretches(sound.levels), sound.voice), words, { shortestSeconds: 1, paddingSeconds: SPACINGS[spacing] });
+  return silenceProposalsIn(quietWithoutVoice(sound), words, spacing);
+}
+
+/** The stretches quiet by loudness with no voice in them: the slow part of proposing silences (an hour's sound map is
+ * 180,000 levels) and the same at every spacing, so the editor works it out once per sound map (1.2's hour timing: a
+ * spacing change took 96 ms while it was redone each time). */
+export function quietWithoutVoice(sound: SoundMap): Stretch[] {
+  return withoutSpeech(quietStretches(sound.levels), sound.voice);
+}
+
+/** The silences proposed in stretches already found quiet, padded by the spacing. */
+export function silenceProposalsIn(quiet: readonly Stretch[], words: readonly Word[], spacing: Spacing): Cut[] {
+  return silenceCuts(quiet, words, { shortestSeconds: 1, paddingSeconds: SPACINGS[spacing] });
 }
 
 /** English's commonest words: a transcript is English when they make up a good share of its first words. Below the
