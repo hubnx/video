@@ -6,6 +6,15 @@
   --radius: 12px;
   --gap: 20px;
   --content-width: 1280px;
+  /* Selected words: the accent mixed into the transcript's surface, clearly seen in either theme, text on it over 9:1;
+     opaque, so the fill between two words never doubles where it overlaps one. */
+  --selection: color-mix(in srgb, var(--accent) 30%, var(--surface));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --selection: color-mix(in srgb, var(--accent) 45%, var(--surface));
+  }
 }
 
 * {
@@ -232,7 +241,9 @@ button:disabled {
   }
 }
 
+/* Positioned, so the selection bar inside it is placed from the words' own offsets and scrolls with them. */
 .transcript {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -242,8 +253,57 @@ button:disabled {
   background: var(--surface);
 }
 
-.transcript-waiting {
+/* The box's edge in the focus colour while the words have the keys; the caret's ring shows the option itself. */
+.transcript:focus-within {
+  border-color: var(--focus);
+}
+
+.transcript-waiting,
+.transcript-hint {
   color: var(--muted);
+}
+
+.transcript-hint {
+  margin-bottom: 8px;
+  font-size: 0.85rem;
+}
+
+/* Dragging selects words, not the page's text. */
+.transcript-words {
+  user-select: none;
+}
+
+.transcript-words:focus {
+  outline: none;
+}
+
+.transcript-words:focus .caret {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* Find's matches underlined, the one shown outlined; once selected it takes the selection's tint. */
+.word.found {
+  box-shadow: inset 0 -2px var(--accent);
+}
+
+/* The space before a selected option filled when the one before is selected too, so a selection reads as one run. */
+[aria-selected="true"] + [aria-selected="true"] {
+  box-shadow: -0.3em 0 0 var(--selection);
+}
+
+.word.found-current {
+  outline: 2px dashed var(--accent);
+  outline-offset: 1px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .transcript-paragraph {
@@ -258,6 +318,16 @@ button:disabled {
 
 .word:hover {
   background: var(--hover);
+}
+
+.word[aria-selected="true"],
+.pause[aria-selected="true"] {
+  background: var(--selection);
+}
+
+/* A selected cut word keeps its strike but takes the text's colour: the muted grey on the tint would read under 4.5:1. */
+.word.removed[aria-selected="true"] {
+  color: var(--text);
 }
 
 .word.said {
@@ -297,6 +367,8 @@ button:disabled {
 
 /* A proposed silence between words: outlined; once cut, filled and struck, a click putting it back. */
 .pause {
+  cursor: pointer;
+  white-space: nowrap;
   padding: 0 6px;
   border: 1px dashed var(--line-strong);
   border-radius: 999px;
@@ -312,6 +384,67 @@ button:disabled {
   background: var(--accent);
   color: var(--on-accent);
   text-decoration: line-through;
+}
+
+/* Over the selected words: what's selected, then Cut and Put back, one row, its edges the page's. */
+.selection-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--page);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  white-space: nowrap;
+}
+
+.selection-bar-text,
+.find-count {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.find-count {
+  margin-right: auto;
+}
+
+.selection-bar button,
+.find-bar button {
+  padding: 2px 10px;
+  font-size: 0.85rem;
+}
+
+/* Find, held at the top of the transcript as it scrolls, across its full width. */
+.find-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: -12px -16px 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+/* The text box across the top row; the count, then Previous, Next and Close at the right, on the row under it. */
+.find-input {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--page);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
 }
 
 /* The clean-up panel above the transcript. */

@@ -65,7 +65,7 @@ export const words = {
     words: "Words",
     waiting: "Words appear here as they're heard.",
     // How to select is said where it's used, once there are words to select.
-    hint: "Drag across words to select them, then press Delete to cut them.",
+    hint: "Drag across words, then press Delete to cut them.",
     pause: (seconds: string) => `${seconds} s pause`,
     cutPause: "Cut this pause",
     putBack: "Cut. Click to put it back",
