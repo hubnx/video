@@ -7,7 +7,7 @@
  */
 import { ALL_FORMATS, Input, UrlSource } from "mediabunny";
 import { mediaAddress } from "./shared/app-api.ts";
-import type { Cut } from "./shared/cuts.ts";
+import type { Stretch } from "./shared/cuts.ts";
 import { uprightSize, type Clip, type JobKind, type JobProgress } from "./shared/media.ts";
 import { flicksOf, secondsOf, type Flicks } from "./shared/time.ts";
 import { captionLines, type TranscriptProgress, type Word } from "./shared/transcript.ts";
@@ -17,6 +17,8 @@ import { logProblem } from "./problems.ts";
 import { cleanupPanel } from "./cleanup-panel.ts";
 import { ClipEditor } from "./edit/clip-editor.ts";
 import { joinedSegments } from "./edit/timeline.ts";
+import type { WordEditing } from "./edit/word-editing.ts";
+import { keyPress, windowCommand, type WindowCommand } from "./key-routing.ts";
 import { CAPTION_STYLES, captionShape, type CaptionLook } from "./preview/captions.ts";
 import { frameDrag } from "./shorts/frame-drag.ts";
 import { framing, windowCentre, type FramingFacts } from "./shorts/framing.ts";
@@ -30,16 +32,18 @@ import { timelineView } from "./timeline-view.ts";
 import { transcriptView } from "./transcript-view.ts";
 import { words } from "./words.ts";
 
-/** How much is played either side of a possible "um" just cut, so the person hears the join (gate on day 1). */
+/** How much is played either side of a cut just made in the transcript (words, a possible "um"), so the person hears
+ * the join (gate on day 1). */
 const HEAR_AROUND_SECONDS = 1;
-
-
-
 
 /** The view of one video, opened with its project as last saved (null the first time); it lives as long as the window
  * does. Every change is saved about a second later (electron/project-file.ts). */
 export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | null): HTMLElement {
   const editor = new ClipEditor(clip.id, flicksOf(clip.facts.durationSeconds), saved);
+  // The same editor, read through the words contract: the transcript cuts words with it, and every "is it cut" reads its
+  // merged cuts (docs/design/1.2-edit-by-transcript.md › 5).
+  // @ts-expect-error ClipEditor implements WordEditing once 1.2-edit is merged
+  const edits: ClipEditor & WordEditing = editor;
   // A clip with no picture never frames anything; its size only keeps the types simple.
   const picture = clip.facts.video ? uprightSize(clip.facts.video) : { width: 16, height: 9 };
   editor.onChange(() => window.video.saveEdit(clip.id, editor.edit, editor.choices));
@@ -51,11 +55,9 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
   const previewPlace = element("div", { className: "preview-place" });
   let preview: Preview | null = null;
   const seek = (seconds: number) => preview?.seek(seconds);
-  const cutFiller = (cut: Cut) => {
-    editor.toggle(cut);
-    // Heard at once: a second before the cut to a second after, with Undo in view in the clean-up panel.
-    preview?.playStretch(Math.max(0, secondsOf(cut.start) - HEAR_AROUND_SECONDS), secondsOf(cut.end) + HEAR_AROUND_SECONDS);
-  };
+  // A cut heard at once: a second before it to a second after, with Undo in view in the clean-up panel above the words.
+  const hearAround = (stretch: Stretch) =>
+    preview?.playStretch(Math.max(0, secondsOf(stretch.start) - HEAR_AROUND_SECONDS), secondsOf(stretch.end) + HEAR_AROUND_SECONDS);
   // The speaker's face through the clip (shorts/speaker-search.ts): whatever asks for a short (the switch here, the
   // export's *For* row, a project saved as one) starts the search at once.
   const previewAddress = Promise.withResolvers<string>();
@@ -64,9 +66,21 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
   editor.onChange(() => {
     if (editor.shorts) void search.start();
   });
-  const transcript = transcriptView(editor, seek, cutFiller);
-  const panel = cleanupPanel(editor, () => search.state);
-  const timeline = timelineView(editor, seek);
+  const panel = cleanupPanel(edits, () => search.state);
+  const timeline = timelineView(edits, seek);
+  const transcript = transcriptView(edits, editor, {
+    seek,
+    playOrPause: (seconds) => {
+      if (preview?.playing) preview.pause();
+      else preview?.playStretch(seconds, clip.facts.durationSeconds);
+    },
+    cutMark: (cut) => {
+      editor.toggle(cut);
+      if (cut.kind === "filler") hearAround(cut);
+    },
+    hearCut: hearAround,
+    selectionChanged: (stretch) => timeline.showSelection(stretch),
+  });
   const styleButtons = element("div", { className: "segmented", attributes: { role: "radiogroup", "aria-label": words.captions.style } },
     ...CAPTION_STYLES.map((each) => element("button", { type: "button", textContent: words.captions.styles[each], dataset: { style: each },
       attributes: { role: "radio" }, onclick: () => editor.setCaptionStyle(each) })));
@@ -111,7 +125,8 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
     preview?.setView(framing(framingFacts()));
     preview?.canvas.classList.toggle("can-place", canPlaceFrame());
     if (preview) preview.canvas.title = canPlaceFrame() ? words.shorts.placeTitle : "";
-    preview?.setSkips(editor.edit.removed.map((stretch) => ({ start: secondsOf(stretch.start), end: secondsOf(stretch.end) })));
+    // The merged cuts: overlapping cuts (words over a silence) play as one jump.
+    preview?.setSkips(edits.cuts.map((stretch) => ({ start: secondsOf(stretch.start), end: secondsOf(stretch.end) })));
   };
   editor.onChange(showEdit);
 
@@ -226,31 +241,23 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
     problem.hidden = false;
   };
 
-  // The keys an editor expects: space plays, S splits at the playhead, Delete takes out the piece under it, undo and redo.
+  // The keys an editor expects, wherever the focus is but a text box or a dialog (key-routing.ts › windowCommand): Space
+  // plays, S splits at the playhead, Delete takes out what the timeline has selected, ⌘F finds, undo and redo. The
+  // transcript's own keys (Delete with words selected among them) stop before they reach here.
+  const windowActions: Record<WindowCommand, () => void> = {
+    undo: () => editor.undo(),
+    redo: () => editor.redo(),
+    find: () => transcript.openFind(),
+    play: () => preview?.togglePlay(),
+    split: () => timeline.split(),
+    delete: () => timeline.deleteHere(),
+  };
   window.addEventListener("keydown", (event) => {
-    // A dialog over the screen (export) keeps its keys: Space presses its button, nothing edits the clip behind it.
-    if ((event.target as Element).closest("input, textarea") || document.querySelector("dialog[open]")) return;
-    const command = event.metaKey || event.ctrlKey;
-    if (command && event.key.toLowerCase() === "z") {
-      event.preventDefault();
-      if (event.shiftKey) editor.redo();
-      else editor.undo();
-      return;
-    }
-    if (command && event.key.toLowerCase() === "y") {
-      event.preventDefault();
-      editor.redo();
-      return;
-    }
-    if (!preview || command) return;
-    if (event.key === " ") {
-      event.preventDefault();
-      preview.togglePlay();
-    } else if (event.key.toLowerCase() === "s") {
-      timeline.split();
-    } else if (event.key === "Delete" || event.key === "Backspace") {
-      timeline.deleteHere();
-    }
+    const command = windowCommand(keyPress(event), { handled: event.defaultPrevented, typing: (event.target as Element).closest("input, textarea") !== null,
+      dialogOpen: document.querySelector("dialog[open]") !== null, previewReady: preview !== null });
+    if (!command) return;
+    event.preventDefault();
+    windowActions[command]();
   });
 
   // Export reads the original when this computer decodes it and it's SDR; otherwise its edit copy (upright, SDR), made

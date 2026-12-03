@@ -5,11 +5,16 @@
  * hidden (gate 3, 2026-11-29). Punch-ins (smooth jump cuts) are blocks in a strip along the top, explained in a line
  * beneath while there are any: dragging a block's end shortens it, and a selected block goes with Remove punch-in or
  * Delete. A piece whose short frame was placed by hand has a bar along its foot, and Reset frame while the playhead is on
- * it. Our own Canvas 2D (docs/research/engine-stack.md › 3); several tracks join it with release 1.3.
+ * it. Words selected in the transcript are a band over what of them plays (docs/design/1.2-edit-by-transcript.md). Our own
+ * Canvas 2D (docs/research/engine-stack.md › 3); several tracks join it with release 1.3.
  */
 import { element } from "./dom.ts";
 import type { ClipEditor } from "./edit/clip-editor.ts";
 import { sourceAt, timelineAt, timelineLength } from "./edit/timeline.ts";
+import type { WordEditing } from "./edit/word-editing.ts";
+import { timelineDeleteTarget } from "./key-routing.ts";
+import type { Stretch } from "./shared/cuts.ts";
+import type { Segment } from "./shared/project.ts";
 import { LEVEL_SECONDS } from "./shared/quiet.ts";
 import { flicksOf, secondsOf, type Flicks } from "./shared/time.ts";
 import { words } from "./words.ts";
@@ -29,14 +34,29 @@ function hatching(context: CanvasRenderingContext2D, colour: string): CanvasPatt
   return context.createPattern(tile, "repeat") ?? colour;
 }
 
+/** Where a stretch of the clip plays across the timeline, in canvas pixels: a run per piece it overlaps. */
+function playingRuns(parts: readonly Segment[], stretch: Stretch, scale: number): { left: number; width: number }[] {
+  const runs: { left: number; width: number }[] = [];
+  let left = 0;
+  for (const part of parts) {
+    const [from, to] = [Math.max(stretch.start, part.from), Math.min(stretch.end, part.to)];
+    if (to > from) runs.push({ left: left + (from - part.from) * scale, width: (to - from) * scale });
+    left += (part.to - part.from) * scale;
+  }
+  return runs;
+}
+
 /** The punch-ins' strip along the top, in CSS pixels, and how near an end a press must be to drag it. */
 const ZOOM_STRIP = 18;
 const GRAB = 8;
 
-export function timelineView(editor: ClipEditor, seek: (seconds: number) => void): { element: HTMLElement; render: () => void; at: (seconds: number) => void;
-  split: () => void; deleteHere: () => void } {
-  const canvas = element("canvas", { className: "timeline-canvas", attributes: { role: "slider", "aria-label": words.timeline.label, tabindex: "0" } });
+export function timelineView(editor: ClipEditor & WordEditing, seek: (seconds: number) => void): { element: HTMLElement; render: () => void;
+  at: (seconds: number) => void; split: () => void; deleteHere: () => void; showSelection: (stretch: Stretch | null) => void } {
+  const canvas = element("canvas", { className: "timeline-canvas", attributes: { role: "slider", "aria-label": words.timeline.label, tabindex: "0",
+    "aria-valuemin": "0" } });
   let playhead: Flicks = 0 as Flicks;
+  /** The stretch of the clip the transcript's selected words span. */
+  let selection: Stretch | null = null;
   // A punch-in is known by its cut (`at`), never by its place in the list, which changes as the cuts do.
   let selected: Flicks | null = null;
   // A drag in progress: which punch-in, which end, and where that end is now (clip time), drawn before it's kept.
@@ -74,7 +94,8 @@ export function timelineView(editor: ClipEditor, seek: (seconds: number) => void
     const colour = (name: string) => style.getPropertyValue(name).trim();
     context.clearRect(0, 0, width, height);
     const parts = editor.segments;
-    const total = timelineLength(parts) || 1;
+    const length = timelineLength(parts);
+    const total = length || 1;
     const scale = width / total; // pixels a flick
     // With punch-ins, the sound takes the height under their strip.
     const strip = editor.zooms.length ? ZOOM_STRIP * devicePixelRatio : 0;
@@ -105,13 +126,20 @@ export function timelineView(editor: ClipEditor, seek: (seconds: number) => void
     context.save();
     context.fillStyle = hatching(context, colour("--accent"));
     for (const silence of editor.silences) {
-      if (editor.isRemoved(silence)) continue;
+      if (editor.isCovered(silence)) continue;
       const start = timelineAt(parts, silence.start);
       if (start === null) continue;
       context.globalAlpha = 0.55;
       context.fillRect(start * scale, 0, (silence.end - silence.start) * scale, height);
     }
     context.restore();
+    // The words selected in the transcript, over what of them plays: what Delete in the transcript would take out.
+    if (selection) {
+      context.fillStyle = colour("--accent");
+      context.globalAlpha = 0.25;
+      for (const run of playingRuns(parts, selection, scale)) context.fillRect(run.left, 0, Math.max(devicePixelRatio, run.width), height);
+      context.globalAlpha = 1;
+    }
     // Where a cut joins two pieces.
     context.fillStyle = colour("--accent");
     const gap = Math.max(1, devicePixelRatio);
@@ -140,12 +168,7 @@ export function timelineView(editor: ClipEditor, seek: (seconds: number) => void
       context.globalAlpha = 0.85;
       const bar = 5 * devicePixelRatio;
       for (const placed of placements) {
-        let left = 0;
-        for (const part of parts) {
-          const [from, to] = [Math.max(placed.from, part.from), Math.min(placed.to, part.to)];
-          if (to > from) context.fillRect(left + (from - part.from) * scale, height - bar, (to - from) * scale, bar);
-          left += (part.to - part.from) * scale;
-        }
+        for (const run of playingRuns(parts, { start: placed.from, end: placed.to }, scale)) context.fillRect(run.left, height - bar, run.width, bar);
       }
       context.globalAlpha = 1;
     }
@@ -156,6 +179,10 @@ export function timelineView(editor: ClipEditor, seek: (seconds: number) => void
       context.fillRect(Math.round(at * scale) - gap, 0, gap * 2, height);
     }
     canvas.setAttribute("aria-valuetext", `${Math.round(secondsOf((at ?? 0) as Flicks))} s`);
+    canvas.setAttribute("aria-valuenow", String(Math.round(secondsOf((at ?? 0) as Flicks))));
+    canvas.setAttribute("aria-valuemax", String(Math.round(secondsOf(length))));
+    // The edit's exact length, which the word-cuts check holds the export's to (scripts/check-word-cuts.ts).
+    canvas.dataset.length = String(secondsOf(length));
   };
 
   // A press on the strip selects or drags a punch-in; anywhere else it moves the playhead.
@@ -228,16 +255,18 @@ export function timelineView(editor: ClipEditor, seek: (seconds: number) => void
   new ResizeObserver(draw).observe(canvas);
 
   const split = () => editor.splitAt(playhead);
-  /** A selected punch-in goes first; otherwise the piece under the playhead, unless it's all that's left. */
+  /** A selected punch-in goes first; otherwise the piece under the playhead, unless it's all that's left
+   * (key-routing.ts › timelineDeleteTarget). */
   const deleteHere = () => {
     const zoom = zoomAt(selected);
-    if (zoom) {
+    const parts = editor.segments;
+    const target = timelineDeleteTarget(zoom !== null, parts.length);
+    if (target === "punch-in" && zoom) {
       selected = null;
       editor.deleteZoom(zoom.at);
       return;
     }
-    const parts = editor.segments;
-    if (parts.length < 2) return;
+    if (target !== "piece") return;
     const position = timelineAt(parts, playhead);
     const under = position === null ? null : sourceAt(parts, position);
     if (under) editor.deleteSegmentAt(under.index);
@@ -269,6 +298,10 @@ export function timelineView(editor: ClipEditor, seek: (seconds: number) => void
     deleteHere,
     at: (seconds) => {
       playhead = flicksOf(seconds);
+      draw();
+    },
+    showSelection: (stretch) => {
+      selection = stretch;
       draw();
     },
   };

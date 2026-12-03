@@ -8,6 +8,9 @@ import type { JobKind } from "./shared/media.ts";
 import type { CaptionStyle } from "./preview/captions.ts";
 import type { Spacing } from "./edit/cleanup.ts";
 import type { CaptionOutput } from "./export/presets.ts";
+import type { WordCutRefusal, WordState } from "./edit/word-editing.ts";
+
+const WORD_STATES = { kept: "kept", cut: "cut" } satisfies Record<WordState, string>;
 
 export const words = {
   appName: APP_NAME,
@@ -59,13 +62,46 @@ export const words = {
   },
   transcript: {
     label: "Transcript",
+    words: "Words",
     waiting: "Words appear here as they're heard.",
+    // How to select is said where it's used, once there are words to select.
+    hint: "Drag across words, then press Delete to cut them.",
     pause: (seconds: string) => `${seconds} s pause`,
     cutPause: "Cut this pause",
     putBack: "Cut. Click to put it back",
     // Possible, not certain: the filler check found 70% of these are real (gate on day 1's numbers).
     cutFiller: "Possible um: click to cut it",
     cut: "Cut",
+    // A screen reader hears the caret's option with its state (aria-activedescendant names it).
+    option: (text: string, state: WordState) => `${text}, ${WORD_STATES[state]}`,
+    // The selection, in the bar over it and to a screen reader.
+    selection: (count: number, seconds: number) => `${wordCount(count)} · ${seconds.toFixed(1)} s`,
+    selected: (count: number, seconds: number) => `${wordCount(count)}, ${spokenSeconds(seconds)} selected`,
+    bar: "Selected words",
+    cutWords: "Cut",
+    cutWordsTitle: "Cut the selected words (Delete)",
+    putBackWords: "Put back",
+    putBackWordsTitle: "Put back what's cut in the selection (Enter)",
+    // Each cut and put-back, said in the polite live region: words, or only a pause's seconds.
+    cutDone: (count: number, seconds: number) => (count ? `Cut ${wordCount(count)}, ${spokenSeconds(seconds)}` : `Cut ${spokenSeconds(seconds)}`),
+    putBackDone: (count: number, seconds: number) => (count ? `Put back ${wordCount(count)}, ${spokenSeconds(seconds)}` : `Put back ${spokenSeconds(seconds)}`),
+    refusals: {
+      "transcript-not-done": "Cutting opens when the transcript is finished.",
+      "too-little-left": "That would leave less than a second of video, so nothing was cut.",
+      "nothing-selected": "Select words to cut first.",
+    } satisfies Record<WordCutRefusal, string>,
+    find: {
+      label: "Find in the transcript",
+      placeholder: "Find words",
+      count: (at: number, of: number) => `${at} of ${of}`,
+      none: "No match",
+      previous: "Previous",
+      previousTitle: "Previous match (Shift+Enter)",
+      next: "Next",
+      nextTitle: "Next match (Enter)",
+      close: "Close",
+      closeTitle: "Close find (Esc)",
+    },
   },
   captions: {
     label: "Captions:",
@@ -91,8 +127,12 @@ export const words = {
     label: "Clean up",
     cleanUp: (count: number) => `Clean up: ${count} ${count === 1 ? "silence" : "silences"}`,
     putBackAll: "Put all the silences back",
+    // After some are put back by hand: the rest one press away, and what's still cut.
+    cutTheRest: "Cut the rest",
     wouldSave: (seconds: number) => `${duration(seconds)} shorter`,
+    // "shorter" counts everything cut, words and pieces too: the merged cuts (edit/word-editing.ts › cuts).
     shorter: (seconds: number) => `Cut · ${duration(seconds)} shorter`,
+    someCut: (cut: number, of: number, seconds: number) => `Cut ${cut} of ${of} · ${duration(seconds)} shorter`,
     spacingLabel: "Pauses:",
     spacing: "Pause spacing",
     spacings: { tight: "Tight", natural: "Natural", relaxed: "Relaxed" } satisfies Record<Spacing, string>,
@@ -256,6 +296,15 @@ export const words = {
     pause: "Pause",
   },
 } as const;
+
+function wordCount(count: number): string {
+  return `${count} ${count === 1 ? "word" : "words"}`;
+}
+
+/** Seconds as a screen reader says them: "1.3 seconds". */
+function spokenSeconds(seconds: number): string {
+  return `${seconds.toFixed(1)} seconds`;
+}
 
 /** "0.5 s", "45 s" or "1 min 40 s": a tenth of a second under 10 s, so it agrees with the pauses marked in the transcript. */
 function duration(seconds: number): string {
