@@ -133,7 +133,7 @@ export function timelineView(editor: ClipEditor & WordEditing, seek: (seconds: n
       context.fillRect(start * scale, 0, (silence.end - silence.start) * scale, height);
     }
     context.restore();
-    // The words selected in the transcript, over what of them plays: what Delete there would take out.
+    // The words selected in the transcript, over what of them plays: what Delete in the transcript would take out.
     if (selection) {
       context.fillStyle = colour("--accent");
       context.globalAlpha = 0.25;

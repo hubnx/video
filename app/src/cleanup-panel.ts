@@ -51,16 +51,16 @@ export function cleanupPanel(editor: ClipEditor & WordEditing, search: () => Sea
     // The button keeps its place and its height whatever's proposed, so the transcript under it never jumps (gate on
     // day 5): disabled with nothing to cut, "put back" once cut, "cut the rest" once some are put back by hand. A
     // silence is cut when the merged cuts cover it, whatever made them; "shorter" counts everything cut.
-    const cut = silences.filter((each) => editor.isCovered(each)).length;
-    const allCut = silences.length > 0 && cut === silences.length;
-    const someCut = cut > 0 && !allCut;
+    const cutCount = silences.filter((each) => editor.isCovered(each)).length;
+    const allCut = silences.length > 0 && cutCount === silences.length;
+    const someCut = cutCount > 0 && !allCut;
     action.disabled = silences.length === 0;
     action.textContent = silences.length === 0 ? words.cleanup.noPauses : allCut ? words.cleanup.putBackAll
       : someCut ? words.cleanup.cutTheRest : words.cleanup.cleanUp(silences.length);
     action.className = allCut || silences.length === 0 ? "" : "primary";
     const shorter = secondsSaved(editor.cuts);
     saved.textContent = !silences.length ? "" : allCut ? words.cleanup.shorter(shorter)
-      : someCut ? words.cleanup.someCut(cut, silences.length, shorter) : words.cleanup.wouldSave(secondsSaved(silences));
+      : someCut ? words.cleanup.someCut(cutCount, silences.length, shorter) : words.cleanup.wouldSave(secondsSaved(silences));
     for (const button of spacing.querySelectorAll<HTMLElement>("button")) button.setAttribute("aria-checked", String(button.dataset.spacing === editor.spacing));
     fillers.hidden = editor.fillers.length === 0;
     fillers.textContent = words.cleanup.possibleFillers(editor.fillers.length);
