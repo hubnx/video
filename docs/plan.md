@@ -76,17 +76,43 @@ Each release goes out to everyone (no private beta) and updates itself.
 | **1 (target day 8; public quietly)** | Drop in a video. The transcript and captions appear (a few good styles, word by word; names fixed in a word list; SRT out). Silences and "um"s proposed on the transcript and the timeline: accept all in one click, undo any one in one click, never mid-word (fillers are named in the app and posts only once measured at 80%+, below). Trim and split while captions are still being made, then delete, unlimited undo. Export 720p, 1080p or 4K, captions burned in or as a file, with a *YouTube* preset. Voice clean-up as one switch if it fits (a 10 MiB model), with even loudness (FFmpeg's loudnorm, to YouTube's level) | G1, G2, G5, G16 |
 | **1.1 (the launch)** ([design](design/1.1-shorts.md)) | **9:16 shorts:** reframe a landscape recording with the speaker kept in frame (face tracking on the computer), caption styles for shorts, a *Shorts / TikTok / Reels* export preset. **Smooth jump cuts** (G17, decided 2026-11-24): a switch in the clean-up panel, off by default; a gentle punch-in (about 108%), alternating at silence cuts where a face is in frame, from 1.1's face tracking, each zoom a block on the timeline to adjust or remove (Opus Clip sells it as Pro's *Auto Zoom*) | G4, G17 |
 | 1.1.1 ([design](design/1.1-shorts.md) › Next) | The short's frame placed by hand, piece by piece; the speaker found as a person where no face is (small on a stage, turned away) | G4 |
-| 1.1.2 (decided 2026-11-30) | **Two people in a short**: the one speaking followed, or both in a top-and-bottom split, chosen by its brief. With it: once a pause is put back, the clean-up row says what's still cut ("Cut 6 of 7 · 8.0 s shorter" beside *Cut the rest*), not "Clean up: 7 silences · 9.7 s shorter", which reads as if every pause came back (seen filming the pauses Short, 2026-12-01) | G18 |
-| 1.2 | Voice clean-up (if not in 1); **background removal** behind a person | — |
-| 1.3 | **More tracks and titles:** pictures, clips and text over the video; lower thirds and title templates | G13 |
-| 1.4 | **Music** (the user's own, with Songbrew linked for music without copyright claims), and **transitions** | — |
-| 1.5 | **Online models:** connect OpenRouter (sign in, no key to paste): its video service lists 35 models, among them Veo 3.1, Kling 3.0, Seedance, Hailuo, Wan and Runway (`/api/v1/videos/models`, checked 2026-11-17). A fal key adds Kling 4.0, LTX-2.5, Luma, background removal and upscaling; Deepgram or ElevenLabs keys add online captions. Generate a clip from text or a picture into the timeline. The cost is shown before each run. The list is checked again when 1.5 is built: Sora's and Veo's API closures show it moves fast | G10 |
+| **1.2 (next, decided 2026-12-03)** | **Edit by transcript**: select words in the transcript and delete them to cut the video; the cut shows struck through, with its own restore, as the pause cuts do; copy, paste and move a sentence if the brief keeps them. Descript's core, in every AI rival (research/ai-editors.md #4), promised in our own first-release list and not built. Once a pause is put back, the clean-up row says what's still cut ("Cut 6 of 7 · 8.0 s shorter" beside *Cut the rest*), not "Clean up: 7 silences · 9.7 s shorter", which reads as if every pause came back (seen filming the pauses Short, 2026-12-01) | Ranked 1 |
+| 1.3 | **Long video → short clips**: the moments worth a short, found and ranked from the transcript on the computer (a reason for each, never a "virality %"), each opened as a 9:16 short; the user's own online key for better picks | Ranked 2 |
+| 1.4 (was 1.1.2, decided 2026-11-30) | **Two people in a short**: the one speaking followed, or both in a top-and-bottom split, chosen by its brief. | G18 |
+| 1.5 | **More tracks and titles:** pictures, clips and text over the video; lower thirds and title templates | G13 |
+| 1.6 | **Captions translated** into other languages on the computer, burned in or as a second .srt (research/ai-editors.md #7; dubbing stays online, 1.9) | Ranked 5 |
+| 1.7 | Voice clean-up (if not in 1); **background removal** behind a person | — |
+| 1.8 | **Music** (the user's own, with Songbrew linked for music without copyright claims), and **transitions** | — |
+| 1.9 | **Online models:** connect OpenRouter (sign in, no key to paste): its video service lists 35 models, among them Veo 3.1, Kling 3.0, Seedance, Hailuo, Wan and Runway (`/api/v1/videos/models`, checked 2026-11-17). A fal key adds Kling 4.0, LTX-2.5, Luma, background removal and upscaling; Deepgram or ElevenLabs keys add online captions. Generate a clip from text or a picture into the timeline. The cost is shown before each run. The list is checked again when 1.5 is built: Sora's and Veo's API closures show it moves fast | G10 |
 
 If days run short, transitions and music go first, before anything above them. **Fast export
 after cuts** (re-encode only around the cuts, so a 30-minute talk exports in seconds; G8) joins
-release 1 if it's cheap on day 7, otherwise 1.1. **Later, each its own brief:** picking the best
-moments for shorts (needs a language model per video), driving the app from AI agents (G11; Meta Edits, Shotcut and FilmCraft
+release 1 if it's cheap on day 7, otherwise 1.1. **Later, each its own brief:** driving the app from AI agents (G11; Meta Edits, Shotcut and FilmCraft
 have it or plan it, weighed at the first monthly retro on 2026-12-07), a phone app (G12).
+
+### The major gaps, ranked (owner's rule, 2026-12-03)
+
+The owner's rule for every product (`~/.claude/CLAUDE.md` › *Product work* › 6): ship as many major features as the
+top rivals have, each tested; **a major feature they have and we lack comes before polishing one we have**. The rivals
+per surface are in [product.md](product.md) › *Top rivals per surface*. This order comes from our studies
+(`research/ai-editors.md` › *What people pay for*, `research/easy-editors.md`, the gap register); the control-by-control
+inventory (`research/inventory/`, the week of 12-08) re-ranks it. One big feature at a time, built by background agents
+in their own worktrees inside the `video` chat.
+
+| # | Major feature we lack | Who has it | Why this place | Release |
+|---|---|---|---|---|
+| 1 | Edit by transcript | Descript's core, and "free inside every tool" (ai-editors #4) | Our users' whole job is a talk; our transcript and cut engine are built; our first-release list promised it | 1.2 |
+| 2 | Long video → short clips | OpusClip's whole product; the most-wanted AI feature in Adobe's survey (ai-editors #2) | Shorts are our launch feature; ranked from the transcript on the computer | 1.3 |
+| 3 | Filler words cut | Pro or metered in VEED, Submagic, Descript, CapCut (ai-editors #3) | Held since release 1 until the filler check reaches 80% (day 1); 1.2's brief measures again | with 1.2 if it passes |
+| 4 | Two people in a short | OpusClip and others (product.md, 2026-11-30; G18) | r/podcasting's users; our real two-person clip | 1.4 |
+| 5 | Tracks and titles over the video | Every general editor (CapCut, Clipchamp, Resolve, Kapwing, VEED, Descript) | Lower thirds are Shotcut's forum's most-wanted (G13) | 1.5 |
+| 6 | Captions translated | The priciest meter everywhere (ai-editors #7) | Our captions already know 25 languages | 1.6 |
+| 7 | Background removal | Pro at CapCut, credits at Descript (ai-editors #9) | Local with a GPU; Mac speed unmeasured | 1.7 |
+| 8 | Music and transitions | CapCut, Clipchamp and the general editors | Cheap; Songbrew for music | 1.8 |
+| 9 | Online models, generated b-roll | Descript, OpusClip, Premiere (ai-editors #11) | Through the switcher, the user's key | 1.9 |
+
+Not ranked until the inventory: recording (screen and camera), text-to-speech, eye contact, a web version and a phone
+app (G12).
 
 ## How the user goes from download to first video
 
@@ -181,11 +207,14 @@ update check relaunches with `open -g -j`.
 | 8 | Installers (Mac Apple chip and Intel, Windows, Linux) and the launch checklist below; **release 1**, public quietly | A scripted fresh install of the **build's own files** (never the public download links, which would inflate the count) on GitHub's Mac, Windows and Linux machines reaches a first export whose flash and beep land within a frame (each system's own AAC encoder: Media Foundation's on Windows is unproven until then), or no release; the update installs and relaunches behind, the frontmost app unchanged at every sample through the run; a model added to the model list shows up on both licence pages with no hand edit |
 | 9 | 9:16 reframe, shorts styles and preset; the site's switching page for Premiere Rush's users (`docs/product.md` › *Where and when it launches*), in search with the posts → **1.1, the launch** (the posts) | The speaker's face stays inside the frame on test clips; the demo's minutes measured. **Measured 2026-11-25** (`scripts/check-shorts.ts`, this Intel Mac): the face inside the 9:16 window at every sampled moment of all five clips (24 of 24; 10 of 10 while leaving the frame), the window still to 0 px on the still face and the face-less screen, the speaker found in about 3 s for 12 s of clip; a talk exported as a short at 1080 × 1920, flash and beep on the same frame, captions 67–70% down; MediaPipe's usage pings to Google refused 6 times by the CSP, none past it. **1.1.0 released 2026-11-29** after gate 3's fixes (`design/1.1-shorts.md` › Gate 3); real footage narrowed its claim to talks to camera. **A 20-minute talk, measured 2026-11-29** (`scripts/time-long-talk.ts`): captions 1.3 min, cleaned up at once, the speaker found at 3.4 min, the whole 17.6-minute edit exported as a 9:16 at 10.7 min, on this Intel Mac under other chats' load (`docs/design/1.1-shorts.md` › Proof) |
 | 9.1 | The frame by hand and the person finder → **1.1.1** | On the real footage, the frame on the speaker at 15 of 16 moments of the turned and stage clips, judged from the pictures (1.1: the middle); a placed frame held through its piece, undone and redone, the export equal to the preview |
-| 9.2 | Two people in a short → **1.1.2**, its brief first | Both people on the real two-person clip, judged moment by moment as 1.1.1 was |
-| 10 | Background removal (and voice clean-up if not in 1) → **1.2** | The cut-out's edge against a reference matte, measured |
-| 11–12 | More tracks, pictures and text over the video, titles and lower thirds → **1.3** | Screenshots at every size, both themes, pass the clarity check |
-| 13 | Music and transitions → **1.4** | Golden frames match their references |
-| 14 | Online models: OpenRouter and fal → **1.5** | A clip generated and placed, its cost shown first; the key never leaves for anywhere else |
+| 9.2 | Edit by transcript → **1.2**, its brief first (research/inventory/edit-by-transcript.md: each rival's controls for it) | Delete, restore, undo and redo on the real talk, the export equal to the preview, the transcript and captions following every cut |
+| 9.3 | Long video → short clips → **1.3**, its brief first | On three real long talks, the picks judged against a person's picks |
+| 9.4 | Two people in a short → **1.4**, its brief first | Both people on the real two-person clip, judged moment by moment as 1.1.1 was |
+| 10–11 | More tracks, pictures and text over the video, titles and lower thirds → **1.5** | Screenshots at every size, both themes, pass the clarity check |
+| 12 | Captions translated → **1.6** | Back-translated samples in five languages read by a person |
+| 13 | Background removal (and voice clean-up if not in 1) → **1.7** | The cut-out's edge against a reference matte, measured |
+| 14 | Music and transitions → **1.8** | Golden frames match their references |
+| 15 | Online models: OpenRouter and fal → **1.9** | A clip generated and placed, its cost shown first; the key never leaves for anywhere else |
 
 **On every release:** the fresh-install-to-export check on all three systems, the 60-minute 4K
 project, the recovery test, and model speeds measured on GitHub's machines and Modal before the app
