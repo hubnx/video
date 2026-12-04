@@ -145,6 +145,12 @@ try {
     await page.screenshot({ path: path.join(local, "screens", "12-word-cuts-selected-laptop-light.png") });
     await page.keyboard.press("Delete");
     expect((await struck(page)) === 5, `Delete struck the five words through (${await struck(page)})`);
+    // Heard at once, a second either side, then stopped by itself: in 1.2.0 it played on to the clip's end.
+    await page.getByRole("button", { name: "Pause", exact: true }).waitFor({ timeout: 5000 });
+    await page.getByRole("button", { name: "Play", exact: true }).waitFor({ timeout: 60_000 });
+    const stoppedAt = Number(await page.locator(".preview-bar").inputValue());
+    const nextWord = Number(await words(page).nth(15).getAttribute("data-start"));
+    expect(stoppedAt > nextWord - 0.5 && stoppedAt < nextWord + 1.5, `the cut was heard round and stopped at ${stoppedAt.toFixed(2)} s, about a second past it (the next word at ${nextWord.toFixed(2)} s)`);
     const cutSeconds = lengthBefore - (await editSeconds(page));
     expect(cutSeconds > 0.3 && cutSeconds < 6, `the edit is ${cutSeconds.toFixed(2)} s shorter: the words, never a timeline piece`);
     expect((await heard(page, "Cut 5 words")).startsWith("Cut 5 words"), "the cut was said");
