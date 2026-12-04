@@ -68,7 +68,7 @@ export async function previewView(address: string, duration: number): Promise<Pr
     canvas.dataset.drawn = String(player.drawnTimestamp ?? "");
     canvas.dataset.clock = String(player.time);
     canvas.dataset.view = player.drawnView ? JSON.stringify(player.drawnView) : "";
-    for (const listener of [...timeListeners]) listener(player.time); // a copy: a listener may remove itself
+    for (const listener of timeListeners) listener(player.time);
   };
   const player = new Player(frames, clock, compositor, duration, update);
   playButton.addEventListener("click", () => (player.playing ? player.pause() : player.play()));
@@ -105,17 +105,6 @@ export async function previewView(address: string, duration: number): Promise<Pr
     togglePlay: () => (player.playing ? player.pause() : player.play()),
     pause: () => player.pause(),
     useSound: async (other) => player.replaceClock(await soundOf(other ?? address)),
-    playStretch: (seconds, until) => {
-      void player.seek(seconds).then(() => {
-        player.play();
-        const stopAt = (now: number) => {
-          if (now < until && player.playing) return;
-          // Gone before pausing: pausing tells every listener the time, and this one would pause again, without end.
-          timeListeners.splice(timeListeners.indexOf(stopAt), 1);
-          player.pause();
-        };
-        timeListeners.push(stopAt);
-      });
-    },
+    playStretch: (seconds, until) => void player.playStretch(seconds, until),
   };
 }

@@ -37,6 +37,10 @@ export class Player {
   /** Stretches of the clip taken out, in seconds, sorted: playing jumps over them (the edit, src/edit/timeline.ts). A
    * jump in the preview; export joins the pieces with a short crossfade (day 7). */
   private skips: { start: number; end: number }[] = [];
+  /** Where playing stops by itself, in seconds of the clip (a stretch played to be heard: playStretch); null plays on.
+   * Checked in the player's own tick, as a jump over a cut leaves the clock stopped for a moment, and a listener that
+   * took that moment for a pause let the stretch play on to the clip's end (1.2.0, found 2026-12-03). */
+  private stopAt: number | null = null;
   /** The timestamp of the frame on the canvas: the checks compare it with the clock (scripts/check-preview.ts). */
   drawnTimestamp: number | null = null;
   /** The part of the picture that frame shows: the shorts check follows the speaker with it (scripts/check-shorts.ts). */
@@ -59,7 +63,7 @@ export class Player {
     this.clock.close();
     this.clock = clock;
     this.clock.moveTo(at);
-    if (wasPlaying) this.play();
+    if (wasPlaying) this.resume();
     this.changed();
   }
 
@@ -90,8 +94,25 @@ export class Player {
     return this.clock.playing;
   }
 
-  /** Shows the frame at `seconds`, and plays on from there if playing. */
-  async seek(seconds: number): Promise<void> {
+  /** Shows the frame at `seconds`, and plays on from there if playing; a stretch being played (playStretch) ends. */
+  seek(seconds: number): Promise<void> {
+    this.stopAt = null;
+    return this.moveTo(seconds);
+  }
+
+  /** Plays from `from` and stops by itself at `until`, across any cut between: a cut heard a second either side. A
+   * seek made meanwhile (the person's) wins. */
+  async playStretch(from: number, until: number): Promise<void> {
+    const seeking = this.seek(from);
+    const generation = this.seekGeneration;
+    await seeking;
+    if (generation !== this.seekGeneration) return;
+    this.stopAt = until;
+    this.resume();
+  }
+
+  /** Shows the frame at `seconds`, and plays on from there if playing, keeping where a stretch stops. */
+  private async moveTo(seconds: number): Promise<void> {
     const at = Math.min(Math.max(0, seconds), this.duration);
     const generation = ++this.seekGeneration;
     const wasPlaying = this.clock.playing;
@@ -104,10 +125,16 @@ export class Player {
     }
     if (sample) this.show(sample);
     this.changed();
-    if (wasPlaying) this.play();
+    if (wasPlaying) this.resume();
   }
 
+  /** Plays on from here, to the end. */
   play(): void {
+    this.stopAt = null;
+    this.resume();
+  }
+
+  private resume(): void {
     if (this.clock.playing) return;
     const from = this.clock.now() >= this.duration ? 0 : this.clock.now();
     const generation = ++this.playGeneration;
@@ -116,9 +143,13 @@ export class Player {
     const tick = () => {
       if (generation !== this.playGeneration) return;
       const now = this.clock.now();
+      if (this.stopAt !== null && now >= this.stopAt) {
+        this.pause();
+        return;
+      }
       const skip = this.skips.find((each) => now >= each.start && now < each.end);
       if (skip) {
-        void this.seek(skip.end); // keeps playing from there
+        void this.moveTo(skip.end); // keeps playing from there
         return;
       }
       this.showFrameForNow();
@@ -133,6 +164,7 @@ export class Player {
   }
 
   pause(): void {
+    this.stopAt = null;
     this.stopPlaying();
     this.clock.pause();
     this.changed();
