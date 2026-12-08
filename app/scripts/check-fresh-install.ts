@@ -22,7 +22,7 @@ import { parseArgs } from "node:util";
 import { _electron as electron } from "playwright-core";
 import { programName } from "../electron/targets.ts";
 import { appFolder, electronEnvironment, oursRunning, watchFrontmost } from "./start.ts";
-import { flashAndBeep, makeTalkClip, SYNC_RATE } from "./sync-clip.ts";
+import { flashAndBeep, makeTalkClip, SYNC_RATE, unevenSoundPackets } from "./sync-clip.ts";
 
 const stillBehind = watchFrontmost();
 const { values } = parseArgs({ options: { program: { type: "string" }, speech: { type: "string" }, said: { type: "string" }, ffmpeg: { type: "string" }, out: { type: "string" } } });
@@ -115,6 +115,8 @@ if (existsSync(exported)) {
     }
   })();
   expect(/Video: h264/.test(facts) && /Audio: aac[^\n]*48000 Hz/.test(facts), "H.264 and AAC at 48 kHz");
+  const uneven = unevenSoundPackets(path.join(path.dirname(ffmpeg), programName(process.platform, "ffprobe")), exported);
+  expect(uneven === 0, `every sound packet comes one AAC frame after the one before (${uneven} don't)`);
   sync = flashAndBeep(ffmpeg, exported);
   const apart = Math.abs(sync.flash / SYNC_RATE - sync.beepAt);
   expect(sync.flash >= 0 && apart <= 1 / SYNC_RATE + 0.005, `the flash (frame ${sync.flash}) and the beep (${sync.beepAt.toFixed(3)} s) are ${(apart * 1000).toFixed(0)} ms apart, within a frame`);
