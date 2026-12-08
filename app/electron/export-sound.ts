@@ -32,7 +32,10 @@ export function soundFilter(plan: SoundPlan): string {
       + `atrim=end=${length.toFixed(6)},afade=t=in:d=${fade.toFixed(4)},afade=t=out:st=${(length - fade).toFixed(6)}:d=${fade.toFixed(4)}[p${index}]`;
   });
   const joined = `${plan.stretches.map((_, index) => `[p${index}]`).join("")}concat=n=${count}:v=0:a=1[joined]`;
-  return [level, ...pieces, joined, "[joined]loudnorm=I=-14:TP=-1:LRA=11,aresample=48000[sound]"].join(";\n");
+  // Timestamps counted again from the samples once evened: loudnorm, fed joined pieces, stamps its output out of step
+  // with the samples it carries (1.2.0's exports: 118 packets one sample apart in the first seconds, then a 2.4 s
+  // jump), which a player that follows timestamps, as YouTube does, plays as glitches (found 2026-12-07).
+  return [level, ...pieces, joined, "[joined]loudnorm=I=-14:TP=-1:LRA=11,aresample=48000,asetpts=N/SR/TB[sound]"].join(";\n");
 }
 
 /** The system's AAC encoder (FFmpeg's own on Linux, where there's none). */

@@ -14,6 +14,10 @@ it("lays the sound on the clip's time, keeps each stretch at its exact length, f
   expect(filter).toContain("loudnorm=I=-14:TP=-1:LRA=11");
 });
 
+it("stamps the evened sound by its samples, so a player that follows timestamps plays it in order", () => {
+  expect(soundFilter(plan).endsWith("[joined]loudnorm=I=-14:TP=-1:LRA=11,aresample=48000,asetpts=N/SR/TB[sound]")).toBe(true);
+});
+
 it("never fades longer than half a very short stretch", () => {
   expect(soundFilter({ stretches: [{ from: 1, to: 1.01 }], source: "a" })).toContain("afade=t=in:d=0.0050");
 });

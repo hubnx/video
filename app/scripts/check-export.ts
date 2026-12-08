@@ -21,7 +21,7 @@ import path from "node:path";
 import { _electron as electron, type ElectronApplication, type Page } from "playwright-core";
 import { programName, targetOf } from "../electron/targets.ts";
 import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "./start.ts";
-import { flashAndBeep } from "./sync-clip.ts";
+import { flashAndBeep, unevenSoundPackets } from "./sync-clip.ts";
 
 const stillBehind = watchFrontmost();
 const local = path.resolve(appFolder, "..", "local");
@@ -151,6 +151,8 @@ try {
   const frames = Number(video?.nb_frames);
   expect(Math.abs(frames - 270) <= 1, `${frames} frames for the 9 s the edit lasts (270 expected)`);
   expect(Math.abs(Number(facts.format.duration) - 9) < 0.1, `it lasts ${Number(facts.format.duration).toFixed(2)} s`);
+  const uneven = unevenSoundPackets(ffprobe, cutOut);
+  expect(uneven === 0, `every sound packet comes one AAC frame after the one before (${uneven} don't)`);
   const head = execFileSync("head", ["-c", "65536", cutOut]);
   expect(head.indexOf("moov") >= 0 && (head.indexOf("mdat") < 0 || head.indexOf("moov") < head.indexOf("mdat")), "the index (moov) comes before the media, so it plays as it downloads");
 
