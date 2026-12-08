@@ -271,6 +271,10 @@ installs passed again that morning on the public repo (0.7 and 0.5 minutes to fi
   - **Product Hunt: the week of 2027-01-25**, two weeks clear of Songbrew's (12-08) and Agent's
     (week of 2027-01-11), with several releases and real reviews to show by then.
   - **r/LocalLLaMA: skipped.** It's Songbrew's place, and not where our first user is.
+  - **Show HN: Mon 2027-01-18, 07:00 PT** (set by Apps HQ 12-08): a link post the owner submits by hand,
+    URL github.com/hubnx/video, no text (Hacker News bans AI-written text). Its title is the repo's own
+    description: `Show HN: hubnx Video – Free, open-source editor for talking videos with local AI`, exactly
+    HN's 80 characters, so the description never grows.
 - **Downloads** come from the site's own bucket, `video.hubnx.com/download/`, with the version in
   each file name, as Songbrew's do (S3 and CloudFront in `hubnx-apps`), and the installed app
   updates itself from there. GitHub Releases carries the same files for the open-source crowd; its
