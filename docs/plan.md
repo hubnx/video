@@ -113,7 +113,7 @@ in their own worktrees inside the `video` chat.
 | 8 | Music and transitions | CapCut, Clipchamp and the general editors | Cheap; Songbrew for music | 1.8 |
 | 9 | Online models, generated b-roll | Descript, OpusClip, Premiere (ai-editors #11) | Through the switcher, the user's key | 1.9 |
 
-Not ranked until the inventory: recording (screen and camera), text-to-speech, eye contact, a web version and a phone
+Not ranked until the inventory: recording (screen and camera; sized 2026-12-08 in [design/record.md](design/record.md): one recording core, the app's *Record* then a Chrome extension around it, ~4 days), text-to-speech, eye contact, a web version and a phone
 app (G12).
 
 ## How the user goes from download to first video
