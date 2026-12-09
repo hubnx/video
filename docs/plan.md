@@ -114,7 +114,7 @@ in their own worktrees inside the `video` chat.
 | 8 | Music and transitions | CapCut, Clipchamp and the general editors | Cheap; Songbrew for music | 1.8 |
 | 9 | Online models, generated b-roll | Descript, OpusClip, Premiere (ai-editors #11) | Through the switcher, the user's key | 1.9 |
 
-Not ranked until the inventory: recording (screen and camera; sized 2026-12-08 in [design/record.md](design/record.md): one recording core, the app's *Record* then a Chrome extension around it, ~4 days), text-to-speech, eye contact, a web version and a phone
+Not ranked until the inventory: recording (screen and camera; sized 2026-12-08 in [design/record.md](design/record.md): one recording core, the app's *Record* then a Chrome extension around it, ~4 days), text-to-speech, **a voice-over and a misspoken word fixed in the user's own voice** (Descript sells it, as Overdub and Regenerate; the owner's ask, 12-08: reuse Music's local own-voice engine, built in January, under its three gates in music/docs/features/voice-and-style.md: code and weights both shippable, a likeness test, only the person's own voice recorded live and never uploaded; never anyone else's voice, for the likeness laws; nothing built before then), eye contact, a web version and a phone
 app (G12).
 
 ## How the user goes from download to first video
