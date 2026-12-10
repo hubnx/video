@@ -14,7 +14,7 @@
   "scripts": {
     "build": "vite build --configLoader runner && vite build --configLoader runner -c electron/vite.config.ts --mode main && vite build --configLoader runner -c electron/vite.config.ts --mode preload && vite build --configLoader runner -c electron/vite.config.ts --mode transcribe && vite build --configLoader runner -c electron/vite.config.ts --mode denoise && node scripts/app-notices.ts",
     "dev": "pnpm build && node scripts/start.ts",
-    "test": "vitest run",
+    "test": "node scripts/import-cycles.mjs src electron ../site/src && vitest run",
     "typecheck": "tsc --noEmit",
     "probe": "node scripts/probe-webcodecs.ts",
     "ffmpeg": "node scripts/fetch-ffmpeg.ts",
