@@ -276,8 +276,11 @@ installs passed again that morning on the public repo (0.7 and 0.5 minutes to fi
     URL github.com/hubnx/video, no text (Hacker News bans AI-written text). Its title is the repo's own
     description: `Show HN: hubnx Video – Free, open-source editor for talking videos with local AI`, exactly
     HN's 80 characters, so the description never grows. **The repo has no README yet** (checked 2026-12-10): GitHub's page is
-    what HN readers land on, so a README (what it does, a picture, downloads, build) goes in first. Timing line for the
-    owner: HN asks that an account not be used mainly for promotion, so we'd keep about two weeks after Music's.
+    what HN readers land on, so a README (what it does, a picture, downloads, build) goes in first. **Trap** (Write's Show HN, 12-11, [dead] within half an hour; music/docs/outreach.md): HN's filter kills a
+    post from an account with little karma or history, and one whose URL is a counting link, so the URL stays the plain
+    repo page, never `?from=`. Timing line for the owner, written when the step is given: how many posts the account
+    has made that week and since (Agent 12-08, Write 12-11 dead, Music's next), since HN asks that an account not be used
+    mainly for promotion; we'd leave about two weeks after Music's.
 - **Downloads** come from the site's own bucket, `video.hubnx.com/download/`, with the version in
   each file name, as Songbrew's do (S3 and CloudFront in `hubnx-apps`), and the installed app
   updates itself from there. GitHub Releases carries the same files for the open-source crowd; its
