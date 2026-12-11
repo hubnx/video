@@ -273,7 +273,8 @@ installs passed again that morning on the public repo (0.7 and 0.5 minutes to fi
     the owner: Music's (12-08) and Agent's reach the same followers, so we'd keep about two weeks from each.
   - **r/LocalLLaMA: skipped.** It's Songbrew's place, and not where our first user is.
   - **Show HN, to the owner once the README is in** (Apps HQ's queue: Write, Music, then Video): a link post the owner submits by hand,
-    URL github.com/hubnx/video, no text (Hacker News bans AI-written text). Its title is the repo's own
+    URL github.com/hubnx/video, no text (Hacker News bans AI-written text), given as one prefilled link:
+    `https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fgithub.com%2Fhubnx%2Fvideo&t=<the title, encoded>`. Its title is the repo's own
     description: `Show HN: hubnx Video – Free, open-source editor for talking videos with local AI`, exactly
     HN's 80 characters, so the description never grows. **The repo has no README yet** (checked 2026-12-10): GitHub's page is
     what HN readers land on, so a README (what it does, a picture, downloads, build) goes in first. **Trap** (Write's Show HN, 12-11, [dead] within half an hour; music/docs/outreach.md): HN's filter kills a
