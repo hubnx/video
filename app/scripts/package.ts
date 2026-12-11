@@ -1,14 +1,16 @@
 /**
  * Packages the app into video/local/release/<target>: `pnpm package mac-arm64` (the .dmg for Apple chips), `mac-x64`
  * (Intel Macs), `win-x64` (the installer) or `linux-x64` (an AppImage and a .deb), each carrying its pinned FFmpeg
- * (scripts/fetch-ffmpeg.ts). Run `pnpm build` first. All four build on this Mac.
+ * (scripts/fetch-ffmpeg.ts). Run `pnpm build` first, except with `--release`. All four build on this Mac.
  *
- * `--signed` signs the Mac builds with HubNX's Developer ID and notarizes them, as a release must, so macOS opens them
- * with no warning (hubnx docs/operations.md › Apple); without it they're unsigned, for the checks on this Mac.
+ * `--release` (`pnpm package --release mac-arm64 mac-x64 win-x64 linux-x64`) refuses a tree that differs from its commit,
+ * builds the app from it, signs the Mac builds with HubNX's Developer ID and notarizes them, so macOS opens them with no
+ * warning (hubnx docs/operations.md › Apple), and writes the commit beside each target's packages, which
+ * `release-files.ts --publish` checks. Without it they're unsigned and from whatever dist/ holds, for the checks here.
  * Windows still warns about a new app: it has no certificate (docs/plan.md › Where it ships › Windows).
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,7 +19,7 @@ import { Arch, build, Platform } from "electron-builder";
 import { TARGETS, type Target } from "../electron/targets.ts";
 import { APP_ID, APP_NAME, WEBSITE_PAGES } from "../src/shared/app-api.ts";
 import { fetchFfmpeg } from "./fetch-ffmpeg.ts";
-import { INSTALLED_NAME, LINUX_DEB, RELEASE_FILES, RELEASE_URL } from "./release-files.ts";
+import { BUILT_FROM, commitOfCleanTree, INSTALLED_NAME, LINUX_DEB, RELEASE_FILES, RELEASE_URL } from "./release-files.ts";
 import { appFolder } from "./start.ts";
 
 const local = path.resolve(appFolder, "..", "local");
@@ -122,8 +124,15 @@ export async function packageApp(target: Target, options: PackageOptions): Promi
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { signed: { type: "boolean", default: false } } });
-  const target = positionals[0] as Target;
-  if (!TARGETS.includes(target)) throw new Error(`pnpm package ${TARGETS.join(" | ")} [--signed]`);
-  console.log(`Packaged: ${await packageApp(target, { signed: values.signed })}`);
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { release: { type: "boolean", default: false } } });
+  const targets = positionals as Target[];
+  if (targets.length === 0 || !targets.every((target) => TARGETS.includes(target))) throw new Error(`pnpm package [--release] <${TARGETS.join(" | ")}>…`);
+  // A release's packages come from its commit, built here before anything else runs: never an earlier build's dist/.
+  const commit = values.release ? commitOfCleanTree(appFolder) : null;
+  if (commit) execFileSync("pnpm", ["build"], { cwd: appFolder, stdio: "inherit" });
+  for (const target of targets) {
+    const output = await packageApp(target, { signed: values.release });
+    if (commit) writeFileSync(path.join(output, BUILT_FROM), `${commit}\n`);
+    console.log(`Packaged: ${output}${commit ? ` from ${commit}` : ""}`);
+  }
 }
