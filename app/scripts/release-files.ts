@@ -3,7 +3,8 @@
  * so their web addresses stay plain, and the version in each name, so every release's files are told apart
  * (docs/plan.md › Where it ships › Downloads).
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Target } from "../electron/targets.ts";
@@ -68,12 +69,36 @@ export function mergedMacFeed(intel: string, appleChip: string): string {
 /** Where the merged Mac feed is written, beside the two builds' folders. */
 export const MAC_FEED_FOLDER = "mac";
 
+/** The commit a release's packages were built from, written beside them by `pnpm package --release`. */
+export const BUILT_FROM = "built-from.txt";
+
+/**
+ * HEAD, once the tree in `folder` matches it: nothing staged, unstaged or untracked. A release is exactly a commit:
+ * checks and builds read the working tree, so a change in no commit could pass them and ship, or a fix left unstaged
+ * could pass them on a broken pushed commit (hubnx-apps registry › What ships is a commit, 2026-12-10).
+ */
+export function commitOfCleanTree(folder: string): string {
+  const changed = execFileSync("git", ["status", "--porcelain"], { cwd: folder, encoding: "utf8" }).trim();
+  if (changed !== "") throw new Error(`RELEASE_TREE_NOT_CLEAN: commit these first:\n${changed}`);
+  return execFileSync("git", ["rev-parse", "HEAD"], { cwd: folder, encoding: "utf8" }).trim();
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // What a release uploads, for the site's deploy (video/ops): the downloads and update files, then the feeds last, so
   // an installed copy never sees a version whose files aren't up yet. Writes the merged Mac feed first.
+  // `--publish` (the deploy's and the GitHub release's list) refuses unless every package was built from HEAD by
+  // `pnpm package --release` and nothing has changed since; the live check only reads the list.
   const app = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
   const version = (JSON.parse(readFileSync(path.join(app, "package.json"), "utf8")) as { version: string }).version;
   const release = (folder: string, name: string) => path.join(app, "..", "local", "release", folder, name);
+  if (process.argv.includes("--publish")) {
+    const head = commitOfCleanTree(app);
+    for (const target of PUBLISHED) {
+      const stamp = release(target, BUILT_FROM);
+      const built = existsSync(stamp) ? readFileSync(stamp, "utf8").trim() : "no commit (not built by pnpm package --release)";
+      if (built !== head) throw new Error(`RELEASE_NOT_FROM_HEAD: ${target}'s packages are from ${built}, HEAD is ${head}: run pnpm package --release`);
+    }
+  }
   const macFeed = release(MAC_FEED_FOLDER, "latest-mac.yml");
   mkdirSync(path.dirname(macFeed), { recursive: true });
   writeFileSync(macFeed, mergedMacFeed(readFileSync(release("mac-x64", "latest-mac.yml"), "utf8"), readFileSync(release("mac-arm64", "latest-mac.yml"), "utf8")));
