@@ -13,7 +13,7 @@
     "dev": "vite --configLoader runner --port 4162 --strictPort",
     "build": "vite build --configLoader runner",
     "preview": "vite preview --configLoader runner --port 4163 --strictPort",
-    "test": "vitest run",
+    "test": "pnpm --dir ../app public-words && vitest run",
     "typecheck": "tsc --noEmit",
     "screens": "node scripts/screens.ts"
   },
