@@ -1,0 +1,8 @@
+# Features public words may name before the download has them: the version each ships in, then the phrases that name
+# it, split by "|". A sentence naming one must name that version, in itself or in its heading (hubnx-apps docs/brand.md ›
+# Words promise only what's released). `pnpm public-words` from app/ checks the site, and any spec or draft named after it.
+# A line goes in when its feature is being built or merges before its release, its version from docs/plan.md › Releases;
+# it comes off when the check prints LATER_RELEASED.
+1.2.2 | misheard
+1.3 | best moments | long video into short clips
+1.4 | two people
