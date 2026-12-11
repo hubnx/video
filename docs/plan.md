@@ -263,20 +263,21 @@ installs passed again that morning on the public repo (0.7 and 0.5 minutes to fi
 - **Release and launch are separate.** Release 1 goes public quietly once its checks pass (no
   private beta). The launch posts wait for 1.1, whose demo shows all four jobs.
 - **Where and when the launch posts go** (decided 2026-11-20 with `music` and `agent`, since every
-  post comes from the owner's one account; detail in [product.md](product.md)). Nothing in Songbrew's
-  launch week, 12-08 to 12-14.
+  post comes from the owner's one account; detail in [product.md](product.md)). Each post goes to the owner the moment
+  its draft is ready, with everything needed to post it then and at most one line on timing; the owner decides (owner, 2026-12-11: `~/.claude/CLAUDE.md` › *I don't schedule*).
   - **At 1.1, where the first user is:** a YouTube demo, r/NewTubers, r/podcasting, r/VideoEditing,
     r/linux and a Windows-friendly community, each drafted to its current rules.
   - **r/macapps:** December's *App Pile* thread, first come (Write used the account's 30-day
     main-feed slot on 11-20); if another app takes December, January.
-  - **Product Hunt: the week of 2027-01-25**, two weeks clear of Songbrew's (12-08) and Agent's
-    (week of 2027-01-11), with several releases and real reviews to show by then.
+  - **Product Hunt: after the Show HN**, once there are several releases and real reviews to show. Timing line for
+    the owner: Music's (12-08) and Agent's reach the same followers, so we'd keep about two weeks from each.
   - **r/LocalLLaMA: skipped.** It's Songbrew's place, and not where our first user is.
-  - **Show HN: Mon 2027-01-18, 07:00 PT** (set by Apps HQ 12-08): a link post the owner submits by hand,
+  - **Show HN, to the owner once the README is in** (Apps HQ's queue: Write, Music, then Video): a link post the owner submits by hand,
     URL github.com/hubnx/video, no text (Hacker News bans AI-written text). Its title is the repo's own
     description: `Show HN: hubnx Video – Free, open-source editor for talking videos with local AI`, exactly
     HN's 80 characters, so the description never grows. **The repo has no README yet** (checked 2026-12-10): GitHub's page is
-    what HN readers land on, so a README (what it does, a picture, downloads, build) goes in before then.
+    what HN readers land on, so a README (what it does, a picture, downloads, build) goes in first. Timing line for the
+    owner: HN asks that an account not be used mainly for promotion, so we'd keep about two weeks after Music's.
 - **Downloads** come from the site's own bucket, `video.hubnx.com/download/`, with the version in
   each file name, as Songbrew's do (S3 and CloudFront in `hubnx-apps`), and the installed app
   updates itself from there. GitHub Releases carries the same files for the open-source crowd; its
