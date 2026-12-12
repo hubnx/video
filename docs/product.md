@@ -80,8 +80,9 @@ this one; what lasts moves into the rules above.
   covered every subdomain. Google has read our home page twice in two weeks. (2) **hubnx Video was never added to
   `docs/brand.md` › *More from Hub Nexus***, so no sibling app's site links to it (hubnx.com/apps does). (3) Two of
   three film slots empty (Wed, Fri): the daily share went to research and the guards first. (4) Two passes skipped.
-- **Changed:** the sitemap goes to the owner as two prefilled links (*Needs the owner*); video's row added to the
-  shared list (hubnx-apps e593578) and Apps HQ told, since the list also lacks Agent and Meet; Google's index and the
+- **Changed:** Apps HQ submitted the sitemap in Search Console from the hubnx Chrome window (12-11), so no owner step;
+  video's row added to the shared list (hubnx-apps e593578), and the home page now links every live sibling app as
+  About does (55269e8); Google's index and the
   property's sitemaps are read each Monday by `local/seo/inspect.mjs` (read-only), the films' numbers by
   `local/video/youtube/views.mjs` (1 unit); the owner's steps come when ready, one click each, never in slots (owner,
   12-11).
@@ -91,7 +92,7 @@ this one; what lasts moves into the rules above.
   criteria); Clipchamp's and Riverside's inventories when under the share; the UI rebuild from 12-15 on one design
   system; **IndexNow pinged by each deploy**, so Bing and the answer engines it feeds learn our pages with no one's step;
   a README for hubnx/video, then the Show HN to the owner; 1.2.2 (correct a misheard word).
-- **Needs the owner:** one step, below in the chat: submit the sitemap and ask Google to index the home page.
+- **Needs the owner:** nothing from this retro.
 
 ## Where the reviews come from
 
