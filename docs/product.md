@@ -58,38 +58,40 @@ word for word from the prompts below (the job list shows only a prompt's first l
 | Film for the next slot | `13 22 * * 0,2,4,5`, recurring (Sun, Tue, Thu and Fri nights, for the Mon, Wed, Fri and Sat slots; first 12-01 for 12-02) | VIDEO FILM FOR THE NEXT SLOT: first read the week (the first line of `python3 -I ~/Workspace/repo/hubnx/local/usage/by-chat.py --all`) and skip the night, saying so in the status file, if the week is over the day's line (Tue 7 · Wed 21 · Thu 35 · Fri 49 · Sat 62 · Sun 75 · Mon 88 %; ~/.claude/CLAUDE.md › Product work › 6) or video's own row there is past its share (0.3 points a day from Wed 12-09, Apps HQ 12-08: 0.3 × the days since Tuesday 12:00, plus 0.3; no row means under 0.2). A Short reuses `shorts/film.ts` and `cut.ts`, with no new tooling, and stays near 0.1 points. Then make the film for our next upload slot (Mon 13:45 PT, Wed 11:45, Fri 09:45, Sat 19:45: a Short on Mon, Wed and Fri, the longer film on Sat, begun on Thursday night if it needs more than one), the next row *to make* in video/local/video/youtube/films.md (one real feature on hubnx Video's own screen, a Short made in the app with Short (9:16) on, never a near-copy of an earlier film); its spec `<slug>.json` beside the list; filmed with app/scripts/demo/ and rendered under taskpolicy -b only while the Mac is idle (ioreg HIDIdleTime) and the load is under 32; Kokoro af_heart over hubnx's theme at hubnx's levels; uploaded to go public in its slot with hubnx's tools (`youtube-one.mjs` with the spec's `publishAt`, as every Short so far) under hubnx docs/operations.md › YouTube › Another app's video on the channel (dry run with its log first, then --apply; at most 1,500 units a day; on quotaExceeded stop and tell hubnx assistant); then fill its row (spec, address, state) and the count of features with a film, and write the film's allowance cost in hubnx-apps/local/sessions/video.md. A slot not filled stays empty (never swapped without telling Apps HQ); skip a night that a release or Apps HQ's allowance plan keeps to cadence only, and say so in the status file. |
 | Retro | `23 16 <next Friday> *`, one-shot | VIDEO RETRO: do the *Retro* row of video/docs/product.md › Rhythm (what shipped, what moved, what we got wrong, what to change, next week's plan); update product.md and commit by path; tell the owner each decision that needs them, in plain words; then schedule the next Friday's retro (23 16 <date> *, one-shot). |
 
-## Last retro: week of 2026-11-23
+## Last retro: week of 2026-12-07
 
-By `video`, 2026-11-27, its first as product manager. Each retro replaces this one; what lasts moves into the rules above.
+By `video`, 2026-12-11. The 12-04 retro and the 12-07 Monday pass were skipped for the allowance. Each retro replaces
+this one; what lasts moves into the rules above.
 
-- **Shipped:** release 1 (1.0.0), built days 1–8 to the plan, gate 3 approved 11-25, **public 11-27**: the app for Mac
-  (Apple chip and Intel), Windows and Linux at video.hubnx.com, the repo public (AGPL-3.0, the contributor agreement
-  required on `main`), the site in search. Fresh installs reach a first export in 0.5–0.7 minutes on GitHub's machines.
-  Built behind it on branch `1.1`: shorts that follow the speaker, shorts captions, smooth jump cuts, the Premiere
-  Rush switching page, a fresh review's 10 findings fixed, the 1.1 gate green; the narrated demo, approved by hubnx
-  media; the public history in the owner's name only.
-- **Moved:** no posts yet, by design (the launch is 1.1). On 11-27 at 16:30: 0 stars, 0 issues; the site's log, 20
-  browser visitors since 11-25 and 0 complete downloads; GitHub's 26 release downloads are our checks and bots. The
-  market: FilmCraft at 19,070 stars, its *Remove Silence* (#5027) still unmerged, its new work on voice-over; Premiere
-  Rush ended 09-30; Clipchamp left the iPhone in June.
-- **Got wrong:** (1) Two release-1 bugs (a spoken number glued to the word before it; every AAC MP4 made to wait for
-  copies it didn't need) passed gate 3 and were found the next day by the demo's film, the first run on a real talk
-  with numbers in it: they ship in 1.0.1, since release 1's tag was already approved. (2) The live check's release
-  half ran for the first time on release day and failed on its own lookup (the files served were right): fixed in
-  minutes, no one saw it. (3) The org's free GitHub minutes ran out on 11-25, so the last fresh installs waited for
-  the repo to go public. (4) Status-file times were guessed once instead of read from the clock.
-- **Changed:** the demo is filmed from each release's own build before gate 3's walk-through, as a check (*Four
-  gates* 3); the live check's lookup reads the release's own file list (ops 408e07f); times come from `date`; checks
-  that need GitHub's Windows or Ubuntu now run free on the public repo. Release 1's gate 4 is read two weeks after
-  the launch posts, not after the quiet release, since no one is sent to it before then.
-- **Risk for next week:** 1.1 must be out by 12-07 for its posts to go before Music's launch week (12-08 to 12-14);
-  if it slips, the posts wait until after 12-14 and release 1 stays quiet a week longer. Modal's credit returns about
-  12-01, Music's runs first.
-- **Next week:** 1.0.1 on 11-28/29 (both fixes, all four packages, fresh installs on all three, the Windows and Linux
-  update from 1.0.0); the Monday pass on 11-30, with video.hubnx.com's first Search Console numbers; 1.1's demo
-  re-filmed from its final build, then gate 3's screens and walk-through, the Rush page's prices re-read; 1.1 out
-  about 12-02/03 with the demo on YouTube and hubnx.com/apps' five items to hubnx assistant; the owner posts the
-  launch drafts from their accounts (roadmap step 8.3); from 12-04, NVIDIA timings on Modal if Music's runs are done.
+- **Shipped:** 1.2.1 (12-07): exported sound stamped by its samples, so players that follow timestamps don't glitch,
+  and a cut's playback stops; fresh installs on four systems and updates from 1.2.0 passed. Both Shorts remade with
+  it. Research: CapCut's (268 controls) and Descript's (457) control-by-control inventories, our UI audit, recording
+  sized (`design/record.md`). Guards from Apps HQ: import cycles fail the tests; public words name the version a
+  feature arrives in (the site's *What's next?* now does); a deploy or release ships only a commit; film specs keep
+  their YouTube id; the site's tests run before any deploy.
+- **Moved** (read 12-11 16:30): 0 stars, 0 forks, 0 issues, 0 feedback. The site's log since 12-01: 49 browser
+  visitors and **1 complete download** (Windows); they came direct (36), from YouTube (6), r/editors' comment (2) and
+  AlternativeTo (2). GitHub Releases: 190 fetches of 87 files, bots included. YouTube: the demo 2 views, the pauses
+  Short 3, the words Short 4. **Search Console, 28 days: 0 impressions.** Crawlers in 14 days of logs: Googlebot 7
+  requests (robots.txt 5, the home page 2, nothing else), no Bingbot; GPTBot 21, PerplexityBot 7. The market:
+  FilmCraft's transcript tab and Remove Pauses still open pull requests; Rescript new.
+- **Got wrong:** (1) **video.hubnx.com's sitemap never went to Search Console.** Music's did on 11-21 and Agent's on
+  12-04; ours didn't, because "Search Console" on the launch checklist read as done once the hubnx.com domain property
+  covered every subdomain. Google has read our home page twice in two weeks. (2) **hubnx Video was never added to
+  `docs/brand.md` › *More from Hub Nexus***, so no sibling app's site links to it (hubnx.com/apps does). (3) Two of
+  three film slots empty (Wed, Fri): the daily share went to research and the guards first. (4) Two passes skipped.
+- **Changed:** the sitemap goes to the owner as two prefilled links (*Needs the owner*); video's row added to the
+  shared list (hubnx-apps e593578) and Apps HQ told, since the list also lacks Agent and Meet; Google's index and the
+  property's sitemaps are read each Monday by `local/seo/inspect.mjs` (read-only), the films' numbers by
+  `local/video/youtube/views.mjs` (1 unit); the owner's steps come when ready, one click each, never in slots (owner,
+  12-11).
+- **Bottlenecks:** search discovery (above). The 0.3-point daily share holds films and research together: Monday's
+  pass weighs keeping a Short's ~0.1 first.
+- **Next week:** the Monday pass (ranks CapCut's, Descript's, Clipchamp's and Riverside's gaps; 1.2.2's acceptance
+  criteria); Clipchamp's and Riverside's inventories when under the share; the UI rebuild from 12-15 on one design
+  system; **IndexNow pinged by each deploy**, so Bing and the answer engines it feeds learn our pages with no one's step;
+  a README for hubnx/video, then the Show HN to the owner; 1.2.2 (correct a misheard word).
+- **Needs the owner:** one step, below in the chat: submit the sitemap and ask Google to index the home page.
 
 ## Where the reviews come from
 
