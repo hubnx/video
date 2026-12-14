@@ -62,9 +62,10 @@ Detail and sources: [research/easy-editors.md](research/easy-editors.md),
   do silence cutting, more speech models or easy 9:16.
 - **FilmCraft** (pure Rust, Apache-2.0, 18,489 stars in seven weeks) is professional and
   Premiere-style; an easy mode would close our gaps fast. It already makes captions from
-  transcripts, and pull request #5027 (opened 2026-11-18, not merged) adds *Remove Silence…*: a menu
-  dialog that applies every cut at once, silences only. Having the feature is no longer our edge;
-  how it feels is (`video assistant`'s scan, 2026-11-19).
+  transcripts, and **since 2026-12-11 its nightly's Transcript tab removes filler words and long pauses
+  in one click each** (#5614, merged; editing by the transcript itself is still pull request #5507).
+  Having the feature is no longer our edge; how it feels is, and the short that follows the speaker,
+  which FilmCraft lacks (its *Auto Reframe Sequence*, #4950, open since 11-17).
 - **OpenCut** (98,759 stars) has shipped nothing since April.
 
 ## What each release has
@@ -106,15 +107,16 @@ in their own worktrees inside the `video` chat.
 |---|---|---|---|---|
 | 1 | Edit by transcript | Descript's core, and "free inside every tool" (ai-editors #4) | Our users' whole job is a talk; our transcript and cut engine are built; our first-release list promised it | 1.2 |
 | 2 | Long video → short clips | OpusClip's whole product; the most-wanted AI feature in Adobe's survey (ai-editors #2) | Shorts are our launch feature; ranked from the transcript on the computer | 1.3 |
-| 3 | Filler words cut | Pro or metered in VEED, Submagic, Descript, CapCut (ai-editors #3) | Held since release 1 until the filler check reaches 80% (day 1); 1.2's brief measures again | with 1.2 if it passes |
+| 3 | Filler words cut | Pro or metered in VEED, Submagic, Descript, CapCut (ai-editors #3); **free in FilmCraft's nightly since 2026-12-11** (its Transcript tab's *Remove filler words* and *Remove Pauses*, #5614) | Held since release 1 until the filler check reaches 80% (day 1); 1.2's brief measures again. Now the gap an open rival closed, so it is measured again before 1.3's build starts | with 1.2.2 or 1.3, whichever it passes in |
 | 4 | Two people in a short | OpusClip and others (product.md, 2026-11-30; G18) | r/podcasting's users; our real two-person clip | 1.4 |
-| 5 | Tracks and titles over the video | Every general editor (CapCut, Clipchamp, Resolve, Kapwing, VEED, Descript) | Lower thirds are Shotcut's forum's most-wanted (G13) | 1.5 |
-| 6 | Captions translated | The priciest meter everywhere (ai-editors #7) | Our captions already know 25 languages | 1.6 |
-| 7 | Background removal | Pro at CapCut, credits at Descript (ai-editors #9) | Local with a GPU; Mac speed unmeasured | 1.7 |
-| 8 | Music and transitions | CapCut, Clipchamp and the general editors | Cheap; Songbrew for music | 1.8 |
-| 9 | Online models, generated b-roll | Descript, OpusClip, Premiere (ai-editors #11) | Through the switcher, the user's key | 1.9 |
+| 5 | Recording: camera, screen and voice, with a prompter | Descript's and Riverside's core (inventory, 2026-12-11: Descript's recorder bar and *Record into script*); FilmCraft's prompter is an open pull request (#5281) | The inventories put it with titles at the top of what people who talk to a camera lack; sized at about 4 days ([design/record.md](design/record.md)) | after 1.4 (its number set then) |
+| 6 | Tracks and titles over the video | Every general editor (CapCut, Clipchamp, Resolve, Kapwing, VEED, Descript) | Lower thirds are Shotcut's forum's most-wanted (G13) | 1.5 |
+| 7 | Captions translated | The priciest meter everywhere (ai-editors #7) | Our captions already know 25 languages | 1.6 |
+| 8 | Background removal | Pro at CapCut, credits at Descript (ai-editors #9) | Local with a GPU; Mac speed unmeasured | 1.7 |
+| 9 | Music and transitions | CapCut, Clipchamp and the general editors | Cheap; Songbrew for music | 1.8 |
+| 10 | Online models, generated b-roll | Descript, OpusClip, Premiere (ai-editors #11) | Through the switcher, the user's key | 1.9 |
 
-Not ranked until the inventory: recording (screen and camera; sized 2026-12-08 in [design/record.md](design/record.md): one recording core, the app's *Record* then a Chrome extension around it, ~4 days), text-to-speech, **a voice-over and a misspoken word fixed in the user's own voice** (Descript sells it, as Overdub and Regenerate; the owner's ask, 12-08: reuse Music's local own-voice engine, built in January, under its three gates in music/docs/features/voice-and-style.md: code and weights both shippable, a likeness test, only the person's own voice recorded live and never uploaded; never anyone else's voice, for the likeness laws; nothing built before then), eye contact, a web version and a phone
+Ranked by the CapCut and Descript inventories (2026-12-14): recording took 5 above. Not ranked yet: text-to-speech, **a voice-over and a misspoken word fixed in the user's own voice** (Descript sells it, as Overdub and Regenerate; the owner's ask, 12-08: reuse Music's local own-voice engine, built in January, under its three gates in music/docs/features/voice-and-style.md: code and weights both shippable, a likeness test, only the person's own voice recorded live and never uploaded; never anyone else's voice, for the likeness laws; nothing built before then), eye contact, a web version and a phone
 app (G12).
 
 ## How the user goes from download to first video
