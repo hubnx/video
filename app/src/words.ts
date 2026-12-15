@@ -240,6 +240,7 @@ export const words = {
     licenses: "Open-source licenses",
     privacy: "Privacy",
     terms: "Terms",
+    source: "Source code on GitHub",
     close: "Close",
   },
   // The day-7 check-in, in the words hubnx.com/about/privacy uses for it (docs/plan.md › Keep or stop › The check-in).

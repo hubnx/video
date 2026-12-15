@@ -1,6 +1,6 @@
 /**
  * Settings (the top bar's button; Settings… in the Mac's app menu): the version and updates, the day-7 check-in's
- * switch with exactly what it sends, and help: feedback, the open-source licenses, privacy and terms.
+ * switch with exactly what it sends, and help: feedback, the open-source licenses, privacy, terms and the source code.
  */
 import { dialogShell } from "./dialog.ts";
 import { element } from "./dom.ts";
@@ -69,7 +69,8 @@ function makeSettings() {
     element("button", { type: "button", textContent: words.settings.licenses, onclick: openLicenses })),
   element("div", { className: "settings-row" },
     link(words.settings.privacy, () => void window.video.openWebsite("privacy")),
-    link(words.settings.terms, () => void window.video.openWebsite("terms"))));
+    link(words.settings.terms, () => void window.video.openWebsite("terms")),
+    link(words.settings.source, () => void window.video.openWebsite("source"))));
 
   dialog.append(updates, checkIn, help,
     element("div", { className: "dialog-buttons" }, element("button", { type: "button", textContent: words.settings.close, onclick: () => dialog.close() })));
