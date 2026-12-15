@@ -182,7 +182,7 @@ for (const clip of TEST_CLIPS) {
     if (counted) expect(inside / counted >= 0.95, `${clip.name}: the face inside the 9:16 window at ${inside} of ${counted} moments`);
     if (clip.still) expect(steady < 0.002, `${clip.name}: the window held still (moved ${(steady * 1920).toFixed(1)} px across the picture)`);
     results[clip.name] = { inside, counted, steadyPixels: Math.round(steady * 1920) };
-    await page.screenshot({ path: path.join(folder, `${clip.name}.png`) }).catch(() => undefined); // pictures never decide (CLAUDE.md › Traps)
+    await page.screenshot({ path: path.join(folder, `${clip.name}.png`) }).catch(() => undefined); // pictures never decide (the project's rules › Traps)
   } finally {
     await app.close();
   }

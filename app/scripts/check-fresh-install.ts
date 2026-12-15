@@ -8,7 +8,7 @@
  *   4. exports with the captions in the picture, through its own dialog;
  * then the file is read: H.264 and AAC at 48 kHz, and the flash and the beep still within a frame of each other with
  * this system's own AAC encoder. The minutes from launch to the export's end, and each step's, are printed as one
- * FRESH_INSTALL_RESULT line (GitHub's runs keep results in their logs: CLAUDE.md › Traps). Run by
+ * FRESH_INSTALL_RESULT line (GitHub's runs keep results in their logs: the project's rules › Traps). Run by
  * .github/workflows/fresh-install.yml on GitHub's Windows, Ubuntu and Apple-chip Mac, and here for the Intel Mac.
  *
  *   pnpm exec node scripts/check-fresh-install.ts --program <installed app's program> --speech <wav> --said "<its words>" \

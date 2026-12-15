@@ -1,7 +1,7 @@
 /**
  * Every word the window shows, in one place, so a screen's wording is checked and changed here (the clarity check,
  * ../../../docs/brand.md), and translating later is this one file. Written to the owner's rule for words people read:
- * plain, the point first, short sentences (~/.claude/CLAUDE.md › Outreach and SEO).
+ * plain, the point first, short sentences (the project's rules › Outreach and SEO).
  */
 import { APP_NAME, type CheckInCounts, type FeedbackDraft, type FeedbackResult, type OpenRefusal } from "./shared/app-api.ts";
 import type { JobKind } from "./shared/media.ts";

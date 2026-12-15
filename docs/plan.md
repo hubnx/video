@@ -96,7 +96,7 @@ have it or plan it, weighed at the first monthly retro on 2026-12-07), a phone a
 
 ### The major gaps, ranked (owner's rule, 2026-12-03)
 
-The owner's rule for every product (`~/.claude/CLAUDE.md` › *Product work* › 6): ship as many major features as the
+The owner's rule for every product (the project's rules › *Product work* › 6): ship as many major features as the
 top rivals have, each tested; **a major feature they have and we lack comes before polishing one we have**. The rivals
 per surface are in [product.md](product.md) › *Top rivals per surface*. This order comes from our studies
 (`research/ai-editors.md` › *What people pay for*, `research/easy-editors.md`, the gap register); the control-by-control
@@ -189,7 +189,7 @@ HandBrake do. Revisit before 100,000 downloads a year, or before any revenue.
 Each day ends with its proof. Tests run on this Mac, GitHub's free Mac, Windows and Linux machines,
 and Modal's free credit for an NVIDIA card; never a paid machine.
 
-**Checks never take the screen** (`~/.claude/CLAUDE.md` › *Rules in every repo*; hubnx-apps registry ›
+**Checks never take the screen** (the project's rules › *Rules in every repo*; hubnx-apps registry ›
 *Shared* › *Checks that never take the screen*). The app runs hidden or behind, and a watcher
 samples the frontmost app all through each check (an NSWorkspace activation observer, or polling a
 few times a second) and fails on any change, without naming ours. Comparing only before and after
@@ -231,7 +231,7 @@ $0.80 an hour); start it only if `music`'s $5 for its release gates stays afterw
 the limit disables the workspace mid-run for both apps until January. At $5 spent, stop. NVIDIA
 times join the first release after 12-04. Screens pass the clarity check ([../../docs/brand.md](../../docs/brand.md)) at phone,
 tablet and desktop widths in both themes. Words people read (launch posts, support replies, the
-check-in, the SmartScreen help, first-run messages) follow `~/.claude/CLAUDE.md` › *Outreach and SEO*
+check-in, the SmartScreen help, first-run messages) follow the project's rules › *Outreach and SEO*
 › "Every email and message to a person reads like a friendly person wrote it" (owner, 2026-11-19).
 Each launch post is drafted after reading that community's current self-promotion rules and
 megathreads; the rule and the format sit beside the draft, checked against the owner's account in
@@ -266,7 +266,7 @@ installs passed again that morning on the public repo (0.7 and 0.5 minutes to fi
   private beta). The launch posts wait for 1.1, whose demo shows all four jobs.
 - **Where and when the launch posts go** (decided 2026-11-20 with `music` and `agent`, since every
   post comes from the owner's one account; detail in [product.md](product.md)). Each post goes to the owner the moment
-  its draft is ready, with everything needed to post it then and at most one line on timing; the owner decides (owner, 2026-12-11: `~/.claude/CLAUDE.md` › *I don't schedule*).
+  its draft is ready, with everything needed to post it then and at most one line on timing; the owner decides (owner, 2026-12-11: the project's rules › *I don't schedule*).
   - **At 1.1, where the first user is:** a YouTube demo, r/NewTubers, r/podcasting, r/VideoEditing,
     r/linux and a Windows-friendly community, each drafted to its current rules.
   - **r/macapps:** December's *App Pile* thread, first come (Write used the account's 30-day
@@ -323,7 +323,7 @@ installs passed again that morning on the public repo (0.7 and 0.5 minutes to fi
   the job, so page titles and first lines lead with it: *hubnx Video: a free CapCut alternative with
   captions and silence cutting*.
 
-**Launch checklist, day 8** (hubnx-apps `CLAUDE.md` › Phase 2):
+**Launch checklist, day 8** (the project's rules › Phase 2):
 - [ ] The registry row updated
 - [x] Repo `hubnx/video` public (2026-11-27)
 - [x] `video.hubnx.com` with its zone ($0.50 a month, approved): stack `video-site` live 2026-11-25 (pages only, out of

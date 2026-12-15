@@ -1,5 +1,5 @@
 /**
- * The talk the demo edits (the owner never films: hubnx-apps CLAUDE.md › The owner never records a video): a minute of
+ * The talk the demo edits (the owner never films: the project's rules › The owner never records a video): a minute of
  * a creator explaining how they plan a week of videos, as a screen recording of their planning board with their voice
  * over it. The voice is the hubnx channel's (scripts/demo/voice.py: Kokoro-82M, af_heart); the board's points appear as
  * they're said; the lines are joined by pauses long enough for Clean up to find, one with an "um"; and a little room

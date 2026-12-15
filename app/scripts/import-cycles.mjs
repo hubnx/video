@@ -2,7 +2,7 @@
 /**
  * Fails on any import cycle under the given source folders that isn't already listed as debt.
  *
- * Why: every app's rule is that dependencies point one way, never in a circle (`~/.claude/CLAUDE.md` › Code), and
+ * Why: every app's rule is that dependencies point one way, never in a circle (the project's rules › Code), and
  * nothing checked it. ESLint's import/no-cycle took over 10 minutes on Canonset's code; this takes about a second.
  * Type-only imports (`import type`, `export type`) are skipped: they vanish at build time, so they can't make a
  * module load half-initialised. Dynamic `import()` is skipped too, since it loads after both modules are ready.

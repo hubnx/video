@@ -90,7 +90,7 @@ const PROBE = `(async () => {
 })()`;
 
 app.whenReady().then(async () => {
-  if (process.platform === "darwin") app.dock?.hide(); // never in front: ~/.claude/CLAUDE.md › Tests never take my screen
+  if (process.platform === "darwin") app.dock?.hide(); // never in front: the project's rules › Tests never take my screen
   const window = new BrowserWindow({ show: false });
   await window.loadFile(path.join(__dirname, "probe.html")); // a file: a secure page, as WebCodecs needs
   try {

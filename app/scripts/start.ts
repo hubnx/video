@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { APP_ID } from "../src/shared/app-api.ts";
 
 /** The environment the app is started with. Behind by default: every check runs the app unseen, with no focus, Dock
- * icon or sound (electron/main.ts › BEHIND; ~/.claude/CLAUDE.md › Tests never take my screen); `pnpm dev` alone
+ * icon or sound (electron/main.ts › BEHIND; the project's rules › Tests never take my screen); `pnpm dev` alone
  * shows it. */
 export function electronEnvironment(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
   // A report or check-in a check sends goes nowhere unless the check names its own stand-in: never to hubnx.com

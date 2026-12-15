@@ -40,7 +40,7 @@ const paths = resolvePaths();
 startAppLog(paths.logs);
 
 // Set by the checks, never by a person's copy (scripts/start.ts): the app runs behind whatever the owner is doing, with
-// no focus, Dock icon, app switch or sound (~/.claude/CLAUDE.md › Tests never take my screen).
+// no focus, Dock icon, app switch or sound (the project's rules › Tests never take my screen).
 const BEHIND = process.env.VIDEO_BEHIND === "1";
 
 // Electron asks for custom schemes before the app is ready; media:// serves a clip's files to the window, in byte ranges.

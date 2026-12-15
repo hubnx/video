@@ -8,7 +8,7 @@
  *   - the export's length equal to the preview's (the timeline's `data-length`), within 0.1 s;
  *   - axe-core on the transcript, in light and dark (hubnx-apps local/test's copy, or --axe <axe.min.js>);
  *   - with --hour, an hour-long talk's timings: Delete, undo and one played frame under 50 ms, a spacing change under 100.
- *     Run that at normal priority, never under taskpolicy -b, where the clock runs slow (CLAUDE.md › Traps). The hour
+ *     Run that at normal priority, never under taskpolicy -b, where the clock runs slow (the project's rules › Traps). The hour
  *     talk is made once from the long-talk timing's 20 minutes, three times over (scripts/time-long-talk.ts makes those),
  *     or named with --hour <file>; hearing it takes several minutes.
  * Into video/local/word-cuts-check/ (emptied each run, but for the hour talk in talk/); screenshots

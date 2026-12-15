@@ -62,7 +62,7 @@ build="$work/build/$target"
 prefix="$build/prefix"
 rm -rf "$build" # each run replaces its own folder: old and new objects never mix
 mkdir -p "$build" "$prefix"
-# All cores on a build machine; FFMPEG_JOBS=8 on the owner's Mac, which every chat shares (~/.claude/CLAUDE.md › One Mac).
+# All cores on a build machine; FFMPEG_JOBS=8 on the owner's Mac, which other jobs share (the project's rules › One Mac).
 jobs="${FFMPEG_JOBS:-$(getconf _NPROCESSORS_ONLN)}"
 
 case "$target" in

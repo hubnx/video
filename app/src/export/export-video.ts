@@ -46,7 +46,7 @@ export async function exportPicture(plan: ExportPicture, write: (position: numbe
       format: new Mp4OutputFormat(),
       target: new StreamTarget(new WritableStream({ write: (chunk) => write(chunk.position, chunk.data) }), { chunked: true, chunkSize: 8 * 1024 * 1024 }),
     });
-    // A bitrate goes in as { bitrate }: a bare number is a 0-1 quality level (CLAUDE.md › Traps).
+    // A bitrate goes in as { bitrate }: a bare number is a 0-1 quality level (the project's rules › Traps).
     const quality = new Quality({ bitrate: plan.bitrate, bitrateMode: "variable" });
     const source = new CanvasSource(canvas, { codec: "avc", quality, keyFrameInterval: 2,
       hardwareAcceleration: await encoderAcceleration(plan.width, plan.height, plan.frameRate, quality) });

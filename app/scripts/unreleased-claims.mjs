@@ -127,8 +127,9 @@ const AI_CREDIT = [
 
 /** Every sentence crediting Claude or AI for building the product. */
 export function aiCredits(text) {
-  // Paths and link targets don't count: video's README links docs/claude/how-its-built.md (12-15).
-  const words = (sentence) => sentence.replace(/\]\([^)]*\)/g, ']').replace(/\S*\/\S*/g, ' ').replace(/\s+/g, ' ');
+  // Paths and link targets don't count: video's README links docs/claude/how-its-built.md (12-15). Tags go first, or
+  // the path rule takes "Claude.</p>" with the tool's name in it (meet, 12-15).
+  const words = (sentence) => sentence.replace(/<[^>]+>/g, ' ').replace(/\]\([^)]*\)/g, ']').replace(/\S*\/\S*/g, ' ').replace(/\s+/g, ' ');
   return sentences(text).filter((sentence) => AI_CREDIT.some((pattern) => pattern.test(words(sentence.text))));
 }
 

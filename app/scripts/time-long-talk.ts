@@ -8,7 +8,7 @@
  * pauses; CC BY 4.0, local/filler-check/SOURCE.md, never in git), under a face (the shorts check's crop of MediaPipe's
  * public-domain test portrait) swaying slowly across a plain backdrop, at 1080p and 30 frames a second.
  *
- * Run it at normal priority: a time that goes into the plan or the posts is measured at normal priority (CLAUDE.md ›
+ * Run it at normal priority: a time that goes into the plan or the posts is measured at normal priority (the project's rules ›
  * Traps › background priority). Needs a full FFmpeg (TEST_FFMPEG or `ffmpeg`) and the shorts check's portrait.
  *
  *   pnpm build && TEST_FFMPEG=/usr/local/bin/ffmpeg pnpm exec node scripts/time-long-talk.ts

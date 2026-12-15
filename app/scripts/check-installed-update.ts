@@ -6,7 +6,7 @@
  * from here (VIDEO_UPDATE_FEED); its notice must say the newer is ready; Restart now; then the newer must be in the
  * older's place and open: on Windows the same program at the newer version, on Linux the newer AppImage under its own
  * name in the older's folder, the older gone. The Mac's is scripts/check-update.ts. The result is one
- * UPDATE_CHECK_RESULT line (GitHub keeps only logs: CLAUDE.md › Traps).
+ * UPDATE_CHECK_RESULT line (GitHub keeps only logs: the project's rules › Traps).
  *
  *   pnpm exec node scripts/check-installed-update.ts --program <the older's program or AppImage> \
  *     --serve <a folder with the newer's feed and files> --version <the newer's version>
