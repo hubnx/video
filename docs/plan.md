@@ -294,7 +294,8 @@ installs passed again that morning on the public repo (0.7 and 0.5 minutes to fi
   and windows and linux?"), Video first, since it ships from its site and GitHub only. In order: the **Microsoft Store**
   (an MSIX on music's pipeline: an `appx` target in `scripts/package.ts` with Partner Center's identity, built on
   GitHub's Windows runner, sent by `shared/store-microsoft/send.py`; Apps HQ reserves the name and submits; it also ends
-  SmartScreen's warning); then the **Mac App Store** if FFmpeg runs inside the sandbox; then Homebrew, winget and Flathub.
+  SmartScreen's warning); then the **Mac App Store** if FFmpeg runs inside the sandbox; then Homebrew (our own tap) and winget. Not Flathub
+  (hubnx-apps decisions 3caa125, 12-15).
   A Store copy never runs our updater (`electron/updates.ts` checks `process.windowsStore` and `process.mas`).
   **Reserved 2026-12-15 by Apps HQ** (registry 34245a6): Identity/Name `HubNexus.hubnxVideo`, Publisher
   `CN=5458573A-9726-40B7-A091-CEC1D0E2F4D0` (Hub Nexus, the account's, as music's), family
@@ -403,6 +404,10 @@ Most CapCut users edit on phones, so this leaves them out for now, on purpose. O
 and edits on a computer; the models and long 4K files need a computer's memory and disk; and a phone
 app is a separate build and two store reviews. **When:** weighed at the 8-week check below; if the bet
 is kept, a phone app is the first thing weighed then.
+
+**The phone editor** (the owner, 2026-12-15: "also the mobile apps", through Apps HQ): its own build for iPhone and
+Android, planned after the full editor's decision tree (*Direction from 2026-12-15*), with its own rivals' inventory
+(CapCut, InShot, VN, Edits) then; no work on it before that tree is written.
 
 ## Keep or stop: checked 8 weeks after release 1
 
