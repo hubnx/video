@@ -8,6 +8,11 @@
  * hubnx.com but reach the app only in 0.3.0, while the download was 0.2.2 (docs/brand.md › Words promise only what's
  * released).
  *
+ * It also fails on a sentence crediting Claude or AI for building what we sell ("I built it with Claude"), always,
+ * whatever the list: the owner, 2026-12-15, "something that decrease our sales, we don't have to say it" (global
+ * CLAUDE.md › Outreach and SEO). Where a community's template requires an AI line, the fewest words without naming the
+ * tool pass ("AI coding tools, every change reviewed by me").
+ *
  * Usage: node check.mjs --later <list> --released <version|none> <file or folder>...
  * The list has one feature a line: its version, then the phrases that name it, split by "|" (`0.3.0 | =SUM | formulas`);
  * "#" starts a comment. An entry at or below --released stops counting, and the run says it can come off the list.
@@ -110,6 +115,23 @@ export function claims(text, entries) {
   return found;
 }
 
+const TOOL = String.raw`(?:claude(?: code)?|anthropic(?:'s ai)?|chatgpt|openai|copilot|cursor|gemini|an? ai\b|ai\b|ai coding tools?|llms?)`;
+const AI_CREDIT = [
+  // "I built it with Claude", "hubnx Agent was written using AI", "made with the help of ChatGPT"
+  new RegExp(String.raw`\b(?:i|we|it|this(?: app)?|hubnx \w+)(?:'s| was| is| has been)? (?:\w+ ){0,2}(?:built|written|coded|developed|made|created)(?: \w+){0,3} (?:with|using|by) (?:the help of |help from )?` + TOOL, 'i'),
+  // "Built with Claude Code." as a sentence or a badge, with no subject
+  new RegExp(String.raw`^(?:\W*)(?:built|written|coded|developed|made|created) (?:\w+ ){0,2}(?:with|using|by) (?:the help of |help from )?` + TOOL, 'i'),
+  // "Claude, Anthropic's AI, which wrote most of the code", "ChatGPT built it"
+  new RegExp(String.raw`\b(?:claude|anthropic's ai|chatgpt|copilot|cursor)\b[^.]{0,40}\b(?:wrote|built|coded|generated)\b`, 'i'),
+];
+
+/** Every sentence crediting Claude or AI for building the product. */
+export function aiCredits(text) {
+  // Paths and link targets don't count: video's README links docs/claude/how-its-built.md (12-15).
+  const words = (sentence) => sentence.replace(/\]\([^)]*\)/g, ']').replace(/\S*\/\S*/g, ' ').replace(/\s+/g, ' ');
+  return sentences(text).filter((sentence) => AI_CREDIT.some((pattern) => pattern.test(words(sentence.text))));
+}
+
 export function textFiles(target) {
   const absolute = path.resolve(target);
   if (!statSync(absolute).isDirectory()) return [absolute];
@@ -143,13 +165,18 @@ function main(argv) {
   }
   let count = 0;
   for (const file of argv.flatMap(textFiles)) {
-    for (const claim of claims(readFileSync(file, 'utf8'), counting)) {
+    const text = readFileSync(file, 'utf8');
+    for (const credit of aiCredits(text)) {
+      count++;
+      console.log(`AI_CREDIT ${path.relative(process.cwd(), file)}:${credit.line} credits Claude or AI for building it; drop it, or where a community requires an AI line, give the fewest words without naming the tool: ${credit.text.replace(/\s+/g, ' ').slice(0, 140)}`);
+    }
+    for (const claim of claims(text, counting)) {
       count++;
       const quoted = claim.text.replace(/\s+/g, ' ').slice(0, 140);
       console.log(`UNRELEASED_CLAIM ${path.relative(process.cwd(), file)}:${claim.line} names "${claim.phrase}", which arrives in ${claim.version} (released: ${released}); name the version in the sentence or its heading: ${quoted}`);
     }
   }
-  if (count > 0) console.log(`${count} sentence(s) promise what the released version lacks`);
+  if (count > 0) console.log(`${count} sentence(s) promise what the released version lacks or credit AI for building it`);
   return count > 0 ? 1 : 0;
 }
 

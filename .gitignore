@@ -1,7 +1,10 @@
-# Outputs kept for later or for an audit (~/.claude/CLAUDE.md › Rules in every repo).
+# Outputs kept for later or for an audit.
 /local/
 node_modules/
 dist/
 .DS_Store
 # The private hubnx/video-ops repo, cloned here: the site's stack, deploy and download counter (docs/plan.md › Where it ships).
 /ops/
+# Maintainers' local notes, kept out of the public tree (the same as hubnx/agent and hubnx/music).
+/CLAUDE.md
+/docs/claude/

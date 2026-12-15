@@ -39,8 +39,8 @@ For Mac (macOS 13 or later, Apple chip or Intel), Windows 10 and 11, and 64-bit 
 
 ## For developers
 
-- **Electron and TypeScript**, in one direction: window → preload → main process → FFmpeg. The file map is in
-  [docs/claude/how-its-built.md](docs/claude/how-its-built.md).
+- **Electron and TypeScript**, in one direction: window → preload → main process → FFmpeg. The main process starts
+  in [app/electron/main.ts](app/electron/main.ts), the window in [app/src/](app/src/).
 - **Local models only**: speech by NVIDIA's Parakeet v3 through sherpa-onnx, with Silero for voice detection; voice
   clean-up by DPDFNet-2; the speaker found by MediaPipe. The window can't reach the web: its content policy allows
   only the app's own files.
