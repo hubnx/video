@@ -31,6 +31,9 @@ the releases so far were narrow on purpose. What changes and what doesn't:
   audio tracks included, stays ours. The shared form is a public `hubnx/audio-parts` repo (TypeScript, no UI), pinned by
   commit as `hubnx/web-parts` is, made only when the second app first needs a part: its owner moves the part there and
   the other app switches in the same change; stems go in from day one.
+  **When** (`music`, 12-15; music/docs/features/editor.md): music's release 1 (its editor core) needs none of ours;
+  its release 2 needs voice clean-up, so DPDFNet-2's part moves into `hubnx/audio-parts` before release 2's burst;
+  its release 3 needs speech to text and editing by transcript, moved before release 3's. `music` sends the dates.
 
 ## In one minute
 
