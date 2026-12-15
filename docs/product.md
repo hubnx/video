@@ -18,6 +18,8 @@ ahead to keep it the best, beating all the best competitors, with the best user 
 
 Decided 2026-11-17, agreed with `video`.
 
+**From 2026-12-15 hubnx Video becomes a full video editor** (the owner; [plan.md](plan.md) › *Direction from 2026-12-15*): the first user below stays what we lead with until the decision tree of 12-21 says otherwise.
+
 - **The first user:** people who talk to a camera on a computer: YouTubers, tutorial and course makers, podcasters who film. Why: their paid features are the ones a model on the computer can do free, and they edit on computers already, where local models and big files fit.
 - **Their four jobs:** (1) captions; (2) cutting silences and filler words; (3) a clean voice; (4) 9:16 shorts from the same recording, with the speaker kept in frame. Under all four, the promise: every export free, 4K, no watermark, no account; nothing free today becomes paid later. Paid credits, when they come, are only for clips generated online, priced to carry their cost (gap register G14). **AI is bring your own model** (owner, 2026-11-18): models on the computer, or online ones on the person's own account; never AI we host and pay for, no free AI credits or trial.
 - **What we lead with** (decided 2026-11-20, after Meta Edits for Mac): free 4K and free captions no longer set us apart on a Mac, since Edits gives both. We lead with the talking-head clean-up nobody free does end to end (silences and "um"s proposed and checked, a clean voice, 9:16 that follows the speaker), on every computer (Windows and Linux too; Edits is Mac only), private (no account, nothing uploaded, open source). Windows CapCut users paying for Pro are the biggest pool Edits doesn't reach.

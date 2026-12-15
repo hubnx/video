@@ -4,6 +4,29 @@ Draft 2026-11-17: reviewed by `video assistant` (gate 1, approved with changes, 
 gaps are the product manager's: [product.md](product.md) › *Who it's for* and *Gap register*. The
 research behind every choice: [research/](research/).
 
+## Direction from 2026-12-15: a full video editor
+
+The owner, 12-15: *"video also let's make it video version of phtoshop"* (hubnx-apps decisions, 2026-12-15; roadmap 21),
+beside hubnx Photo and Music's turn to every kind of audio. A full editor was the aim from 11-17 ("as easy as CapCut");
+the releases so far were narrow on purpose. What changes and what doesn't:
+
+- **The aim**: the editor a person reaches for whatever the video, with every major tool the leaders have, free and on
+  the computer. The clean-up for people who talk to a camera stays, as one toolset and what we lead with until the tree
+  says otherwise (as song-making stays one of Music's tools). The promise below (every export free, no watermark, no
+  account, nothing uploaded) holds unchanged.
+- **Research before building** (*Product work* step 1): every control of Premiere Pro, DaVinci Resolve, Final Cut Pro,
+  CapCut and Kdenlive against ours, their users' pains, and the searches. CapCut's is done ([inventory](research/inventory/capcut.md),
+  12-10); one more a day with one Sonnet helper, in the week's share: Premiere Pro Tue 12-15, DaVinci Resolve Wed 12-16,
+  Kdenlive Thu 12-17, Final Cut Pro Fri 12-18. Clipchamp's part 2 and Riverside's are dropped for now (an easy editor
+  and a recorder, not the new field's leaders; Clipchamp's part 1 stays).
+- **Then decide and write the tree here** by the Monday pass of 12-21: which major tools, in what order, merged or new,
+  and how each becomes the best; *In one minute* is rewritten from it. Building starts in the bursts Apps HQ schedules;
+  the first, the week of 12-22, also holds the UI rebuild, which now lays out a full editor (tracks, panels, inspector).
+  1.2.2 waits for the tree unless a user's report needs a fix.
+- **Borders with Music**: an audio-only file (a podcast, a song, a voice) is Music's; a video's soundtrack is ours as
+  far as a video needs, deeper audio work handing off to Music. The parts both need (voice clean-up, speech to text,
+  editing by transcript, stems) are built once and reused; who builds which is agreed with `music` (asked 12-15).
+
 ## In one minute
 
 The screen the owner OKs; everything below is the reference behind it.
