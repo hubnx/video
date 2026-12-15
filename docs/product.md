@@ -90,8 +90,7 @@ this one; what lasts moves into the rules above.
 - **Bottlenecks:** search discovery (above). The 0.3-point daily share holds films and research together: Monday's
   pass weighs keeping a Short's ~0.1 first.
 - **Next week:** the Monday pass (ranks CapCut's, Descript's, Clipchamp's and Riverside's gaps; 1.2.2's acceptance
-  criteria); Clipchamp's and Riverside's inventories when under the share; the UI rebuild from 12-15 on one design
-  system; **IndexNow pinged by each deploy**, so Bing and the answer engines it feeds learn our pages with no one's step;
+  criteria); Clipchamp's and Riverside's inventories when under the share; the UI rebuild on one design system in the first burst of the week of 12-22 (Apps HQ, registry 57d2228); **IndexNow pinged by each deploy**, so Bing and the answer engines it feeds learn our pages with no one's step;
   a README for hubnx/video, then the Show HN to the owner; 1.2.2 (correct a misheard word).
 - **Needs the owner:** nothing from this retro.
 
