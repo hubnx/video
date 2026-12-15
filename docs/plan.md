@@ -25,7 +25,12 @@ the releases so far were narrow on purpose. What changes and what doesn't:
   1.2.2 waits for the tree unless a user's report needs a fix.
 - **Borders with Music**: an audio-only file (a podcast, a song, a voice) is Music's; a video's soundtrack is ours as
   far as a video needs, deeper audio work handing off to Music. The parts both need (voice clean-up, speech to text,
-  editing by transcript, stems) are built once and reused; who builds which is agreed with `music` (asked 12-15).
+  editing by transcript, stems) are built once and reused. **Agreed with `music`, 12-15:** Video owns speech to text
+  (Parakeet v3 through sherpa-onnx), voice clean-up (DPDFNet-2) and editing by transcript; Music owns stems and
+  everything deeper in audio (repair, effects, waveform editing, audio-only multitrack). A video's own timeline, its
+  audio tracks included, stays ours. The shared form is a public `hubnx/audio-parts` repo (TypeScript, no UI), pinned by
+  commit as `hubnx/web-parts` is, made only when the second app first needs a part: its owner moves the part there and
+  the other app switches in the same change; stems go in from day one.
 
 ## In one minute
 
