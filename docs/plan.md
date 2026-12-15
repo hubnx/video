@@ -278,7 +278,7 @@ installs passed again that morning on the public repo (0.7 and 0.5 minutes to fi
     URL github.com/hubnx/video, no text (Hacker News bans AI-written text), given as one prefilled link:
     `https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fgithub.com%2Fhubnx%2Fvideo&t=<the title, encoded>`. Its title is the repo's own
     description: `Show HN: hubnx Video – Free, open-source editor for talking videos with local AI`, exactly
-    HN's 80 characters, so the description never grows. **Given to the owner 2026-12-14**, once the README was in (ecc1f19:
+    HN's 80 characters, so the description never grows. **Posted by the owner 2026-12-15 11:41** (https://news.ycombinator.com/item?id=50909662), given 2026-12-14 once the README was in (ecc1f19:
     GitHub's page is what HN readers land on), with its timing line: Agent's 12-08 the account's only live post, Music's not yet posted. **Trap** (Write's Show HN, 12-11, [dead] within half an hour; music/docs/outreach.md): HN's filter kills a
     post from an account with little karma or history (the owner's had 1 karma) and one whose URL is a counting link
     (Write's was a `/go` link; hubnx's Assistant), so the URL stays the plain repo page, never `?from=`. If it goes
