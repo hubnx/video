@@ -21,7 +21,7 @@ the releases so far were narrow on purpose. What changes and what doesn't:
   and a recorder, not the new field's leaders; Clipchamp's part 1 stays).
 - **Then decide and write the tree here** by the Monday pass of 12-21: which major tools, in what order, merged or new,
   and how each becomes the best; *In one minute* is rewritten from it. Building starts in the bursts Apps HQ schedules;
-  the first, the week of 12-22, also holds the UI rebuild, which now lays out a full editor (tracks, panels, inspector).
+  the first is **Tue 12-22 to Thu 12-24** (registry 76d38a0; its points in Monday 12-21's report) and also holds the UI rebuild, which now lays out a full editor (tracks, panels, inspector).
   1.2.2 waits for the tree unless a user's report needs a fix.
 - **Borders with Music**: an audio-only file (a podcast, a song, a voice) is Music's; a video's soundtrack is ours as
   far as a video needs, deeper audio work handing off to Music. The parts both need (voice clean-up, speech to text,
