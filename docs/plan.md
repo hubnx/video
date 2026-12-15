@@ -296,6 +296,10 @@ installs passed again that morning on the public repo (0.7 and 0.5 minutes to fi
   GitHub's Windows runner, sent by `shared/store-microsoft/send.py`; Apps HQ reserves the name and submits; it also ends
   SmartScreen's warning); then the **Mac App Store** if FFmpeg runs inside the sandbox; then Homebrew, winget and Flathub.
   A Store copy never runs our updater (`electron/updates.ts` checks `process.windowsStore` and `process.mas`).
+  **Reserved 2026-12-15 by Apps HQ** (registry 34245a6): Identity/Name `HubNexus.hubnxVideo`, Publisher
+  `CN=5458573A-9726-40B7-A091-CEC1D0E2F4D0` (Hub Nexus, the account's, as music's), family
+  `HubNexus.hubnxVideo_mp5mczvkr443g`, Store ID `9NGH7Z1CKJVM`; **first submission due by 2027-03-15** (Partner Center
+  drops an unused reservation). The package is built Sat 12-19; Apps HQ does the first submission in Partner Center.
 - **Release and launch are separate.** Release 1 goes public quietly once its checks pass (no
   private beta). The launch posts wait for 1.1, whose demo shows all four jobs.
 - **Where and when the launch posts go** (decided 2026-11-20 with `music` and `agent`, since every
