@@ -1,7 +1,6 @@
 # Clipchamp (Windows app and web editor): every control against ours
 
-**Part 1 of 2, read 2026-12-15**, inline by `video` on Apps HQ's 0.4 points (no helper: the guard refused agents that
-morning). Same conventions as [capcut.md](capcut.md) and [descript.md](descript.md): each row is *same*, *better* (how),
+**Part 1 of 2, read 2026-12-15.** Same conventions as [capcut.md](capcut.md) and [descript.md](descript.md): each row is *same*, *better* (how),
 *missing* (when) or *left out* (why), with its source. Our side is read from the code at `840964f`
 (`app/src/key-routing.ts`, `timeline-view.ts`, `words.ts`) and the README's released list. **Part 1 holds Microsoft's two
 official reference lists, counted whole**: every keyboard shortcut (K1) and every row of the personal plans' feature
