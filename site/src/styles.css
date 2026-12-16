@@ -46,7 +46,6 @@ a {
 .hero,
 .lead,
 .part > h2,
-.more p,
 .note,
 .smartscreen figcaption,
 .site-footer {
@@ -300,10 +299,6 @@ main {
 
 .more {
   text-align: center;
-}
-
-.more p {
-  margin: 6px 0;
 }
 
 /* The download page: one card per system. Each card's parts sit on rows shared across its row of cards (subgrid), so

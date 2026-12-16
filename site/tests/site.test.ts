@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { LINUX_DEB, PUBLISHED, RELEASE_FILES } from "../../app/scripts/release-files.ts";
 import { renderDownloads, VERSION } from "../src/downloads.ts";
-import { renderMoreOnAbout, renderMoreOnHome } from "../src/more-from-hub-nexus.ts";
+import { moreFromHubNexus, otherApps } from "@hubnx/web-parts/more-from-hub-nexus";
 import { renderShareTags, SHARE_PICTURE } from "../src/share.ts";
 import { INDEXED, robotsMeta, robotsTxt, sitemapXml } from "../src/site.ts";
 
@@ -38,22 +38,14 @@ it("gives every page people share a link preview: its own title and description,
   expect(existsSync(new URL(`../public${SHARE_PICTURE.path}`, import.meta.url))).toBe(true);
 });
 
-// brand.md › More from Hub Nexus: the list names each live hubnx-apps app in bold; the home page and About show every
-// one but this app (hubnx Video was missing from the list, and so from every sibling's site, for two weeks; found
-// 2026-12-11; agent's site test does the same). brand.md lives beside this repo on the build Mac, not in a public clone.
-const brandFile = new URL("../../../docs/brand.md", import.meta.url);
-it.skipIf(!existsSync(brandFile))("shows every live app brand.md lists, on the home page and About", () => {
-  const brand = readFileSync(brandFile, "utf8");
-  const list = brand.slice(brand.indexOf("## More from Hub Nexus: the list"));
-  const firstBullet = list.slice(0, list.indexOf("\n- ", list.indexOf("\n- ") + 3));
-  const live = new Set([...firstBullet.matchAll(/\*\*(hubnx [A-Z][a-z]+)\*\*/g)].map((match) => match[1]!));
-  live.delete("hubnx Video");
-  expect(live.size, "brand.md's list read").toBeGreaterThanOrEqual(5);
+// More from Hub Nexus: every other live app, from web-parts' one list, on the home page and About. A hand-kept copy
+// here drifted twice (hubnx Video missing from every sibling's site for two weeks, found 2026-12-11; hubnx Meet missing
+// from this one and three lines out of date, 2026-12-16), so the site keeps none: it only places the shared cards.
+it("shows every other Hub Nexus app on the home page and About", () => {
   const page = (folder: string) => readFileSync(new URL(`../${folder}index.html`, import.meta.url), "utf8");
-  expect(page(""), "the home page places the list").toContain("<!--moreOnHome-->");
-  expect(page("about/"), "About places the list").toContain("<!--moreOnAbout-->");
-  for (const name of live) {
-    expect(renderMoreOnHome(), `the home page names ${name}`).toContain(`<strong>${name}</strong>`);
-    expect(renderMoreOnAbout(), `About names ${name}`).toContain(`<strong>${name}</strong>`);
-  }
+  expect(page(""), "the home page places the list").toContain("<!--moreFromHubNexus-->");
+  expect(page("about/"), "About places the list").toContain("<!--moreFromHubNexus-->");
+  const cards = moreFromHubNexus({ self: "video" });
+  for (const app of otherApps("video")) expect(cards, `the list names ${app.name}`).toContain(`<strong>${app.name}</strong>`);
+  expect(cards, "the list leaves this app out").not.toContain("<strong>hubnx Video</strong>");
 });

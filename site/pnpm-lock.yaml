@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@hubnx/web-parts':
-        specifier: github:hubnx/web-parts#2637170f4d0c3333bc65e706f140d7406b32c573
-        version: https://codeload.github.com/hubnx/web-parts/tar.gz/2637170f4d0c3333bc65e706f140d7406b32c573(modern-screenshot@4.7.0)
+        specifier: github:hubnx/web-parts#e10402da94a5eef99336ca8cc569aed318a18493
+        version: https://codeload.github.com/hubnx/web-parts/tar.gz/e10402da94a5eef99336ca8cc569aed318a18493(modern-screenshot@4.7.0)
       modern-screenshot:
         specifier: 4.7.0
         version: 4.7.0
@@ -45,8 +45,8 @@ packages:
   '@emnapi/wasi-threads@2.2.0':
     resolution: {integrity: sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw==}
 
-  '@hubnx/web-parts@https://codeload.github.com/hubnx/web-parts/tar.gz/2637170f4d0c3333bc65e706f140d7406b32c573':
-    resolution: {gitHosted: true, integrity: sha512-fw0f/fQhWFFKXU2s/XMyXHK2qp0rA/9dKa/1ZIC+9NVBKfmcqf1pdtCzRNSQQYGqknLxxdAVFRZTo0qiNW1tmw==, tarball: https://codeload.github.com/hubnx/web-parts/tar.gz/2637170f4d0c3333bc65e706f140d7406b32c573}
+  '@hubnx/web-parts@https://codeload.github.com/hubnx/web-parts/tar.gz/e10402da94a5eef99336ca8cc569aed318a18493':
+    resolution: {gitHosted: true, integrity: sha512-METbZJWWiYLmiCiFIS5m8zlP9+27X42W1cBcYv+DIh85YHhCbjYQLgf+Z4/5PTsjGfjNa70dhpkjODSsGiKLqQ==, tarball: https://codeload.github.com/hubnx/web-parts/tar.gz/e10402da94a5eef99336ca8cc569aed318a18493}
     version: 0.2.0
     peerDependencies:
       modern-screenshot: 4.7.0
@@ -742,7 +742,7 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@hubnx/web-parts@https://codeload.github.com/hubnx/web-parts/tar.gz/2637170f4d0c3333bc65e706f140d7406b32c573(modern-screenshot@4.7.0)':
+  '@hubnx/web-parts@https://codeload.github.com/hubnx/web-parts/tar.gz/e10402da94a5eef99336ca8cc569aed318a18493(modern-screenshot@4.7.0)':
     optionalDependencies:
       modern-screenshot: 4.7.0
 

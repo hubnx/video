@@ -8,13 +8,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { openOutboundLinksInNewTab } from "@hubnx/web-parts/external-links";
 import { licensesPage } from "@hubnx/web-parts/licenses";
+import { moreFromHubNexus } from "@hubnx/web-parts/more-from-hub-nexus";
 import { defineConfig, type Plugin } from "vite";
 import { APP_NAME } from "../app/src/shared/app-api.ts";
 import { renderDownloads, renderHeroDownload, VERSION, WINDOWS_INSTALLER } from "./src/downloads.ts";
 import { renderFooter } from "./src/footer.ts";
 import { renderHeader } from "./src/header.ts";
 import { renderIconLinks } from "./src/icons.ts";
-import { renderMoreOnAbout, renderMoreOnHome } from "./src/more-from-hub-nexus.ts";
 import { renderShareTags } from "./src/share.ts";
 import { robotsMeta, robotsTxt, SITE_URL, sitemapXml } from "./src/site.ts";
 
@@ -25,8 +25,8 @@ const PARTS: Record<string, () => string> = {
   robots: robotsMeta,
   downloads: renderDownloads,
   heroDownload: renderHeroDownload,
-  moreOnHome: renderMoreOnHome,
-  moreOnAbout: renderMoreOnAbout,
+  // The other Hub Nexus apps as cards, from web-parts' one list (never a copy here): the home page and About alike.
+  moreFromHubNexus: () => moreFromHubNexus({ self: "video" }),
   // Left for the licenses plugin, which fills it once the bundle is complete.
   licenses: () => "<!--licenses-->",
   appLicenses,
