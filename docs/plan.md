@@ -410,7 +410,9 @@ is kept, a phone app is the first thing weighed then.
 
 **The phone editor** (the owner, 2026-12-15: "also the mobile apps", through Apps HQ): its own build for iPhone and
 Android, planned after the full editor's decision tree (*Direction from 2026-12-15*), with its own rivals' inventory
-(CapCut, InShot, VN, Edits) then; no work on it before that tree is written.
+(CapCut, InShot, VN, Edits) then; no work on it before that tree is written. Tablets count: CapCut has a separate
+iPad app, *CapCut Pad* (announced 2025-12-16: a multi-track timeline, keyframes, chroma key; its App Store listing),
+and FilmCraft has an iPad app as an open pull request (#6111, not merged).
 
 ## Keep or stop: checked 8 weeks after release 1
 
