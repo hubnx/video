@@ -5,13 +5,14 @@
  * Short's own steps run; then each step's moment, what the edit took out when the preview played (from the project the
  * app saves as it goes), the words heard and the Short's own facts go in plan.json, which its cut reads.
  *
- * Into video/local/films/<name>/film/: raw.webm and plan.json.
+ * Into video/local/films/<name>/film/: raw.webm, plan.json and filmed-from.json (the code the take shows; ../filmed-from.ts).
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { _electron as electron, type ElectronApplication, type Locator, type Page } from "playwright-core";
 import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "../../start.ts";
 import type { Box, FilmPlan } from "./cut.ts";
+import { codeHere, filmedFrom } from "../filmed-from.ts";
 
 const LAYOUT = { width: 1600, height: 900 };
 const ZOOM = 1.5;
@@ -32,6 +33,7 @@ export interface Filming {
 
 /** Films the Short `name`: `steps` runs in the opened talk and returns its own facts for plan.json, `play` among them. */
 export async function filmShort(name: string, steps: (filming: Filming) => Promise<Pick<FilmPlan, "play"> & Record<string, unknown>>): Promise<void> {
+  const source = filmedFrom(codeHere(), process.env.FILM_NOT_SHOWN);
   const stillBehind = watchFrontmost();
   const local = path.resolve(appFolder, "..", "local");
   const out = path.join(local, "films", name, "film");
@@ -39,6 +41,7 @@ export async function filmShort(name: string, steps: (filming: Filming) => Promi
   if (!existsSync(talk)) throw new Error(`no ${talk}: run scripts/demo/make-talk.ts first`);
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
+  writeFileSync(path.join(out, "filmed-from.json"), JSON.stringify(source, null, 1));
   const appData = path.join(local, "app-data");
   rmSync(appData, { recursive: true, force: true }); // a first run, as a person's
   const app = await electron.launch({ executablePath: electronProgram(), args: [appFolder], env: electronEnvironment() as Record<string, string>,

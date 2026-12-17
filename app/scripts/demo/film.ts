@@ -6,13 +6,16 @@
  *
  *   pnpm build && pnpm exec node scripts/demo/film.ts
  *
- * Into video/local/demo/film/: the recording (raw.webm), marks.json, and the exported video.
+ * Into video/local/demo/film/: the recording (raw.webm), marks.json, filmed-from.json (the code the take shows) and the
+ * exported video.
  */
 import { renameSync, readdirSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { _electron as electron, type Page } from "playwright-core";
 import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "../start.ts";
+import { codeHere, filmedFrom } from "./filmed-from.ts";
 
+const source = filmedFrom(codeHere(), process.env.FILM_NOT_SHOWN);
 const stillBehind = watchFrontmost();
 const local = path.resolve(appFolder, "..", "local");
 const out = path.join(local, "demo", "film");
@@ -22,6 +25,7 @@ const SIZE = { width: 1600, height: 900 };
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
+writeFileSync(path.join(out, "filmed-from.json"), JSON.stringify(source, null, 1));
 rmSync(path.join(local, "app-data"), { recursive: true, force: true }); // a first run, as a person's
 const app = await electron.launch({ executablePath: electronProgram(), args: [appFolder], env: electronEnvironment() as Record<string, string>,
   recordVideo: { dir: out, size: SIZE } });

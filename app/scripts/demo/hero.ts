@@ -7,11 +7,13 @@
  *   pnpm build && pnpm exec node scripts/demo/hero.ts
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { _electron as electron } from "playwright-core";
 import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "../start.ts";
+import { codeHere, filmedFrom } from "./filmed-from.ts";
 
+const source = filmedFrom(codeHere(), process.env.FILM_NOT_SHOWN);
 const stillBehind = watchFrontmost();
 const local = path.resolve(appFolder, "..", "local");
 const talk = path.join(local, "demo", "talk", "talk.mp4");
@@ -21,6 +23,7 @@ const SIZE = { width: 1600, height: 900 };
 
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
+writeFileSync(path.join(shots, "filmed-from.json"), JSON.stringify(source, null, 1));
 mkdirSync(site, { recursive: true });
 rmSync(path.join(local, "app-data"), { recursive: true, force: true });
 const app = await electron.launch({ executablePath: electronProgram(), args: [appFolder], env: electronEnvironment() as Record<string, string> });
