@@ -37,6 +37,11 @@ For Mac (macOS 13 or later, Apple chip or Intel), Windows 10 and 11, and 64-bit 
 [video.hubnx.com](https://video.hubnx.com/download/) or this repository's
 [releases](https://github.com/hubnx/video/releases). It updates itself.
 
+## What's missing for you?
+
+We want hubnx Video to be the best free, open-source video editor there is, and we work on it every day. If it tripped
+you up, or you looked for something and didn't find it, [tell us](https://video.hubnx.com/feedback/).
+
 ## For developers
 
 - **Electron and TypeScript**, in one direction: window → preload → main process → FFmpeg. The main process starts
