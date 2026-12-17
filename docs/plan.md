@@ -309,15 +309,16 @@ installs passed again that morning on the public repo (0.7 and 0.5 minutes to fi
 - **Where and when the launch posts go** (decided 2026-11-20 with `music` and `agent`, since every
   post comes from the owner's one account; detail in [product.md](product.md)). Each post goes to the owner the moment
   its draft is ready, with everything needed to post it then and at most one line on timing; the owner decides (owner, 2026-12-11: the project's rules › *I don't schedule*).
-  - **At 1.1, where the first user is:** a YouTube demo, r/NewTubers, r/podcasting, r/VideoEditing,
-    r/linux and a Windows-friendly community, each drafted to its current rules.
+  - **At 1.1, where the first user is:** a YouTube demo, r/podcasting, r/VideoEditing,
+    r/linux and a Windows-friendly community, each drafted to its current rules. r/NewTubers was skipped 12-02: its
+    rules allow no product without the moderators' written yes.
   - **r/macapps:** December's *App Pile* thread, first come (Write used the account's 30-day
     main-feed slot on 11-20); if another app takes December, January.
   - **Product Hunt: after the Show HN**, once there are several releases and real reviews to show. Timing line for
     the owner: Music's (12-08) and Agent's reach the same followers, so we'd keep about two weeks from each.
   - **r/LocalLLaMA: skipped.** It's Songbrew's place, and not where our first user is.
   - **Show HN, to the owner once the README is in** (Apps HQ's queue: Write, Music, then Video): a link post the owner submits by hand,
-    URL github.com/hubnx/video, no text (Hacker News bans AI-written text), given as one prefilled link:
+    URL github.com/hubnx/video, no text, given as one prefilled link:
     `https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fgithub.com%2Fhubnx%2Fvideo&t=<the title, encoded>`. Its title is the repo's own
     description: `Show HN: hubnx Video – Free, open-source editor for talking videos with local AI`, exactly
     HN's 80 characters, so the description never grows. **Posted by the owner 2026-12-15 11:41** (https://news.ycombinator.com/item?id=50909662), given 2026-12-14 once the README was in (ecc1f19:
@@ -326,8 +327,8 @@ installs passed again that morning on the public repo (0.7 and 0.5 minutes to fi
     (Write's was a `/go` link; hubnx's Assistant), so the URL stays the plain repo page, never `?from=`. If it goes
     [dead] anyway, `video` drafts a short note to hn@ycombinator.com asking the moderators to look, given to the owner
     as a prefilled `mailto:` link to send from the account's own address. Timing line for the owner, written when the step is given: how many posts the account
-    has made that week and since (Agent 12-08, Write 12-11 dead, Music's next), since HN asks that an account not be used
-    mainly for promotion; we'd leave about two weeks after Music's.
+    has made that week and since (Agent 12-08, Write 12-11 dead, Music's next), since HN asks people not to use it
+    "primarily for promotion" (news.ycombinator.com/newsguidelines.html, read 2026-12-17); we'd leave about two weeks after Music's.
 - **Downloads** come from the site's own bucket, `video.hubnx.com/download/`, with the version in
   each file name, as Songbrew's do (S3 and CloudFront in `hubnx-apps`), and the installed app
   updates itself from there. GitHub Releases carries the same files for the open-source crowd; its
@@ -464,8 +465,7 @@ Proposed by `video assistant` (2026-11-17).
 2. **Done 2026-11-20** (checked in admin.google.com: the alias reads `video`): add the alias `video@hubnx.com` (admin.google.com →
    *Directory* › *Users* → your name → *Alternate email addresses* → add `video` → *Save*). The
    privacy and terms pages name it.
-3. **At the launch (1.1, about two weeks from now):** post the drafts from your own accounts
-   (Reddit, Product Hunt, YouTube). Reddit bans posts through other accounts, so only you can.
-   Release 1, a few days earlier, needs nothing from you.
+3. **Launch posts, from 1.1 on:** say yes to each post before it goes out. Reddit posts and Hacker News comments you
+   also send yourself; the demo on YouTube and the AlternativeTo listing are done. Product Hunt is still to come.
 4. ~~**The `Project` tag in AWS billing**~~ nothing to do: it has been active since 2026-09-15 (`video assistant`,
    2026-11-21).
