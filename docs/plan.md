@@ -217,8 +217,9 @@ HandBrake do. Revisit before 100,000 downloads a year, or before any revenue.
 
 ## Build order
 
-Each day ends with its proof. Tests run on this Mac, GitHub's free Mac, Windows and Linux machines,
-and Modal's free credit for an NVIDIA card; never a paid machine.
+Each day ends with its proof. Tests run on this Mac and GitHub's free Mac, Windows and Linux machines;
+a test that needs an NVIDIA card runs on Google Colab (Linux only), with Modal's credit as the fallback;
+never a machine billed by the hour.
 
 **Checks never take the screen** (the project's rules › *Rules in every repo*; hubnx-apps registry ›
 *Shared* › *Checks that never take the screen*). The app runs hidden or behind, and a watcher
@@ -253,14 +254,14 @@ update check relaunches with `open -g -j`.
 | 15 | Online models: OpenRouter and fal → **1.9** | A clip generated and placed, its cost shown first; the key never leaves for anywhere else |
 
 **On every release:** the fresh-install-to-export check on all three systems, the 60-minute 4K
-project, the recovery test, and model speeds measured on GitHub's machines and Modal before the app
-promises a time. Modal's November credit is spent, so release 1 promises only times measured on this Mac and
-GitHub's machines. **December's Modal share is $5** (given by `music`, 2026-11-20; hubnx-apps
-registry › *Modal*): runs from 12-04, after Songbrew's launch-blocking runs, or earlier if `music`
-says it's done. Before each run, check `modal billing summary` and estimate the run (an L4 is about
-$0.80 an hour); start it only if `music`'s $5 for its release gates stays afterwards, since hitting
-the limit disables the workspace mid-run for both apps until January. At $5 spent, stop. NVIDIA
-times join the first release after 12-04. Screens pass the clarity check ([../../docs/brand.md](../../docs/brand.md)) at phone,
+project, the recovery test, and model speeds measured on GitHub's machines and an NVIDIA card before the
+app promises a time. **NVIDIA tests run on Google Colab from 2026-12-18** (hubnx-apps registry › *Google AI
+Ultra 20x*): `~/.local/bin/colab run --gpu L4 script.py`, an L4 (24 GB) at about 2.7 compute units an hour, a
+T4 about 1.3; for the caption engines' GPU path (whisper.cpp, sherpa-onnx), a local model panel and video made
+on the computer. Only code already public in this repo, and public models, go there: never a key or a private
+note. **Modal is the fallback** (December's share $5, given by `music`, hubnx-apps registry › *Modal*: check
+`modal billing summary` first, stop at $5, since its limit disables the workspace for both apps). NVIDIA
+times join the first release after they're measured. Screens pass the clarity check ([../../docs/brand.md](../../docs/brand.md)) at phone,
 tablet and desktop widths in both themes. Words people read (launch posts, support replies, the
 check-in, the SmartScreen help, first-run messages) follow the project's rules › *Outreach and SEO*
 › "Every email and message to a person reads like a friendly person wrote it" (owner, 2026-11-19).
