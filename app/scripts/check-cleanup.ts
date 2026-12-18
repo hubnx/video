@@ -96,7 +96,8 @@ try {
   const filler = page.locator(".word.filler").first();
   if (await filler.count()) {
     await filler.click();
-    await page.waitForTimeout(300);
+    // Waits on what the app shows, never on wall time: under background priority the clock runs slow.
+    await page.locator(".word.filler.removed").first().waitFor({ timeout: 10_000 }).catch(() => {});
     expect((await filler.getAttribute("class"))!.includes("removed"), "one press cut a possible um");
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     expect(!(await filler.getAttribute("class"))!.includes("removed"), "Undo put the um back");
@@ -116,7 +117,7 @@ try {
   await page.keyboard.press("s");
   await seekTo(page, 22);
   await page.keyboard.press("Delete");
-  await page.waitForTimeout(300);
+  await page.locator(".word.removed").first().waitFor({ timeout: 10_000 }).catch(() => {});
   const struck = await page.locator(".word.removed").count();
   expect(struck > 0, `Delete took out the piece between the splits (${struck} words struck through)`);
   await page.screenshot({ path: path.join(local, "screens", "5-cleanup-edited-laptop-light.png") });
@@ -135,7 +136,9 @@ try {
   // Voice clean-up as one switch: made in the background with its progress said, then played in the preview.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
   // Before it's on, the switch says how long it would take (a minute of talk here: under a minute).
-  const estimate = await page.locator(".cleanup-voice-time").innerText();
+  // The estimate beside Clean voice; Smooth jump cuts has its own span of the same look (1.1).
+  const voiceTime = page.locator("label.switch").filter({ has: page.getByRole("checkbox", { name: "Clean voice" }) }).locator(".cleanup-voice-time");
+  const estimate = await voiceTime.innerText();
   expect(/^\((under a minute|about \d+ min) for this video\)$/.test(estimate), `the switch says how long it would take ("${estimate}")`);
   await page.getByRole("checkbox", { name: "Clean voice" }).check();
   const ready = page.locator(".cleanup [role=status]").filter({ hasText: /Background noise removed|couldn't be cleaned/ });
@@ -144,7 +147,7 @@ try {
   const made = existsSync(path.join(local, "app-data", "clips", (await page.locator(".clip").getAttribute("data-clip"))!, "clean-voice.wav"));
   expect(voiceSaid.includes("Background noise removed") && made, `the voice was cleaned and kept with the clip ("${voiceSaid}")`);
   await page.screenshot({ path: path.join(local, "screens", "6-clean-voice-laptop-light.png") });
-  expect((await page.locator(".cleanup-voice-time").innerText()) === "", "the estimate goes once the voice is made");
+  expect((await voiceTime.innerText()) === "", "the estimate goes once the voice is made");
 
   // Undo until there's nothing left: nothing taken out.
   const undo = page.getByRole("button", { name: "Undo", exact: true });

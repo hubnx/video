@@ -44,9 +44,11 @@ try {
   if (await page.locator(".clip-problem").isVisible()) failures.push(`the app said: ${await page.locator(".clip-problem").innerText()}`);
 
   // A word clicked plays from it, and its caption is drawn on the picture (white text in the picture's lower part).
+  // Waits on what the app shows, never on wall time: under background priority its clock runs slow, and a fixed half
+  // second after the click once read the picture before the caption was drawn.
   await page.locator(".transcript .word").nth(20).click();
-  await page.waitForTimeout(500);
-  const captionPixels = await page.evaluate(() => {
+  await page.locator(".word.said").first().waitFor({ timeout: 30_000 }).catch(() => {});
+  const measureCaption = () => page.evaluate(() => {
     const canvas = document.querySelector<HTMLCanvasElement>(".preview-canvas")!;
     const copy = new OffscreenCanvas(canvas.width, canvas.height);
     const context = copy.getContext("2d")!;
@@ -61,6 +63,11 @@ try {
     }
     return { white, lit };
   });
+  let captionPixels = await measureCaption();
+  for (const until = Date.now() + 30_000; (captionPixels.white < 200 || captionPixels.lit < 50) && Date.now() < until; ) {
+    await page.waitForTimeout(250);
+    captionPixels = await measureCaption();
+  }
   console.log(`caption pixels in the picture's lower band: ${captionPixels.white} white, ${captionPixels.lit} lit`);
   if (captionPixels.white < 200) failures.push("no caption drawn on the picture after a word was clicked");
   // Paused on a clicked word, the caption lights a word as the transcript does (gate on day 4: export equals preview).
