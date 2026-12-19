@@ -23,6 +23,42 @@ the releases so far were narrow on purpose. What changes and what doesn't:
   and how each becomes the best; *In one minute* is rewritten from it. Building starts in the bursts Apps HQ schedules;
   the first is **Tue 12-22 to Thu 12-24** (registry 76d38a0; its points in Monday 12-21's report) and also holds the UI rebuild, which now lays out a full editor (tracks, panels, inspector).
   1.2.2 waits for the tree unless a user's report needs a fix.
+- **The decision tree (draft 2026-12-19; finished in the Monday pass of 12-21).** All five inventories are in
+  ([CapCut](research/inventory/capcut.md), [Premiere Pro](research/inventory/premiere.md),
+  [DaVinci Resolve](research/inventory/resolve.md), [Kdenlive](research/inventory/kdenlive.md),
+  [Final Cut Pro](research/inventory/final-cut-pro.md)), and the four full editors name the same five gaps in the same
+  order. Where we lead already: editing by words, captions as the video opens in 25 languages on any computer, pauses and
+  "um"s, a Short that follows the speaker, voice clean-up, all free; Resolve keeps every speech tool in Studio ($295),
+  Final Cut's AI tools need Apple silicon, an Apple Account and a monthly allowance, Premiere and CapCut charge. The
+  branches, in the order a person feels them:
+  1. **The editor's core**: tracks (video, audio, text) with moving, trimming (ripple, roll, slip, slide), snapping, zoom,
+     markers, ranges and J-K-L; many clips in a bin. Every rival has it and every branch below sits on it, so it goes
+     first, with the UI overhaul's layout (the burst of 12-22). Final Cut's gap-closing primary storyline is the model
+     for keeping one-track editing as easy as today's.
+  2. **On the picture**: titles and lower thirds with templates, caption styling with them (plan 1.5); transform, crop,
+     speed and keyframes; transitions and a small effects set (1.8); background removal and masks (1.7).
+  3. **Sound beyond one voice**: volume and fades, music, ducking, voice-over recording; deeper work hands off to Music
+     through `hubnx/audio-parts`.
+  4. **In and out**: export choices (HEVC, ProRes, a range, audio only, a queue), more files in (pictures, audio, proxies),
+     moving a project from another editor (FCPXML, OpenTimelineIO); and **posting a finished video (G21)**, ranked
+     below.
+  5. **Colour**: automatic colour, wheels, curves, LUTs and scopes; a full grading suite is not ranked.
+  6. **Our lead, kept moving** beside the branches: 1.2.2 (correct a misheard word), 1.3 (long video to short clips),
+     1.4 (two people in a short), 1.6 (translated captions).
+
+  **G21, posting straight to YouTube, TikTok and Instagram** (each platform's own pages, read 2026-12-19; product.md ›
+  G21 has the facts and sources): in branch 4, after the export choices, at the earliest beside the export screen's
+  rebuild. **YouTube first**: since 2026-11-02 an unverified app's uploads are no longer held private; each upload uses
+  1 of the app's 100 a day, shared by everyone using it, with more on request; Google's verification (a video of the
+  sign-in) lifts its 100-new-user cap. **TikTok second, as a draft** sent to the person's TikTok inbox to finish there
+  (one permission approved, no audit named; 5 unposted drafts a day); posting straight to a profile waits for TikTok's
+  audit, before which every post is private and 5 people a day may post. **Instagram last**: business and creator
+  accounts only, Meta's App Review and Business Verification, and a file sent from the computer only through Facebook
+  Login for Business (its other route fetches the video from a public web address, which would need a server of ours,
+  so it's ruled out). None charges for its API. The promise becomes: nothing leaves the computer unless the person posts
+  it, and then it goes straight to the platform they chose, signed in with their own account. Before building, check
+  whether TikTok's and Meta's sign-in work from a desktop app without a server keeping a secret. Nothing public promises
+  posting before it's built.
 - **Borders with Music**: an audio-only file (a podcast, a song, a voice) is Music's; a video's soundtrack is ours as
   far as a video needs, deeper audio work handing off to Music. The parts both need (voice clean-up, speech to text,
   editing by transcript, stems) are built once and reused. **Agreed with `music`, 12-15:** Video owns speech to text
