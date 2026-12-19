@@ -50,39 +50,45 @@ Decided 2026-11-17, agreed with `video`.
 
 **How it runs:** each row runs on a schedule kept on this Mac; the schedules' words are in `local/pm/timers.md` (not tracked).
 
-## Last retro: week of 2026-12-07
+## Last retro: week of 2026-12-14
 
-By `video`, 2026-12-11. The 12-04 retro and the 12-07 Monday pass were skipped for the allowance. Each retro replaces
-this one; what lasts moves into the rules above.
+By `video`, 2026-12-18. Each retro replaces this one; what lasts moves into the rules above.
 
-- **Shipped:** 1.2.1 (12-07): exported sound stamped by its samples, so players that follow timestamps don't glitch,
-  and a cut's playback stops; fresh installs on four systems and updates from 1.2.0 passed. Both Shorts remade with
-  it. Research: CapCut's (268 controls) and Descript's (457) control-by-control inventories, our UI audit, recording
-  sized (`design/record.md`). Guards from Apps HQ: import cycles fail the tests; public words name the version a
-  feature arrives in (the site's *What's next?* now does); a deploy or release ships only a commit; film specs keep
-  their YouTube id; the site's tests run before any deploy.
-- **Moved** (read 12-11 16:30): 0 stars, 0 forks, 0 issues, 0 feedback. The site's log since 12-01: 49 browser
-  visitors and **1 complete download** (Windows; recounted 12-14 by `local/site-logs/count.py`, which leaves our live check out: 8 files by browsers from 12-01 to 12-12: 4 Windows, 2 Mac, 2 Linux, the .deb and the AppImage in the same hour); they came direct (36), from YouTube (6), r/editors' comment (2) and
-  AlternativeTo (2). GitHub Releases: 190 fetches of 87 files, bots included. YouTube: the demo 2 views, the pauses
-  Short 3, the words Short 4. **Search Console, 28 days: 0 impressions.** Crawlers in 14 days of logs: Googlebot 7
-  requests (robots.txt 5, the home page 2, nothing else), no Bingbot; GPTBot 21, PerplexityBot 7. The market:
-  FilmCraft's transcript tab and Remove Pauses still open pull requests; Rescript new.
-- **Got wrong:** (1) **video.hubnx.com's sitemap never went to Search Console.** Music's did on 11-21 and Agent's on
-  12-04; ours didn't, because "Search Console" on the launch checklist read as done once the hubnx.com domain property
-  covered every subdomain. Google has read our home page twice in two weeks. (2) **hubnx Video was never added to
-  `docs/brand.md` › *More from Hub Nexus***, so no sibling app's site links to it (hubnx.com/apps does). (3) Two of
-  three film slots empty (Wed, Fri): the daily share went to research and the guards first. (4) Two passes skipped.
-- **Changed:** Apps HQ submitted the sitemap in Search Console from the hubnx Chrome window (12-11), so no owner step;
-  video's row added to the shared list (hubnx-apps e593578), and the home page now links every live sibling app as
-  About does (55269e8); Google's index and the
-  property's sitemaps are read each Monday by `local/seo/inspect.mjs` (read-only), the films' numbers by
-  `local/video/youtube/views.mjs` (1 unit); the owner's steps come when ready, one click each, never in slots (owner,
-  12-11).
-- **Bottlenecks:** search discovery (above). The 0.3-point daily share holds films and research together: Monday's
-  pass weighs keeping a Short's ~0.1 first.
-- **Next week:** the Monday pass (ranks CapCut's, Descript's, Clipchamp's and Riverside's gaps; 1.2.2's acceptance
-  criteria); Clipchamp's and Riverside's inventories when under the share; the UI rebuild on one design system in the first burst of the week of 12-22 (Apps HQ, registry 57d2228); **IndexNow pinged by each deploy**, so Bing and the answer engines it feeds learn our pages with no one's step;
-  a README for hubnx/video, then the Show HN to the owner; 1.2.2 (correct a misheard word).
+- **Shipped:** no release (1.2.1 stays current; main adds only the source link in Settings and the Mac's menus, and
+  labels). **The direction to a full editor** (12-15): control-by-control inventories of Premiere Pro (537 rows),
+  Clipchamp (part 1), DaVinci Resolve (795) and Kdenlive (582) against our code, and the editor's layout decided
+  (what goes in at the left, the picture in the middle, the selected thing's settings at the right, the tracks across
+  the bottom; the shared greys, sizes and icons). **Where it ships:** every free store, the Microsoft Store first (its
+  name reserved), then the Mac App Store, Homebrew and winget. Two Shorts (split, delete and undo on the timeline;
+  captions made for a phone); the README; the Show HN (12-15); More from Hub Nexus from the shared list. Guards: films
+  show only the released app; each site's rule is read at its own page before it's written; checks wait for what the
+  app shows, not a fixed time.
+- **Moved** (read 12-18 16:2x): **2 stars** (0 a week ago), 0 forks, 0 issues, 0 feedback. The site since 12-14
+  (`local/site-logs/count.py`): 285 page loads by browsers (home 194, download page 32) and **4 complete downloads**
+  (2 Windows, 1 AppImage, 1 Mac); they came direct (155), from r/VideoEditing (19), GitHub (7), our Shorts (8 in all)
+  and r/VideoEditingTips (3). YouTube: 8 films, **0 to 9 views each**. The Show HN: 1 point, no comments.
+  **Search Console, 28 days: still 0 impressions.** The market: FilmCraft's nightly removes fillers and pauses
+  (12-11), its editing by the transcript still open; Palmier Pro closed its source; CUTROOM (MIT, free, local first)
+  is the nearest to our promise.
+- **Got wrong:** (1) **Our films demoed features, and no one searches for a feature**: 0 to 9 views each, against
+  50 to 344 for how-to titles naming a search on another of our channels. (2) A note said a site banned something with no source; it was our
+  own tool's block. (3) **Two checks were broken unseen:** check-transcript read the picture half a second after a
+  click, too soon at background priority, and check-cleanup had matched two labels as one since 1.1, because it was
+  on no list anyone runs. (4) Video spent its 2 points by Thursday night: four inventories and two Shorts; Final Cut
+  Pro's inventory needed 0.4 lent from another app's unspent share.
+- **Changed:** films answer a search from 12-18 (the *Films* row above; `local/video/youtube/films.md` names each
+  film's search, `local/seo/keywords.csv` the searches); each site's rule is quoted from its own page with the date;
+  both checks wait for what the app shows and pass, check-cleanup is on the commands list, and the rebuild's first
+  test refuses a fixed wait before a verdict; tests needing an NVIDIA card run on Google Colab.
+- **Bottlenecks:** **search.** Four weeks of 0 impressions on a site of five pages: the how-to page per search (the
+  first, the filler-word cutter, after the fillers' start-edge fix) is the way in, and Monday's pass reads Google's
+  index of each page. Then the weekly share.
+- **Next week:** Sat 12-19 Final Cut Pro's inventory and the reads for posting straight to YouTube, TikTok and
+  Instagram (G21); **Mon 12-21 the decision tree, with G21 ranked**, and the weekly report; Films: Mon the word cut
+  from the transcript, Wed the store loop that works offline, Fri jump cuts that don't jar, Sat leaving Premiere
+  Rush; **the burst Tue 12-22 to Thu 12-24**: the checks read every label from `words.ts`, then the full editor's
+  layout, then the tree's first tools; the Microsoft Store package when the share allows (first submission by
+  2027-03-15); 1.2.2 and the fillers' start-edge fix.
 - **Needs the owner:** nothing from this retro.
 
 ## Where the reviews come from
