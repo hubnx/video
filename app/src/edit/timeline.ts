@@ -6,23 +6,18 @@
  * Time inside a segment is the clip's own; time on the timeline is the sum of the segments before. Pure: the tests
  * check every edit without a window. Several clips and tracks come with release 1.3.
  */
-import { kept, type Stretch } from "../shared/cuts.ts";
-import type { Edit, Removed, Segment } from "../shared/project.ts";
+import type { Stretch } from "../shared/cuts.ts";
+import { segmentsOf, type Edit, type Removed, type Segment } from "../shared/project.ts";
 import type { Flicks } from "../shared/time.ts";
 
 export function emptyEdit(): Edit {
-  return { removed: [], splits: [], zoomChanges: [], framePlacements: [] };
+  return { removed: [], splits: [], zoomChanges: [], framePlacements: [], tracks: [] };
 }
 
 /** What plays, in order: the clip minus every removed stretch, split at the splits. `removed` may overlap; ClipEditor
  * passes its merged cuts, worked out once per change. */
 export function segments(edit: { removed: readonly Stretch[]; splits: readonly Flicks[] }, clipId: string, duration: Flicks): Segment[] {
-  const splits = [...edit.splits].sort((one, other) => one - other);
-  return kept(duration, edit.removed).flatMap((stretch) => {
-    const inside = splits.filter((split) => split > stretch.start && split < stretch.end);
-    const bounds = [stretch.start, ...inside, stretch.end];
-    return bounds.slice(1).map((end, index) => ({ clipId, from: bounds[index]!, to: end }));
-  });
+  return segmentsOf(edit, clipId, duration);
 }
 
 /** The segments with each pair that touches joined into one: a split that took nothing out plays straight through, so

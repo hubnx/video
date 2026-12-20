@@ -2,12 +2,42 @@
  * What the window sends to be saved is checked before it's written: the window is never trusted to send a well-formed
  * project, and a malformed one saved would be a project that won't open.
  */
-import { REMOVED_REASONS, type Choices, type Edit } from "../src/shared/project.ts";
+import { clipEnd, REMOVED_REASONS, TRACK_KINDS, type Choices, type Edit, type Track, type TrackClip, type TrackKind } from "../src/shared/project.ts";
 
 const REASONS = new Set<string>(REMOVED_REASONS);
+const KINDS = new Set<string>(TRACK_KINDS);
 
 function isTime(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
+function isTrackClip(value: unknown, kind: TrackKind): value is TrackClip {
+  if (typeof value !== "object" || value === null) return false;
+  const clip = value as Partial<TrackClip>;
+  if (!isNonEmptyString(clip.id)) return false;
+  if (!isTime(clip.sourceIn) || !isTime(clip.sourceOut) || clip.sourceOut <= clip.sourceIn) return false;
+  if (!isTime(clip.timelineStart)) return false;
+  if (kind === "text") return clip.clipId === undefined;
+  return isNonEmptyString(clip.clipId);
+}
+
+function isTrack(value: unknown): value is Track {
+  if (typeof value !== "object" || value === null) return false;
+  const track = value as Partial<Track>;
+  if (!isNonEmptyString(track.id) || typeof track.kind !== "string" || !KINDS.has(track.kind)) return false;
+  if (typeof track.name !== "string" || typeof track.muted !== "boolean" || typeof track.locked !== "boolean") return false;
+  if (!Array.isArray(track.clips)) return false;
+  const kind = track.kind as TrackKind;
+  for (let index = 0; index < track.clips.length; index++) {
+    const clip = track.clips[index];
+    if (!isTrackClip(clip, kind)) return false;
+    if (index > 0 && clipEnd(track.clips[index - 1]!) > clip.timelineStart) return false;
+  }
+  return true;
 }
 
 export function isEdit(value: unknown): value is Edit {
@@ -18,7 +48,8 @@ export function isEdit(value: unknown): value is Edit {
     && Array.isArray(edit.zoomChanges) && edit.zoomChanges.every((change) => isTime(change?.at)
       && (change.kind === "removed" || (change.kind === "shortened" && isTime(change.start) && isTime(change.end) && change.start < change.end)))
     && Array.isArray(edit.framePlacements) && edit.framePlacements.every((placed) => isTime(placed?.from) && isTime(placed.to)
-      && placed.from < placed.to && typeof placed.centre === "number" && placed.centre >= 0 && placed.centre <= 1);
+      && placed.from < placed.to && typeof placed.centre === "number" && placed.centre >= 0 && placed.centre <= 1)
+    && Array.isArray(edit.tracks) && edit.tracks.every(isTrack);
 }
 
 export function isChoices(value: unknown): value is Choices {

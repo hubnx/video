@@ -2,18 +2,39 @@
  * A project as it's saved: the clips it uses and the edit. Every saved project names its format's version, and an older one is brought up to date step by step when
  * opened (`migrate`), so a project made by any release opens in every later one.
  */
-import type { Stretch } from "./cuts.ts";
+import { kept, mergedStretches, type Stretch } from "./cuts.ts";
 import type { ClipFacts } from "./media.ts";
-import type { Flicks } from "./time.ts";
+import { flicksOf, type Flicks } from "./time.ts";
 
 export const PROJECT_FORMAT = "hubnx-video-project";
-export const PROJECT_VERSION = 4;
+export const PROJECT_VERSION = 5;
 
 /** A stretch of a clip on the timeline: from `from` to `to` in the clip's own time (src/edit/timeline.ts edits them). */
 export interface Segment {
   clipId: string;
   from: Flicks;
   to: Flicks;
+}
+
+export const TRACK_KINDS = ["video", "audio", "text"] as const;
+export type TrackKind = (typeof TRACK_KINDS)[number];
+
+export interface TrackClip {
+  id: string;
+  /** The `ProjectClip.id` in `Project.clips` for video and audio tracks; omitted on text tracks (`titles-model`). */
+  clipId?: string;
+  sourceIn: Flicks;
+  sourceOut: Flicks;
+  timelineStart: Flicks;
+}
+
+export interface Track {
+  id: string;
+  kind: TrackKind;
+  name: string;
+  muted: boolean;
+  locked: boolean;
+  clips: TrackClip[];
 }
 
 export interface ProjectClip {
@@ -56,13 +77,73 @@ export interface FramePlacement {
 }
 
 /** The edit (src/edit/timeline.ts): what's taken out of the clip, where it was split, the person's changes to the
- * punch-ins (version 2), and the frames they placed by hand (version 3). Taken-out stretches may overlap (a word cut
- * over a silence cut): ClipEditor.cuts merges them. */
+ * punch-ins (version 2), the frames they placed by hand (version 3), and the timeline's tracks (version 5). Taken-out
+ * stretches may overlap (a word cut over a silence cut): ClipEditor.cuts merges them. */
 export interface Edit {
   removed: Removed[];
   splits: Flicks[];
   zoomChanges: ZoomChange[];
   framePlacements: FramePlacement[];
+  tracks: Track[];
+}
+
+export function clipDuration(clip: Pick<TrackClip, "sourceIn" | "sourceOut">): Flicks {
+  return (clip.sourceOut - clip.sourceIn) as Flicks;
+}
+
+export function clipEnd(clip: Pick<TrackClip, "sourceIn" | "sourceOut" | "timelineStart">): Flicks {
+  return (clip.timelineStart + (clip.sourceOut - clip.sourceIn)) as Flicks;
+}
+
+/** What plays of one clip, in order: the clip minus every removed stretch (merged first in case any overlap), split at
+ * the splits. Lives here so format 4's migration (`STEPS[4]`) and `edit/timeline.ts` › `segments` share one rule. */
+export function segmentsOf(edit: { removed: readonly Stretch[]; splits: readonly Flicks[] }, clipId: string, duration: Flicks): Segment[] {
+  const splits = [...new Set(edit.splits)].sort((one, other) => one - other);
+  return kept(duration, mergedStretches(edit.removed)).flatMap((stretch) => {
+    const inside = splits.filter((split) => split > stretch.start && split < stretch.end);
+    const bounds = [stretch.start, ...inside, stretch.end];
+    return bounds.slice(1).map((end, index) => ({ clipId, from: bounds[index]!, to: end }));
+  });
+}
+
+/** Turns an ordered list of segments into one contiguous primary video track starting at 0. */
+export function tracksFromSegments(parts: readonly Segment[]): Track[] {
+  let timelineStart = 0 as Flicks;
+  const clips: TrackClip[] = parts.map((segment, index) => {
+    const clip: TrackClip = {
+      id: `v1-${index}`,
+      clipId: segment.clipId,
+      sourceIn: segment.from,
+      sourceOut: segment.to,
+      timelineStart,
+    };
+    timelineStart = clipEnd(clip);
+    return clip;
+  });
+  return [{ id: "v1", kind: "video", name: "V1", muted: false, locked: false, clips }];
+}
+
+/** The segments of the first video track (ignoring any clip without a `clipId`), or empty when none exists. */
+export function segmentsFromTracks(tracks: readonly Track[]): Segment[] {
+  const primary = tracks.find((track) => track.kind === "video");
+  if (!primary) return [];
+  const parts: Segment[] = [];
+  for (const clip of primary.clips) {
+    if (clip.clipId !== undefined) parts.push({ clipId: clip.clipId, from: clip.sourceIn, to: clip.sourceOut });
+  }
+  return parts;
+}
+
+/** The end of the latest clip across every track, or 0 when every track is empty. */
+export function tracksLength(tracks: readonly Track[]): Flicks {
+  let end = 0;
+  for (const track of tracks) {
+    for (const clip of track.clips) {
+      const finish = clipEnd(clip);
+      if (finish > end) end = finish;
+    }
+  }
+  return end as Flicks;
 }
 
 /** The person's choices for the clip, kept with the edit so a reopened project looks as they left it. */
@@ -104,6 +185,16 @@ const STEPS: Record<number, (project: Record<string, unknown>) => Record<string,
   // 1.2: words cut from the transcript, a new reason, and nothing else; the version moves so that an older release
   // refuses the file rather than misread a reason it doesn't know.
   3: (project) => ({ ...project, version: 4 }),
+  // 1.3: a timeline of tracks; a format 4 project opens as one primary video track holding its kept segments.
+  4: (project) => {
+    const edit = project.edit as { removed: readonly Stretch[]; splits: readonly Flicks[] };
+    const clips = Array.isArray(project.clips) ? (project.clips as ProjectClip[]) : [];
+    const first = clips[0];
+    const seconds = first?.facts?.durationSeconds;
+    const duration = typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0 ? flicksOf(seconds) : (0 as Flicks);
+    const parts = first && duration > 0 ? segmentsOf(edit, first.id, duration) : [];
+    return { ...project, version: 5, edit: { ...(project.edit as object), tracks: tracksFromSegments(parts) } };
+  },
 };
 
 /** A saved project, any version, as the current version; refuses what isn't a project, or one from a newer release. */

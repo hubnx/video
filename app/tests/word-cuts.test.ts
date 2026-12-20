@@ -13,7 +13,7 @@ import { ClipEditor } from "../src/edit/clip-editor.ts";
 import { emptyEdit } from "../src/edit/timeline.ts";
 import { secondsSaved, type Stretch } from "../src/shared/cuts.ts";
 import { FACE_STEP_SECONDS, SPEAKER_FINDERS, type Box, type ClipFaces } from "../src/shared/faces.ts";
-import { DEFAULT_CHOICES, migrate, PROJECT_FORMAT, PROJECT_VERSION, type Edit, type Project, type Removed } from "../src/shared/project.ts";
+import { DEFAULT_CHOICES, migrate, PROJECT_FORMAT, PROJECT_VERSION, tracksFromSegments, type Edit, type Project, type Removed } from "../src/shared/project.ts";
 import { flicksOf, secondsOf, type Flicks } from "../src/shared/time.ts";
 import type { SoundMap, Word } from "../src/shared/transcript.ts";
 
@@ -427,12 +427,15 @@ describe("smooth cuts keep the person's changes on the cuts they made them at", 
 describe("project version 4", () => {
   const withWordCut = (): Edit => ({ ...emptyEdit(), removed: [{ ...stretch(1, 2), reason: "silence" }, { ...stretch(3, 4.5), reason: "words" }] });
 
-  it("opens a version-3 project as version 4, its edit and choices as they were", () => {
-    const edit = { ...emptyEdit(), removed: [{ ...stretch(1, 2), reason: "deleted" as const }], splits: [flicksOf(5)] };
+  it("opens a version-3 project as the current version, its edit and choices as they were", () => {
+    const edit = { removed: [{ ...stretch(1, 2), reason: "deleted" as const }], splits: [flicksOf(5)], zoomChanges: [], framePlacements: [] };
     const old = { format: PROJECT_FORMAT, version: 3, clips: [], edit, choices: DEFAULT_CHOICES };
     const opened = migrate(old);
-    expect(PROJECT_VERSION).toBe(4);
-    expect(opened).toEqual({ ...old, version: 4 });
+    expect(opened.version).toBe(PROJECT_VERSION);
+    expect(opened.format).toBe(PROJECT_FORMAT);
+    expect(opened.clips).toEqual(old.clips);
+    expect(opened.choices).toEqual(old.choices);
+    expect(opened.edit).toEqual({ ...edit, tracks: tracksFromSegments([]) });
   });
 
   it("saves a project with words cut and opens it again the same, and the save check accepts the new reason", async () => {

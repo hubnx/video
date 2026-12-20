@@ -5,7 +5,7 @@
  */
 import { isCoveredBy, mergedStretches, secondsSaved, type Cut, type Stretch } from "../shared/cuts.ts";
 import type { ClipFaces } from "../shared/faces.ts";
-import { DEFAULT_CHOICES, type Choices, type Edit, type FramePlacement, type Removed, type Segment } from "../shared/project.ts";
+import { DEFAULT_CHOICES, tracksFromSegments, type Choices, type Edit, type FramePlacement, type Removed, type Segment, type TrackClip } from "../shared/project.ts";
 import type { CaptionStyle } from "../preview/captions.ts";
 import { flicksOf, secondsOf, type Flicks } from "../shared/time.ts";
 import type { SoundMap, Word } from "../shared/transcript.ts";
@@ -55,7 +55,11 @@ export class ClipEditor implements WordEditing {
   constructor(clipId: string, duration: Flicks, saved: { edit: Edit; choices: Choices } | null) {
     this.clipId = clipId;
     this.duration = duration;
-    this.history = new History<Edit>(saved?.edit ?? emptyEdit());
+    const initial: Edit = saved?.edit ?? {
+      ...emptyEdit(),
+      tracks: tracksFromSegments(duration > 0 ? segments({ removed: [], splits: [] }, clipId, duration) : []),
+    };
+    this.history = new History<Edit>(initial);
     const choices = saved?.choices ?? DEFAULT_CHOICES;
     this.spacing = choices.spacing;
     this.captionStyle = choices.captionStyle;
@@ -156,7 +160,7 @@ export class ClipEditor implements WordEditing {
       joined.add(place);
       [start, end] = [Math.min(start, each.start) as Flicks, Math.max(end, each.end) as Flicks];
     });
-    this.history.change((edit) => {
+    this.changeSegments((edit) => {
       restore(edit, joined);
       edit.removed.push({ start, end, reason: "words" });
     });
@@ -171,13 +175,13 @@ export class ClipEditor implements WordEditing {
 
   putBack(firstIndex: number, lastIndex: number): void {
     const places = this.placesCovering(firstIndex, lastIndex);
-    this.history.change((edit) => restore(edit, places));
+    this.changeSegments((edit) => restore(edit, places));
     this.changed();
   }
 
   putBackStretch(stretch: Stretch): void {
     const places = overlapping(this.edit.removed, stretch);
-    this.history.change((edit) => restore(edit, places));
+    this.changeSegments((edit) => restore(edit, places));
     this.changed();
   }
 
@@ -210,7 +214,7 @@ export class ClipEditor implements WordEditing {
   /** "Clean up": every proposed silence cut, as one step. */
   cutSilences(): void {
     const proposals = this.silences;
-    this.history.change((edit) => {
+    this.changeSegments((edit) => {
       for (const cut of proposals) remove(edit, { start: cut.start, end: cut.end, reason: "silence" });
     });
     this.changed();
@@ -219,7 +223,7 @@ export class ClipEditor implements WordEditing {
   /** Puts back every silence cut, as one step. */
   restoreSilences(): void {
     if (!this.edit.removed.some((each) => each.reason === "silence")) return; // nothing to put back: no empty undo step
-    this.history.change((edit) => {
+    this.changeSegments((edit) => {
       edit.removed = edit.removed.filter((each) => each.reason !== "silence");
     });
     this.changed();
@@ -328,7 +332,7 @@ export class ClipEditor implements WordEditing {
       this.putBackStretch(cut);
       return;
     }
-    this.history.change((edit) => remove(edit, { start: cut.start, end: cut.end, reason: cut.kind }));
+    this.changeSegments((edit) => remove(edit, { start: cut.start, end: cut.end, reason: cut.kind }));
     this.changed();
   }
 
@@ -339,7 +343,7 @@ export class ClipEditor implements WordEditing {
     this.proposeSilences();
     if (hadCut) {
       const proposals = this.silences;
-      this.history.change((edit) => {
+      this.changeSegments((edit) => {
         edit.removed = edit.removed.filter((each) => each.reason !== "silence");
         for (const cut of proposals) remove(edit, { start: cut.start, end: cut.end, reason: "silence" });
       });
@@ -358,14 +362,34 @@ export class ClipEditor implements WordEditing {
   }
 
   splitAt(clipTime: Flicks): void {
-    this.history.change((edit) => split(edit, clipTime));
+    this.changeSegments((edit) => split(edit, clipTime));
     this.changed();
   }
 
   deleteSegmentAt(index: number): void {
     const playing = this.segments;
-    this.history.change((edit) => deleteSegment(edit, playing, index));
+    this.changeSegments((edit) => deleteSegment(edit, playing, index));
     this.changed();
+  }
+
+  /** Runs a change to `removed` or `splits` as one undo step, keeping the primary video track in step with them while
+   * leaving every other track untouched. A no-op leaves `tracks` untouched so it never makes an empty undo step. */
+  private changeSegments(recipe: (edit: Edit) => void): void {
+    const beforeRemoved = this.edit.removed;
+    const beforeSplits = this.edit.splits;
+    this.history.change((edit) => {
+      recipe(edit);
+      if (sameRemoved(beforeRemoved, edit.removed) && sameSplits(beforeSplits, edit.splits)) return;
+      const parts = this.duration > 0 ? segments(edit, this.clipId, this.duration) : [];
+      const primary = tracksFromSegments(parts)[0]!;
+      const index = edit.tracks.findIndex((track) => track.kind === "video");
+      if (index >= 0) {
+        const existing = edit.tracks[index]!;
+        if (!sameTrackClips(existing.clips, primary.clips)) existing.clips = primary.clips;
+      } else {
+        edit.tracks.unshift(primary);
+      }
+    });
   }
 
   get canUndo(): boolean {
@@ -420,4 +444,23 @@ function remembered<Inputs extends unknown[], Result>(work: (...inputs: Inputs) 
     if (!last || inputs.some((input, index) => input !== last!.inputs[index])) last = { inputs, result: work(...inputs) };
     return last.result;
   };
+}
+
+function sameRemoved(one: readonly Removed[], other: readonly Removed[]): boolean {
+  return one.length === other.length && one.every((stretch, index) => {
+    const match = other[index]!;
+    return stretch.start === match.start && stretch.end === match.end && stretch.reason === match.reason;
+  });
+}
+
+function sameSplits(one: readonly Flicks[], other: readonly Flicks[]): boolean {
+  return one.length === other.length && one.every((at, index) => at === other[index]);
+}
+
+function sameTrackClips(one: readonly TrackClip[], other: readonly TrackClip[]): boolean {
+  return one.length === other.length && one.every((clip, index) => {
+    const match = other[index]!;
+    return clip.id === match.id && clip.clipId === match.clipId && clip.sourceIn === match.sourceIn
+      && clip.sourceOut === match.sourceOut && clip.timelineStart === match.timelineStart;
+  });
 }
