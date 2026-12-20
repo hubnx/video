@@ -4,6 +4,7 @@
  * Every frame taken from the decoder is closed here once it's drawn or passed over.
  */
 import type { VideoSample } from "mediabunny";
+import { logProblem } from "../problems.ts";
 import type { Clock } from "./clock.ts";
 import type { Compositor, QuarterTurns, View } from "./compositor.ts";
 import type { Frames } from "./frames.ts";
@@ -11,6 +12,16 @@ import { nextShuttleSpeed, type ShuttleKey, type ShuttleSpeed } from "./shuttle.
 
 /** Frames decoded ahead while playing: enough to ride over a slow one, few enough to hold little memory at 4K. */
 const AHEAD = 4;
+
+/** Just before a cut's start: past `frames.at`'s +1 µs nudge and a whole flick below `start`, so reverse playback
+ * lands on the last kept frame and the timeline playhead stays visible (timeline.ts › timelineAt). */
+const BEFORE_CUT_SECONDS = 1e-5;
+
+interface QueuedDecode {
+  at: number;
+  generation: number;
+  done: (shown: boolean) => void;
+}
 
 /** What's laid over each frame (the captions), given the frame's time on screen in seconds and the size in pixels the
  * picture fills; null for nothing. */
@@ -27,6 +38,9 @@ export class Player {
   private readonly changed: () => void;
   private seekGeneration = 0;
   private playGeneration = 0;
+  /** At most one random-access frame decode in flight for the whole player, with the newest wanted seek queued behind it. */
+  private decoding = false;
+  private queuedDecode: QueuedDecode | null = null;
   private queue: VideoSample[] = [];
   /** Wakes the decoder when the queue has room again: event-driven, as a polling timer is slowed to once a second in a
    * window Chromium thinks is hidden, and playing stalled (the clean-up check, 2026-11-24). */
@@ -72,7 +86,14 @@ export class Player {
   }
 
   setSkips(skips: { start: number; end: number }[]): void {
-    this.skips = [...skips].sort((one, other) => one.start - other.start);
+    const sorted = skips.filter((each) => each.end > each.start).sort((one, other) => one.start - other.start);
+    const merged: { start: number; end: number }[] = [];
+    for (const skip of sorted) {
+      const last = merged.at(-1);
+      if (last && skip.start <= last.end) last.end = Math.max(last.end, skip.end);
+      else merged.push({ start: skip.start, end: skip.end });
+    }
+    this.skips = merged;
   }
 
   /** Sets the part of the picture shown at each moment, and draws the frame showing again in it. */
@@ -109,33 +130,29 @@ export class Player {
   }
 
   /** Plays from `from` and stops by itself at `until`, across any cut between: a cut heard a second either side. A
-   * seek made meanwhile (the person's) wins. */
+   * seek, pause or shuttle change made meanwhile (the person's) wins. */
   async playStretch(from: number, until: number): Promise<void> {
     this.shuttleSpeed = 0;
     const seeking = this.seek(from);
     const generation = this.seekGeneration;
+    const playGeneration = this.playGeneration;
     await seeking;
-    if (generation !== this.seekGeneration) return;
+    if (generation !== this.seekGeneration || playGeneration !== this.playGeneration) return;
     this.stopAt = until;
     this.resume();
   }
 
   /** Shows the frame at `seconds`, and plays on from there if playing, keeping where a stretch stops. */
   private async moveTo(seconds: number): Promise<void> {
-    const at = Math.min(Math.max(0, seconds), this.duration);
-    const generation = ++this.seekGeneration;
+    const at = this.clamp(seconds);
+    const speed = this.shuttleSpeed;
     this.stopPlaying();
     const playGeneration = this.playGeneration;
     this.clock.moveTo(at);
-    const sample = await this.frames.at(at);
-    if (generation !== this.seekGeneration || (playGeneration !== this.playGeneration && this.shuttleSpeed !== 0)) {
-      sample?.close();
-      return;
-    }
-    if (sample) this.show(sample);
-    this.changed();
-    if (this.shuttleSpeed === 1) this.resume();
-    else if (this.shuttleSpeed !== 0) this.startShuttle(this.shuttleSpeed);
+    const shown = await this.decodeFrame(at);
+    if (!shown || playGeneration !== this.playGeneration) return;
+    if (speed === 1) this.resume();
+    else if (speed !== 0) this.startShuttle(speed);
   }
 
   /** Plays on from here, to the end. */
@@ -168,6 +185,7 @@ export class Player {
   private resume(): void {
     if (this.clock.playing && this.shuttleSpeed === 1) return;
     this.stopPlaying();
+    this.invalidateDecode();
     this.shuttleSpeed = 1;
     const from = this.clock.now() >= this.duration ? 0 : this.clock.now();
     const generation = ++this.playGeneration;
@@ -196,91 +214,157 @@ export class Player {
     this.changed();
   }
 
-  /** Steps the playhead at `speed` × real time without sound output, clamping and stopping at 0 or `duration`. */
+  /** Steps the playhead at `speed` × real time without sound output, clamping and stopping at the clip's ends. */
   private startShuttle(speed: ShuttleSpeed): void {
-    let anchorTime = this.clock.now();
+    let position = this.clock.now();
     this.stopPlaying();
-    this.clock.moveTo(anchorTime);
-    if ((speed < 0 && anchorTime <= 0) || (speed > 0 && anchorTime >= this.duration)) {
+    this.clock.moveTo(position);
+    if ((speed < 0 && position <= this.earliestKept()) || (speed > 0 && position >= this.duration)) {
       this.shuttleSpeed = 0;
       this.changed();
       return;
     }
+    this.invalidateDecode();
     this.shuttleSpeed = speed;
     const generation = ++this.playGeneration;
-    const direction: 1 | -1 = speed > 0 ? 1 : -1;
-    let startedAt = performance.now();
-    let decoding = false;
-
-    const decodeFrame = async (target: number): Promise<void> => {
-      decoding = true;
-      try {
-        const sample = await this.frames.at(target);
-        if (generation !== this.playGeneration) {
-          sample?.close();
-          return;
-        }
-        if (sample) {
-          this.show(sample);
-          this.changed();
-        }
-      } finally {
-        decoding = false;
-      }
-    };
+    let lastTick = performance.now();
 
     const tick = () => {
       if (generation !== this.playGeneration) return;
       const now = performance.now();
-      const raw = anchorTime + ((now - startedAt) / 1000) * speed;
-      const skipped = this.skipAt(raw, direction);
-      if (skipped !== raw) {
-        anchorTime = skipped;
-        startedAt = now;
-      }
-      const position = Math.min(Math.max(0, skipped), this.duration);
+      const delta = ((now - lastTick) / 1000) * speed;
+      lastTick = now;
+      if (delta !== 0) position = this.stepAcrossSkips(position, delta);
       this.clock.moveTo(position);
-      const atEnd = (speed < 0 && position <= 0) || (speed > 0 && position >= this.duration);
+      const atEnd = (speed < 0 && position <= this.earliestKept()) || (speed > 0 && position >= this.duration);
       if (atEnd) {
         this.pause();
-        void this.moveTo(position);
         return;
       }
       this.changed();
-      // Keep at most one random-access frame decode in flight so fast shuttling never piles up the decoder.
-      if (!decoding) void decodeFrame(position);
+      if (!this.decoding) void this.runDecode(position, ++this.seekGeneration);
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
     this.changed();
   }
 
-  private skipAt(seconds: number, direction: 1 | -1): number {
-    let position = seconds;
-    while (true) {
-      const skip = direction > 0
-        ? this.skips.find((each) => position >= each.start && position < each.end)
-        : this.skips.find((each) => position > each.start && position <= each.end);
-      if (!skip) return position;
-      position = direction > 0 ? skip.end : skip.start;
+  private clamp(seconds: number): number {
+    return Math.min(Math.max(0, seconds), this.duration);
+  }
+
+  private earliestKept(): number {
+    const first = this.skips[0];
+    return first && first.start <= 0 ? Math.min(first.end, this.duration) : 0;
+  }
+
+  /** Advances `from` by `delta` seconds of kept clip time, jumping over every cut crossed without losing speed. */
+  private stepAcrossSkips(from: number, delta: number): number {
+    if (delta > 0) {
+      let position = from;
+      let remaining = delta;
+      for (const skip of this.skips) {
+        if (skip.end <= position) continue;
+        if (position >= skip.start) {
+          position = skip.end;
+          continue;
+        }
+        const before = skip.start - position;
+        if (before > remaining) break;
+        remaining -= before;
+        position = skip.end;
+      }
+      return Math.min(position + remaining, this.duration);
+    }
+    let position = from;
+    let remaining = -delta;
+    for (let index = this.skips.length - 1; index >= 0; index--) {
+      const skip = this.skips[index]!;
+      if (skip.start >= position) continue;
+      if (position < skip.end) {
+        if (skip.start <= 0) return Math.min(skip.end, this.duration);
+        position = skip.start;
+        remaining = Math.max(remaining, BEFORE_CUT_SECONDS);
+        continue;
+      }
+      const after = position - skip.end;
+      if (after >= remaining) break;
+      if (skip.start <= 0) return Math.min(skip.end, this.duration);
+      remaining = Math.max(remaining - after, BEFORE_CUT_SECONDS);
+      position = skip.start;
+    }
+    return Math.max(this.earliestKept(), position - remaining);
+  }
+
+  private invalidateDecode(): void {
+    this.seekGeneration++;
+    this.queuedDecode?.done(false);
+    this.queuedDecode = null;
+  }
+
+  private decodeFrame(at: number): Promise<boolean> {
+    this.invalidateDecode();
+    const generation = this.seekGeneration;
+    if (!this.decoding) return this.runDecode(at, generation);
+    return new Promise<boolean>((resolve) => {
+      this.queuedDecode = { at, generation, done: resolve };
+    });
+  }
+
+  private async runDecode(at: number, generation: number): Promise<boolean> {
+    this.decoding = true;
+    try {
+      const sample = await this.frames.at(at);
+      if (generation !== this.seekGeneration) {
+        sample?.close();
+        return false;
+      }
+      if (sample) this.show(sample);
+      this.changed();
+      return true;
+    } catch (error) {
+      // A newer seek, shuttle change or close makes this decode unwanted, and its reader may throw "Input has been
+      // disposed"; anything else is a real failure and stops the shuttle so the playhead doesn't run over a frozen frame.
+      if (generation === this.seekGeneration) {
+        logProblem("frame_undecoded", error);
+        this.stopPlayback();
+        this.changed();
+      }
+      return false;
+    } finally {
+      this.decoding = false;
+      const next = this.queuedDecode;
+      this.queuedDecode = null;
+      if (next) {
+        if (next.generation === this.seekGeneration) void this.runDecode(next.at, next.generation).then(next.done);
+        else next.done(false);
+      }
     }
   }
 
   pause(): void {
-    this.stopAt = null;
-    this.shuttleSpeed = 0;
-    this.stopPlaying();
-    this.clock.pause();
+    const wasPlaying = this.shuttleSpeed !== 0;
+    this.stopPlayback();
     this.changed();
+    // Fetch the frame at the stopped position so a slow in-flight shuttle decode never leaves the picture behind.
+    if (wasPlaying) void this.decodeFrame(this.clamp(this.clock.now()));
   }
 
   close(): void {
-    this.seekGeneration++;
-    this.pause();
+    this.invalidateDecode();
+    this.stopPlayback();
+    this.changed();
     this.shown?.close();
     this.shown = null;
     this.frames.close();
     this.clock.close();
+  }
+
+  private stopPlayback(): void {
+    this.stopAt = null;
+    this.shuttleSpeed = 0;
+    this.stopPlaying();
+    this.clock.pause();
   }
 
   /** Draws `sample` and keeps it as the frame showing, closing the one before. */

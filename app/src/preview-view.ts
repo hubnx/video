@@ -41,8 +41,6 @@ export interface Preview {
   readonly time: number;
   /** Whether it's playing: Space in the transcript plays from the caret, or pauses (transcript-view.ts). */
   readonly playing: boolean;
-  /** Current shuttle speed: 0 paused, 1 normal play, ±2/4/8 or -1 while shuttling (preview/shuttle.ts). */
-  readonly speed: ShuttleSpeed;
   togglePlay(): void;
   pause(): void;
   /** Steps the shuttle speed for J (backwards), K (stop) or L (forwards), and returns the resulting speed. */
@@ -106,9 +104,6 @@ export async function previewView(address: string, duration: number): Promise<Pr
     },
     get playing() {
       return player.playing;
-    },
-    get speed() {
-      return player.speed;
     },
     togglePlay: () => (player.playing ? player.pause() : player.play()),
     pause: () => player.pause(),
