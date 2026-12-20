@@ -7,6 +7,7 @@ import { APP_NAME, type CheckInCounts, type FeedbackDraft, type FeedbackResult, 
 import type { JobKind } from "./shared/media.ts";
 import type { CaptionStyle } from "./preview/captions.ts";
 import type { Spacing } from "./edit/cleanup.ts";
+import type { ExportJobStatus } from "./export/export-queue.ts";
 import type { CaptionOutput, ExportCodec } from "./export/presets.ts";
 import type { WordCutRefusal, WordState } from "./edit/word-editing.ts";
 
@@ -209,6 +210,19 @@ export const words = {
     cancelled: "Stopped. Nothing was saved.",
     failed: "The export didn't finish. Nothing was saved.",
     nothingLeft: "Everything is cut, so there's nothing to export. Undo to bring some back.",
+    queue: {
+      heading: "Export queue",
+      add: "Add to queue",
+      cancelJob: "Cancel",
+      clearFinished: "Clear finished",
+      statuses: {
+        queued: "Waiting",
+        running: "Exporting…",
+        done: "Done",
+        cancelled: "Cancelled",
+        failed: "Didn't finish",
+      } satisfies Record<ExportJobStatus, string>,
+    },
   },
   topBar: {
     feedback: "Feedback",
