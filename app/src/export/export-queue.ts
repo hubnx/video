@@ -3,8 +3,11 @@
  * any queued or running job be cancelled without stalling the rest.
  */
 
+import { logProblem } from "../problems.ts";
+
 export const EXPORT_JOB_STATUSES = ["queued", "running", "done", "cancelled", "failed"] as const;
 export type ExportJobStatus = (typeof EXPORT_JOB_STATUSES)[number];
+export type ExportJobFailure = "failed" | "nothingLeft";
 
 export interface ExportJob<Spec> {
   readonly id: string;
@@ -13,7 +16,7 @@ export interface ExportJob<Spec> {
   readonly status: ExportJobStatus;
   /** 0 to 1 while running (1 when done). */
   readonly progress: number;
-  readonly error: string | null;
+  readonly failure: ExportJobFailure | null;
 }
 
 export type ExportJobRunner<Spec> = (
@@ -27,7 +30,7 @@ interface JobEntry<Spec> {
   readonly spec: Spec;
   status: ExportJobStatus;
   progress: number;
-  error: string | null;
+  failure: ExportJobFailure | null;
 }
 
 export class ExportQueue<Spec> {
@@ -36,13 +39,15 @@ export class ExportQueue<Spec> {
   private readonly listeners = new Set<(jobs: readonly ExportJob<Spec>[]) => void>();
   private nextId = 1;
   private active: { entry: JobEntry<Spec>; controller: AbortController } | null = null;
+  private notifying = false;
+  private notifyPending = false;
 
   constructor(runner: ExportJobRunner<Spec>) {
     this.runner = runner;
   }
 
   enqueue(label: string, spec: Spec): string {
-    const entry: JobEntry<Spec> = { id: `export-${this.nextId++}`, label, spec, status: "queued", progress: 0, error: null };
+    const entry: JobEntry<Spec> = { id: `export-${this.nextId++}`, label, spec, status: "queued", progress: 0, failure: null };
     this.entries.push(entry);
     this.notify();
     this.drain();
@@ -54,7 +59,7 @@ export class ExportQueue<Spec> {
     if (!entry) return;
     if (entry.status === "queued") {
       entry.status = "cancelled";
-      entry.error = null;
+      entry.failure = null;
       this.notify();
       return;
     }
@@ -66,7 +71,7 @@ export class ExportQueue<Spec> {
     for (const entry of this.entries) {
       if (entry.status !== "queued") continue;
       entry.status = "cancelled";
-      entry.error = null;
+      entry.failure = null;
       changed = true;
     }
     this.active?.controller.abort();
@@ -81,8 +86,8 @@ export class ExportQueue<Spec> {
   }
 
   jobs(): readonly ExportJob<Spec>[] {
-    return Object.freeze(this.entries.map(({ id, label, spec, status, progress, error }) =>
-      Object.freeze({ id, label, spec, status, progress, error })));
+    return Object.freeze(this.entries.map(({ id, label, spec, status, progress, failure }) =>
+      Object.freeze({ id, label, spec, status, progress, failure })));
   }
 
   get busy(): boolean {
@@ -96,8 +101,25 @@ export class ExportQueue<Spec> {
 
   private notify(): void {
     if (this.listeners.size === 0) return;
-    const snapshot = this.jobs();
-    for (const listener of [...this.listeners]) if (this.listeners.has(listener)) listener(snapshot);
+    // Coalesce nested mutations so a later listener never sees an older snapshot after an earlier one changed the queue.
+    if (this.notifying) {
+      this.notifyPending = true;
+      return;
+    }
+    this.notifying = true;
+    try {
+      do {
+        this.notifyPending = false;
+        const snapshot = this.jobs();
+        for (const listener of [...this.listeners]) {
+          if (this.notifyPending) break;
+          if (this.listeners.has(listener)) listener(snapshot);
+        }
+      } while (this.notifyPending && this.listeners.size > 0);
+    } finally {
+      this.notifying = false;
+      this.notifyPending = false;
+    }
   }
 
   private drain(): void {
@@ -107,7 +129,7 @@ export class ExportQueue<Spec> {
     const controller = new AbortController();
     entry.status = "running";
     entry.progress = 0;
-    entry.error = null;
+    entry.failure = null;
     this.active = { entry, controller };
     this.notify();
     void this.execute(entry, controller);
@@ -126,10 +148,17 @@ export class ExportQueue<Spec> {
       if (!signal.aborted) await this.runner(entry.spec, { progress, signal });
       entry.status = signal.aborted ? "cancelled" : "done";
       if (!signal.aborted) entry.progress = 1;
-      entry.error = null;
+      entry.failure = null;
     } catch (error) {
-      entry.status = signal.aborted ? "cancelled" : "failed";
-      entry.error = signal.aborted ? null : error instanceof Error ? error.message : String(error);
+      if (signal.aborted) {
+        entry.status = "cancelled";
+        entry.failure = null;
+      } else {
+        const nothingLeft = error instanceof Error && error.message === "EXPORT_NOTHING_LEFT";
+        entry.status = "failed";
+        entry.failure = nothingLeft ? "nothingLeft" : "failed";
+        if (!nothingLeft) logProblem("export_failed", error);
+      }
     } finally {
       if (this.active?.entry === entry) this.active = null;
       this.notify();

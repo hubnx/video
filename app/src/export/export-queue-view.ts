@@ -49,7 +49,7 @@ export function exportQueueView<Spec>(queue: ExportQueue<Spec>): { element: HTML
       row.label.textContent = job.label;
       row.bar.value = job.progress;
       row.status.textContent = words.export.queue.statuses[job.status];
-      row.status.title = job.error ?? "";
+      row.status.title = job.failure ? words.export[job.failure] : "";
       row.cancel.hidden = !active;
     }
     clear.hidden = !hasFinished;
