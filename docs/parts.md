@@ -1,0 +1,40 @@
+# Parts: the next pieces of work, a line each
+
+Each part is about 35 minutes of building, with its proof. The order follows the decision tree in
+[plan.md](plan.md) › *Direction from 2026-12-15* (a draft until 2026-12-21, so the order may change) and the debt in
+plan.md › *Debt*. A part's brief reads the files it names, the release's design in [design/](design/) and the rival
+inventories in [research/inventory/](research/inventory/).
+
+**Tags**
+- **light**: proved by `pnpm typecheck` and a unit test (`vitest`) on any system.
+- **careful**: touches a person's files, saved projects, permissions or security. Gets a second, line-by-line review before it merges.
+- **mac**: needs a real screen, a real video or FFmpeg to prove it, for example screenshots at every size or frames
+  compared with a reference. Unit tests alone can't prove it.
+
+A row that starts **Built** is done. Parts in flight: none (2026-12-20).
+
+| Id | What | Proof | Tag |
+|---|---|---|---|
+| `checks-labels` | Every check in `app/scripts/check-*.ts` finds buttons, headings and fields by the words in `app/src/words.ts`, never by text typed into the check | A unit test reads the check scripts and fails on a typed string passed as a role's name, a label or a text to find | light |
+| `checks-waits` | The checks wait for the state they need, such as a button shown or a time reached, never for a fixed number of milliseconds. One settle time, held in one constant, comes before each verdict | A unit test fails on a bare `setTimeout` or `waitForTimeout` in a check script | light |
+| `tracks-model` | Project format 5: a timeline of tracks (video, audio, text), each an ordered list of clips with a source in and out and a place on the timeline. A format 4 project opens as one video track whose pieces are today's segments, looking and exporting the same (`app/src/shared/project.ts`, `migrate`) | Round-trip tests: every format 4 test project opens unchanged, and saving and reopening changes nothing | careful |
+| `tracks-edit-ops` | Edits on the tracks, written as plain functions: move, ripple delete, ripple trim, roll, slip, slide and split. Each one can be undone through `app/src/edit/history.ts` | Tests check what each edit keeps: the timeline's length, and every other clip's source times | light |
+| `tracks-snap` | A moved or trimmed edge snaps to the playhead, other clips' edges and markers within a few pixels at the current zoom | Unit tests at three zoom levels | light |
+| `tracks-zoom` | One time-to-pixel mapping for the timeline (fit, in, out, Ctrl or ⌘ with the wheel, a pinch), used both to draw it and to find what a click hit | Unit tests: drawn positions and clicks agree at every zoom | light |
+| `tracks-markers` | Markers and an in–out range: add, name, move, jump to the next or previous one; saved in the project | Unit tests; an old project opens with none | light |
+| `tracks-jkl` | J, K and L to play backwards, stop and play forwards. Each further press doubles the speed, up to 8×. Keys go through `app/src/key-routing.ts` | Unit tests on the speed's states | light |
+| `bin-model` | A project holds many clips: several files opened at once, each with its length and a thumbnail's place, any of them added to the timeline | Unit tests on the project's list and its migration | light |
+| `layout-editor` | The full editor's layout: viewer, bin, inspector and tracks, on the shared greys, type sizes and Lucide icons, with the accent #a21caf (#e879f9 in dark) | Screenshots at phone, tablet and desktop widths in both themes pass the clarity check | mac |
+| `compositor-tracks` | Preview and export draw every video track, the top one in front, and mix every audio track | The export's frames match the preview's on generated clips | mac |
+| `transcript-fix-word` | Correct a misheard word (1.2.2): its text changes, its times stay, and captions and the .srt follow. It can be undone | Unit tests on the transcript and the captions built from it | light |
+| `transcript-edges` | The four small transcript edges in plan.md › *Debt*: a double-click toggling twice, Shift-click on a pill, a struck pill putting back a whole piece, a zero-length word's message | One unit test for each | light |
+| `open-dropped-only` | The preload takes the dropped `File`, finds its path itself and sends only that, so only a file the person dropped or chose reaches the main process; `openVideo` and `pathOfDropped` leave the bridge (plan.md › *Debt*) | A test that the bridge exposes no call taking a path; the drop and the chooser still open a video | careful |
+| `transcript-append` | As each stretch of words arrives, only its own paragraphs are added, instead of drawing the whole transcript again (plan.md › *Debt*) | A test that a stretch arriving late in a two-hour transcript touches only its own paragraphs | light |
+| `punch-ins-stable` | Punch-ins alternate by something about each cut that doesn't change when another cut is put back (plan.md › *Debt*) | A test that putting back one cut leaves every other punch-in where it was | light |
+| `frame-keys` | Arrow keys move a short's frame; Shift moves it further (design/1.1-shorts.md › *Next*, 3) | Unit tests on the placement, its undo and its limits | light |
+| `export-range-audio` | Export choices: only the in–out range, or the sound alone (AAC or WAV) (`app/src/export/presets.ts`, `export-video.ts`) | Unit tests on the encoder's settings built for each choice | light |
+| `export-hevc` | HEVC export where the computer can encode it, using the same check as H.264 (`canEncodeVideo`). Where it can't, the choice isn't shown | Unit tests with the check answering yes and no | light |
+| `export-queue` | Several exports one after another, each with its progress and a cancel button | Unit tests on the queue's states | light |
+| `fcpxml-out` | The timeline written as FCPXML and OpenTimelineIO for other editors | Tests against small reference files of each format | light |
+| `titles-model` | Text clips on a text track: the words, font, size, colour, place, in and out; saved in the project | Unit tests; drawing them is `compositor-tracks`' | light |
+| `volume-fades` | A clip's volume and its fade in and out, applied when the tracks are mixed | Unit tests on the gain at sample times | light |
