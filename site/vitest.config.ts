@@ -2,4 +2,4 @@
  * outside Vite's runner, and the tests need none of the build. */
 import { defineConfig } from "vitest/config";
 
-export default defineConfig({ test: { include: ["tests/**/*.test.ts"], setupFiles: ["tests/helpers/orphan-watchdog.ts"], testTimeout: 20_000 } });
+export default defineConfig({ test: { include: ["tests/**/*.test.ts"], setupFiles: ["tests/helpers/orphan-watchdog.ts"], testTimeout: 20_000, maxWorkers: 6 } });
