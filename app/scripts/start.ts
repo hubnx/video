@@ -96,12 +96,16 @@ export function runningApps(listing: string): FrontApp[] {
   });
 }
 
-/** Wait for the preview to report the seek to the timeline. The bar itself changes before the frame loads. */
-export async function seekTo(page: Page, seconds: number): Promise<void> {
+export async function movePreviewBar(page: Page, seconds: number): Promise<void> {
   await page.locator(".preview-bar").evaluate((bar: HTMLInputElement, value) => {
     bar.value = String(value);
     bar.dispatchEvent(new Event("input"));
   }, seconds);
+}
+
+/** Wait for the preview to report the seek to the timeline. The bar itself changes before the frame loads. */
+export async function seekAndWaitForClock(page: Page, seconds: number): Promise<void> {
+  await movePreviewBar(page, seconds);
   await page.waitForFunction((wanted) => {
     const clock = document.querySelector<HTMLCanvasElement>(".preview-canvas")?.dataset.clock;
     return Math.abs(Number(clock) - wanted) < 1e-6;

@@ -94,8 +94,18 @@ try {
   // Sent once: opening again sends nothing more.
   const sentBefore = received.filter((body) => body.kind === "checkin").length;
   const second = await openApp();
-  await holdFor(3000, "Check that reopening sends no second check-in.");
-  await second.running.close();
+  let crashed = false;
+  second.page.once("crash", () => {
+    crashed = true;
+  });
+  try {
+    await holdFor(3000, "Check that reopening sends no second check-in.", {
+      failed: () => crashed || second.page.isClosed(),
+      message: "FEEDBACK_CHECK_FAILED: the second window crashed or closed during the check",
+    });
+  } finally {
+    await second.running.close();
+  }
   expect(received.filter((body) => body.kind === "checkin").length === sentBefore, "the check-in isn't sent again");
 
   // hubnx.com's own rules, on the same body: a dry run checks it whole and counts nothing.

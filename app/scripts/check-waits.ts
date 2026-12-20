@@ -1,13 +1,21 @@
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const POLL_MS = 100;
 
 /** Give the last redraw time to finish when there's no signal for it. */
 export const SETTLE_MS = 400;
 export const settle = () => sleep(SETTLE_MS);
 
 /** Only when the length of the observation itself matters to the check. */
-export function holdFor(ms: number, why: string): Promise<void> {
+export async function holdFor(ms: number, why: string, watch?: { failed: () => boolean; message: string }): Promise<void> {
   console.log(`Watching for ${ms / 1000} s: ${why}`);
-  return sleep(ms);
+  if (!watch) return sleep(ms);
+  const end = performance.now() + ms;
+  for (;;) {
+    if (watch.failed()) throw new Error(watch.message);
+    const remaining = end - performance.now();
+    if (remaining <= 0) return;
+    await sleep(Math.min(POLL_MS, remaining));
+  }
 }
 
 export function until(
@@ -27,7 +35,7 @@ export function until(
   async function poll() {
     try {
       if (await condition()) result.resolve();
-      else if (!expired) retry = setTimeout(poll, 100);
+      else if (!expired) retry = setTimeout(poll, POLL_MS);
     } catch (error) {
       result.reject(error);
     }

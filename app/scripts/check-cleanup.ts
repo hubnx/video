@@ -18,7 +18,7 @@ import { _electron as electron, type Page } from "playwright-core";
 import { words } from "../src/words.ts";
 import { cleanUpWithPauses } from "./cleanup-labels.ts";
 import { settle } from "./check-waits.ts";
-import { appFolder, electronEnvironment, electronProgram, seekTo, watchFrontmost } from "./start.ts";
+import { appFolder, electronEnvironment, electronProgram, seekAndWaitForClock, watchFrontmost } from "./start.ts";
 
 const stillBehind = watchFrontmost();
 const local = path.resolve(appFolder, "..", "local");
@@ -75,7 +75,7 @@ try {
   expect((await page.locator(".pause.cut").count()) === proposed, "Clean up cut every proposed silence");
   expect(await page.getByRole("button", { name: words.cleanup.putBackAll }).isVisible(), "the button now offers to put them all back");
   const first = { from: Number(await pauses.first().getAttribute("data-from")), to: Number(await pauses.first().getAttribute("data-to")) };
-  await seekTo(page, Math.max(0, first.from - 1));
+  await seekAndWaitForClock(page, Math.max(0, first.from - 1));
   const play = page.getByRole("button", { name: words.preview.play, exact: true });
   await play.click();
   const played = await watchPlayback(page, first.to + 0.5);
@@ -92,7 +92,9 @@ try {
   const filler = page.locator(".word.filler").first();
   if (await filler.count()) {
     await filler.click();
-    // Waits on what the app shows, never on wall time: under background priority the clock runs slow.
+    // Play also shows during the initial seek, before the preview of the cut starts.
+    await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
+    await play.waitFor();
     await page.locator(".word.filler.removed").first().waitFor({ timeout: 10_000 }).catch(() => {});
     expect((await filler.getAttribute("class"))!.includes("removed"), "one press cut a possible um");
     await page.getByRole("button", { name: words.cleanup.undo, exact: true }).click();
@@ -106,13 +108,12 @@ try {
   expect(savedRelaxed !== savedNatural, `Relaxed leaves more of each pause (${savedNatural} → ${savedRelaxed})`);
 
   // S splits at the playhead, Delete takes out the piece under it.
-  await play.waitFor(); // Let the preview of the filler cut stop before seeking to a split.
-  await seekTo(page, 20);
+  await seekAndWaitForClock(page, 20);
   await page.locator(".timeline-canvas").focus();
   await page.keyboard.press("s");
-  await seekTo(page, 25);
+  await seekAndWaitForClock(page, 25);
   await page.keyboard.press("s");
-  await seekTo(page, 22);
+  await seekAndWaitForClock(page, 22);
   await page.keyboard.press("Delete");
   await page.locator(".word.removed").first().waitFor({ timeout: 10_000 }).catch(() => {});
   const struck = await page.locator(".word.removed").count();

@@ -70,7 +70,7 @@ async function appWindow(): Promise<Page> {
   let lastError: unknown;
   await until(async () => {
     try {
-      browser ??= await chromium.connectOverCDP(`http://127.0.0.1:${WINDOW_PORT}`);
+      if (!browser?.isConnected()) browser = await chromium.connectOverCDP(`http://127.0.0.1:${WINDOW_PORT}`);
     } catch (error) {
       lastError = error; // not listening yet
       return false;
@@ -78,7 +78,7 @@ async function appWindow(): Promise<Page> {
     page = browser.contexts()[0]?.pages()[0];
     return page !== undefined;
   }, { timeoutMs: 60_000, what: "the older copy's window opening" }).catch((error: unknown) => {
-    if (!browser && lastError) console.log(`Last connection error: ${String(lastError)}`);
+    if (!browser?.isConnected() && lastError) console.log(`Last connection error: ${String(lastError)}`);
     throw error;
   });
   return page!;

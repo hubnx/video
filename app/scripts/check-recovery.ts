@@ -13,7 +13,7 @@ import { _electron as electron, type ElectronApplication, type Page } from "play
 import { words } from "../src/words.ts";
 import { cleanUpWithPauses } from "./cleanup-labels.ts";
 import { holdFor, until } from "./check-waits.ts";
-import { appFolder, electronEnvironment, electronProgram, seekTo, watchFrontmost } from "./start.ts";
+import { appFolder, electronEnvironment, electronProgram, seekAndWaitForClock, watchFrontmost } from "./start.ts";
 
 const stillBehind = watchFrontmost();
 const local = path.resolve(appFolder, "..", "local");
@@ -47,20 +47,28 @@ async function editSeen(page: Page): Promise<string> {
 rmSync(path.join(local, "app-data"), { recursive: true, force: true }); // a fresh copy; the models (local/models) stay
 let before = "";
 const first = await openClip();
+const child = first.app.process();
+const exited = () => child.signalCode !== null || child.exitCode !== null;
 try {
   await first.page.getByRole("button", { name: cleanUpWithPauses }).click();
-  await seekTo(first.page, 20);
+  await seekAndWaitForClock(first.page, 20);
   await first.page.locator(".timeline-canvas").focus();
   await first.page.keyboard.press("s");
   await first.page.keyboard.press("Delete");
   await first.page.getByRole("radio", { name: words.captions.styles.subtitles }).click();
   before = await editSeen(first.page);
-  await holdFor(1500, "Give autosave its second and the disk half a second before the crash.");
+  await holdFor(1500, "Give autosave its second and the disk half a second before the crash.", {
+    failed: () => exited() || first.page.isClosed(),
+    message: "RECOVERY_CHECK_FAILED: the first app closed before the forced crash",
+  });
 } finally {
-  const child = first.app.process();
-  child.kill("SIGKILL"); // a crash, not a quit: nothing gets to save on the way out
-  await until(() => child.signalCode !== null || child.exitCode !== null, { timeoutMs: 10_000, what: "the first app exiting" });
+  if (!exited()) {
+    if (!child.kill("SIGKILL")) throw new Error("RECOVERY_CHECK_FAILED: could not kill the first app");
+    await until(exited, { timeoutMs: 10_000, what: "the first app exiting" });
+  }
 }
+// A normal quit can flush pending edits even if autosave never ran.
+if (child.signalCode !== "SIGKILL") throw new Error("RECOVERY_CHECK_FAILED: the first app didn't exit from SIGKILL");
 const second = await openClip();
 try {
   const after = await editSeen(second.page);

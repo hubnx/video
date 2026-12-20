@@ -23,7 +23,7 @@ import { programName, targetOf } from "../electron/targets.ts";
 import type { CaptionOutput } from "../src/export/presets.ts";
 import { words } from "../src/words.ts";
 import { settle } from "./check-waits.ts";
-import { appFolder, electronEnvironment, electronProgram, seekTo, watchFrontmost } from "./start.ts";
+import { appFolder, electronEnvironment, electronProgram, seekAndWaitForClock, watchFrontmost } from "./start.ts";
 import { flashAndBeep, unevenSoundPackets } from "./sync-clip.ts";
 
 const stillBehind = watchFrontmost();
@@ -119,11 +119,11 @@ try {
   await withClip(numbered, async (app, page) => {
     // Take out 2–3 s: split at 2 and 3, then Delete with the playhead between.
     await page.locator(".timeline-canvas").focus();
-    await seekTo(page, 2);
+    await seekAndWaitForClock(page, 2);
     await page.keyboard.press("s");
-    await seekTo(page, 3);
+    await seekAndWaitForClock(page, 3);
     await page.keyboard.press("s");
-    await seekTo(page, 2.5);
+    await seekAndWaitForClock(page, 2.5);
     await page.keyboard.press("Delete");
     timings.numbered = await exportTo(app, page, numbered, cutOut, "none");
     // The day-7 check-in's one ask, after this first export that worked, with exactly its numbers; answered, it's gone

@@ -15,7 +15,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { _electron as electron, type Page } from "playwright-core";
 import { words } from "../src/words.ts";
-import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "./start.ts";
+import { appFolder, electronEnvironment, electronProgram, movePreviewBar, watchFrontmost } from "./start.ts";
 
 const stillBehind = watchFrontmost();
 const local = path.resolve(appFolder, "..", "local");
@@ -67,11 +67,8 @@ async function readNumber(page: Page, turned: boolean): Promise<number> {
  * own record of the frame drawn. Waiting only for "close to the moment" passed before a seek to the next frame had
  * drawn (a frame is 0.033 s; the old tolerance was 0.04 s), so the pixels read were the last frame's: the 1-in-40
  * miss of 2026-11-21, a fault of this check, not the app. A frame never drawn times out, and says which was. */
-async function seekTo(page: Page, seconds: number): Promise<void> {
-  await page.locator(".preview-bar").evaluate((bar: HTMLInputElement, value) => {
-    bar.value = String(value);
-    bar.dispatchEvent(new Event("input"));
-  }, seconds);
+async function seekAndWaitForFrame(page: Page, seconds: number): Promise<void> {
+  await movePreviewBar(page, seconds);
   const target = Math.floor(seconds * RATE + 1e-6);
   await page.waitForFunction(({ target, rate }) => {
     const drawn = document.querySelector<HTMLCanvasElement>(".preview-canvas")?.dataset.drawn;
@@ -111,7 +108,7 @@ try {
     const frames = Array.from({ length: Number(process.env.SEEKS ?? 40) }, () => Math.floor(Math.random() * (FRAMES - 1)));
     let misses = 0;
     for (const frame of frames) {
-      await seekTo(page, frame / RATE);
+      await seekAndWaitForFrame(page, frame / RATE);
       const shown = await readNumber(page, false);
       if (shown !== frame) {
         misses++;
@@ -123,7 +120,7 @@ try {
     console.log(`seeks: ${frames.length - misses} of ${frames.length} showed the exact frame`);
 
     // Picture against sound while playing.
-    await seekTo(page, 4);
+    await seekAndWaitForFrame(page, 4);
     await page.getByRole("button", { name: words.preview.play }).click();
     const offsets = await page.evaluate(({ rate }) => new Promise<number[]>((resolve) => {
       const canvas = document.querySelector<HTMLCanvasElement>(".preview-canvas")!;
@@ -149,7 +146,7 @@ try {
   // A phone held upright: stored landscape, shown upright.
   await withClip(sideways, async (page) => {
     for (const frame of [0, 77, 250]) {
-      await seekTo(page, frame / RATE);
+      await seekAndWaitForFrame(page, frame / RATE);
       const shown = await readNumber(page, true);
       if (shown !== frame) failures.push(`sideways clip at frame ${frame} read ${shown}: not turned upright the right way`);
     }
