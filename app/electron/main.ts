@@ -220,7 +220,7 @@ async function start(): Promise<void> {
     }
   };
 
-  ipcMain.handle(CHANNELS.openVideo, (_event, file: unknown) => {
+  ipcMain.handle(CHANNELS.openDropped, (_event, file: unknown) => {
     if (typeof file !== "string" || !path.isAbsolute(file)) throw new Error("not a file's path");
     return open(file);
   });

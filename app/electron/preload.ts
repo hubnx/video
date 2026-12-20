@@ -4,6 +4,7 @@
  */
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from "electron";
 import { CHANNELS, type VideoApi } from "../src/shared/app-api.ts";
+import { openDroppedFile } from "./preload-open.ts";
 
 function subscribe<Value>(channel: string, listener: (value: Value) => void): () => void {
   const handler = (_event: IpcRendererEvent, value: Value) => listener(value);
@@ -15,8 +16,7 @@ const api: VideoApi = {
   appVersion: () => ipcRenderer.invoke(CHANNELS.appVersion),
   ffmpeg: () => ipcRenderer.invoke(CHANNELS.ffmpeg),
   openWebsite: (page) => ipcRenderer.invoke(CHANNELS.openWebsite, page),
-  pathOfDropped: (file) => webUtils.getPathForFile(file),
-  openVideo: (path) => ipcRenderer.invoke(CHANNELS.openVideo, path),
+  openDropped: (file) => openDroppedFile(file, webUtils, (filePath) => ipcRenderer.invoke(CHANNELS.openDropped, filePath)),
   chooseVideo: () => ipcRenderer.invoke(CHANNELS.chooseVideo),
   planClip: (clipId, decodes) => ipcRenderer.invoke(CHANNELS.planClip, clipId, decodes),
   cancelClip: (clipId) => ipcRenderer.invoke(CHANNELS.cancelClip, clipId),

@@ -46,7 +46,7 @@ export function startView(opened: (result: Opened) => void): HTMLElement {
     const file = event.dataTransfer?.files[0];
     if (!file) return;
     begin();
-    window.video.openVideo(window.video.pathOfDropped(file)).then(handle, () => handle({ refused: "unreadable" }));
+    window.video.openDropped(file).then(handle, () => handle({ refused: "unreadable" }));
   });
 
   return element("section", { className: "start", attributes: { "aria-labelledby": "start-heading" } },

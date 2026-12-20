@@ -49,7 +49,7 @@ export const CHANNELS = {
   appVersion: "app:version",
   ffmpeg: "ffmpeg:found",
   openWebsite: "app:open-website",
-  openVideo: "clip:open",
+  openDropped: "clip:open-dropped",
   chooseVideo: "clip:choose",
   planClip: "clip:plan",
   cancelClip: "clip:cancel",
@@ -175,9 +175,8 @@ export interface VideoApi {
   appVersion(): Promise<string>;
   ffmpeg(): Promise<FfmpegFound | null>;
   openWebsite(page: WebsitePage): Promise<void>;
-  /** The path of a file dropped on the window: Electron no longer puts it on File itself. */
-  pathOfDropped(file: File): string;
-  openVideo(path: string): Promise<OpenResult>;
+  /** The preload gets the path from webUtils.getPathForFile so the window can't supply an arbitrary path. */
+  openDropped(file: File): Promise<OpenResult>;
   /** The system's file dialog; null when the person closed it. */
   chooseVideo(): Promise<OpenResult | null>;
   /** Starts the clip's jobs, once the window knows whether it can decode the original (electron/ffmpeg-jobs.ts). */
