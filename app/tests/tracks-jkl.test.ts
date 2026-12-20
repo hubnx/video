@@ -189,7 +189,9 @@ describe("Player shuttle playback", () => {
           });
           maxInFlight = Math.max(maxInFlight, pending.length);
         }),
-      async *from() {},
+      async *from(seconds: number) {
+        for (let step = 0; ; step++) yield makeSample(seconds + step / 30);
+      },
       close() {},
     } as unknown as Frames;
     compositor = {
@@ -218,6 +220,9 @@ describe("Player shuttle playback", () => {
     const afterPlay = player.time;
     expect(afterPlay).toBeGreaterThanOrEqual(0.45);
     expect(afterPlay).toBeLessThan(0.6);
+    expect(drawnAt.length).toBeGreaterThan(5);
+    expect(drawnAt.at(-1)).toBeGreaterThan(0.4);
+    expect(drawnAt.at(-1)).toBeLessThanOrEqual(afterPlay);
 
     expect(player.shuttle("k")).toBe(0);
     expect(player.playing).toBe(false);
@@ -553,5 +558,49 @@ describe("Player shuttle playback", () => {
 
     player.close();
     expect(openSamples).toBe(0);
+  });
+
+  it("stops L and fast-forward at the end of the last kept piece without looping or showing a cut ending", async () => {
+    const clock = new RealTimeClock();
+    const player = new Player(frames, clock, compositor, 10, () => {});
+    player.setSkips([{ start: 8, end: 10 }]);
+
+    for (const start of [() => expect(player.shuttle("l")).toBe(1), () => player.setShuttleSpeed(4)]) {
+      await seekAndDraw(player, 7.5);
+      drawnAt = [];
+      start();
+      await vi.advanceTimersByTimeAsync(1500);
+      await flushDecodes();
+      expect(player.playing).toBe(false);
+      expect(player.speed).toBe(0);
+      expect(player.time).toBeGreaterThan(7.9);
+      expect(player.time).toBeLessThan(8);
+      expect(drawnAt.length).toBeGreaterThan(0);
+      expect(drawnAt.every((at) => at < 8)).toBe(true);
+      expect(drawnAt.at(-1)).toBeCloseTo(8, 3);
+    }
+
+    player.close();
+    expect(openSamples).toBe(0);
+  });
+
+  it("rejects a failed initial seek so clip preparation can report it, and closes samples if drawing throws", async () => {
+    const clock = new RealTimeClock();
+    const player = new Player(frames, clock, compositor, 10, () => {});
+
+    const failed = expect(player.seek(0)).rejects.toThrow("corrupt clip");
+    await rejectNext(new Error("corrupt clip"));
+    await failed;
+    expect(logProblem).not.toHaveBeenCalled();
+
+    compositor.draw = () => {
+      throw new Error("draw failed");
+    };
+    const drawFailed = expect(player.seek(1)).rejects.toThrow("draw failed");
+    await resolveNext();
+    await drawFailed;
+    expect(openSamples).toBe(0);
+
+    player.close();
   });
 });
