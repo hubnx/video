@@ -81,7 +81,7 @@ it("builds whole-timeline video settings for wide 4K/1080p at 30 and 60 fps, and
     scope: "whole",
     extension: ".mp4",
     segments: cutTimeline,
-    video: { width: 3840, height: 2160, frameRate: 30, bitrate: 40_000_000 },
+    video: { width: 3840, height: 2160, frameRate: 30, bitrate: 40_000_000, codec: "avc" },
     audio: { codec: "aac", bitrate: 192_000, sampleRate: 48_000, channels: 2 },
   });
   expect(wide4k30.segments).not.toBe(cutTimeline);
@@ -90,26 +90,31 @@ it("builds whole-timeline video settings for wide 4K/1080p at 30 and 60 fps, and
     kind: "video", scope: "whole", range: null, segments: cutTimeline,
     width: 3840, height: 2160, frameRate: 60, size: "4K", shorts: false,
   });
-  expect(wide4k60.video).toEqual({ width: 3840, height: 2160, frameRate: 60, bitrate: 60_000_000 });
+  expect(wide4k60.video).toEqual({ width: 3840, height: 2160, frameRate: 60, bitrate: 60_000_000, codec: "avc" });
 
   const wide1080p30 = buildExportSettings({
     kind: "video", scope: "whole", range: null, segments: cutTimeline,
     width: 3840, height: 2160, frameRate: 30, size: "1080p", shorts: false,
   });
-  expect(wide1080p30.video).toEqual({ width: 1920, height: 1080, frameRate: 30, bitrate: 8_000_000 });
+  expect(wide1080p30.video).toEqual({ width: 1920, height: 1080, frameRate: 30, bitrate: 8_000_000, codec: "avc" });
+  const wide1080p30Hevc = buildExportSettings({
+    kind: "video", scope: "whole", range: null, segments: cutTimeline,
+    width: 3840, height: 2160, frameRate: 30, size: "1080p", shorts: false, codec: "hevc",
+  });
+  expect(wide1080p30Hevc.video).toEqual({ width: 1920, height: 1080, frameRate: 30, bitrate: 4_800_000, codec: "hevc" });
 
   const wide1080p60 = buildExportSettings({
     kind: "video", scope: "whole", range: stretch(1, 5), segments: cutTimeline,
     width: 3840, height: 2160, frameRate: 60, size: "1080p", shorts: false,
   });
   expect(wide1080p60.segments).toEqual(cutTimeline);
-  expect(wide1080p60.video).toEqual({ width: 1920, height: 1080, frameRate: 60, bitrate: 12_000_000 });
+  expect(wide1080p60.video).toEqual({ width: 1920, height: 1080, frameRate: 60, bitrate: 12_000_000, codec: "avc" });
 
   const shorts60 = buildExportSettings({
     kind: "video", scope: "whole", range: null, segments: cutTimeline,
     width: 3840, height: 2160, frameRate: 60, size: "4K", shorts: true,
   });
-  expect(shorts60.video).toEqual({ width: 1080, height: 1920, frameRate: 60, bitrate: 12_000_000 });
+  expect(shorts60.video).toEqual({ width: 1080, height: 1920, frameRate: 60, bitrate: 12_000_000, codec: "avc" });
   expect(shorts60.audio).toEqual({ codec: "aac", bitrate: 192_000, sampleRate: 48_000, channels: 2 });
 });
 
@@ -123,7 +128,7 @@ it("builds range-only video settings with sliced segments and AAC audio", () => 
     scope: "range",
     extension: ".mp4",
     segments: [segment("clip-1", 2, 4), segment("clip-1", 6, 8)],
-    video: { width: 1920, height: 1080, frameRate: 30, bitrate: 8_000_000 },
+    video: { width: 1920, height: 1080, frameRate: 30, bitrate: 8_000_000, codec: "avc" },
     audio: { codec: "aac", bitrate: 192_000, sampleRate: 48_000, channels: 2 },
   });
 
