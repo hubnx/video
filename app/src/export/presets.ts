@@ -38,3 +38,7 @@ export const SHORTS_LONGEST_SECONDS = 180;
 /** How captions go out with the export: drawn into the picture, as an .srt file beside it, or not at all. */
 export const CAPTION_OUTPUTS = ["burnedIn", "file", "none"] as const;
 export type CaptionOutput = (typeof CAPTION_OUTPUTS)[number];
+
+/** Video codecs the export can write: H.264 everywhere, and HEVC where the computer's encoder handles it. */
+export const EXPORT_CODECS = ["avc", "hevc"] as const;
+export type ExportCodec = (typeof EXPORT_CODECS)[number];

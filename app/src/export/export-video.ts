@@ -1,11 +1,12 @@
 /**
  * Export's picture, made in the window: every frame of the edit at a steady rate, drawn by the preview's own compositor
- * and captions (so the export is what the preview showed), encoded to H.264 on the computer's own encoder where it has
- * one (docs/plan.md › How it's built: its patents are the system's), and written as an MP4 a piece at a time through the
- * main process, which then adds the sound (electron/exports.ts). Frames are read from the clip by timestamp, so a phone's
- * varying frame rate lands on the steady one without drift.
+ * and captions (so the export is what the preview showed), encoded to H.264 (or HEVC where available) on the computer's
+ * own encoder where it has one (docs/plan.md › How it's built: its patents are the system's), and written as an MP4 a
+ * piece at a time through the main process, which then adds the sound (electron/exports.ts). Frames are read from the
+ * clip by timestamp, so a phone's varying frame rate lands on the steady one without drift.
  */
 import { ALL_FORMATS, canEncodeVideo, CanvasSource, Input, Mp4OutputFormat, Output, Quality, StreamTarget, UrlSource, VideoSampleSink, type VideoSample } from "mediabunny";
+import type { ExportCodec } from "./presets.ts";
 import { captionAt, drawCaption, type CaptionLook, type CaptionStyle } from "../preview/captions.ts";
 import { Compositor, type QuarterTurns } from "../preview/compositor.ts";
 import type { ViewAt } from "../preview/player.ts";
@@ -20,6 +21,7 @@ export interface ExportPicture {
   height: number;
   frameRate: number;
   bitrate: number;
+  codec?: ExportCodec;
   /** Captions burned into the picture, or null for none (an SRT file beside it instead, or nothing). */
   captions: { lines: readonly CaptionLine[]; style: CaptionStyle; look: CaptionLook } | null;
   /** The part of the picture shown at each moment, as the preview showed it (a short's window, a punch-in). */
@@ -46,10 +48,11 @@ export async function exportPicture(plan: ExportPicture, write: (position: numbe
       format: new Mp4OutputFormat(),
       target: new StreamTarget(new WritableStream({ write: (chunk) => write(chunk.position, chunk.data) }), { chunked: true, chunkSize: 8 * 1024 * 1024 }),
     });
+    const codec = plan.codec ?? "avc";
     // A bitrate goes in as { bitrate }: a bare number is a 0-1 quality level (the project's rules › Traps).
     const quality = new Quality({ bitrate: plan.bitrate, bitrateMode: "variable" });
-    const source = new CanvasSource(canvas, { codec: "avc", quality, keyFrameInterval: 2,
-      hardwareAcceleration: await encoderAcceleration(plan.width, plan.height, plan.frameRate, quality) });
+    const source = new CanvasSource(canvas, { codec, quality, keyFrameInterval: 2,
+      hardwareAcceleration: await encoderAcceleration(codec, plan.width, plan.height, plan.frameRate, quality) });
     output.addVideoTrack(source, { frameRate: plan.frameRate });
     await output.start();
 
@@ -111,12 +114,60 @@ export async function exportPicture(plan: ExportPicture, write: (position: numbe
   }
 }
 
-/** The graphics chip's H.264 encoder where there is one, else the browser's own: asked for alone, a computer without
- * one (GitHub's Windows, a virtual machine, an older PC) refused the export outright (the fresh-install check,
- * 2026-11-25: "not supported in this environment"). */
-async function encoderAcceleration(width: number, height: number, frameRate: number, quality: Quality): Promise<HardwareAcceleration> {
+export type CanEncodeCheck = (
+  codec: ExportCodec,
+  options: { width: number; height: number; frameRate: number; quality: Quality; hardwareAcceleration: HardwareAcceleration },
+) => Promise<boolean>;
+
+async function findEncoderAcceleration(
+  codec: ExportCodec,
+  width: number,
+  height: number,
+  frameRate: number,
+  quality: Quality,
+  check: CanEncodeCheck,
+): Promise<HardwareAcceleration | null> {
   for (const hardwareAcceleration of ["prefer-hardware", "no-preference", "prefer-software"] as const) {
-    if (await canEncodeVideo("avc", { width, height, frameRate, quality, hardwareAcceleration })) return hardwareAcceleration;
+    if (await check(codec, { width, height, frameRate, quality, hardwareAcceleration })) return hardwareAcceleration;
   }
-  throw new Error("EXPORT_NO_H264_ENCODER");
+  return null;
+}
+
+/** The graphics chip's encoder where there is one, else the browser's own: asked for alone, a computer without one
+ * (GitHub's Windows, a virtual machine, an older PC) refused the export outright (the fresh-install check,
+ * 2026-11-25: "not supported in this environment"). */
+export async function encoderAcceleration(
+  codec: ExportCodec,
+  width: number,
+  height: number,
+  frameRate: number,
+  quality: Quality,
+  check: CanEncodeCheck = canEncodeVideo,
+): Promise<HardwareAcceleration> {
+  const found = await findEncoderAcceleration(codec, width, height, frameRate, quality, check);
+  if (found) return found;
+  throw new Error(codec === "hevc" ? "EXPORT_NO_HEVC_ENCODER" : "EXPORT_NO_H264_ENCODER");
+}
+
+/** Whether this computer can encode `codec` at the given size, frame rate and bitrate, using the same probe as export. */
+export async function canExportCodec(
+  codec: ExportCodec,
+  options: { width: number; height: number; frameRate: number; bitrate: number },
+  check: CanEncodeCheck = canEncodeVideo,
+): Promise<boolean> {
+  const quality = new Quality({ bitrate: options.bitrate, bitrateMode: "variable" });
+  return (await findEncoderAcceleration(codec, options.width, options.height, options.frameRate, quality, check)) !== null;
+}
+
+/** The video codecs this computer can export at these settings: H.264 always, plus HEVC where it can encode it. */
+export async function availableVideoCodecs(
+  options: { width: number; height: number; frameRate: number; bitrate: number },
+  check: CanEncodeCheck = canEncodeVideo,
+): Promise<ExportCodec[]> {
+  return (await canExportCodec("hevc", options, check)) ? ["avc", "hevc"] : ["avc"];
+}
+
+/** Show the codec choice only when there is more than one codec to choose between. */
+export function shouldShowCodecChoice(codecs: readonly ExportCodec[]): boolean {
+  return codecs.length > 1;
 }

@@ -7,10 +7,11 @@ import { APP_NAME, type CheckInCounts, type FeedbackDraft, type FeedbackResult, 
 import type { JobKind } from "./shared/media.ts";
 import type { CaptionStyle } from "./preview/captions.ts";
 import type { Spacing } from "./edit/cleanup.ts";
-import type { CaptionOutput } from "./export/presets.ts";
+import type { CaptionOutput, ExportCodec } from "./export/presets.ts";
 import type { WordCutRefusal, WordState } from "./edit/word-editing.ts";
 
 const WORD_STATES = { kept: "kept", cut: "cut" } satisfies Record<WordState, string>;
+const EXPORT_CODEC_NAMES = { avc: "H.264", hevc: "HEVC" } satisfies Record<ExportCodec, string>;
 
 export const words = {
   appName: APP_NAME,
@@ -181,6 +182,8 @@ export const words = {
     // The same names as the Short switch, so one thing has one name.
     destinations: { video: "Wide (16:9)", shorts: "Short (9:16)" } satisfies Record<"video" | "shorts", string>,
     size: "Size:",
+    codec: "Codec:",
+    codecs: EXPORT_CODEC_NAMES,
     captions: "Captions:",
     captionOutputs: { burnedIn: "In the video", file: "As a file (.srt)", none: "None" } satisfies Record<CaptionOutput, string>,
     youtube: "Ready for YouTube: the format and loudness YouTube recommends.",
@@ -189,8 +192,8 @@ export const words = {
     tooLong: (length: string) => `This edit runs ${length}. YouTube Shorts and Reels take up to 3 minutes; TikTok takes longer. To keep one part, split at its start and end, then delete the pieces around it.`,
     findingSpeaker: "Finding the speaker…",
     details: "Details",
-    detailsText: (width: number, height: number, frameRate: number, megabits: number) =>
-      `H.264 video, ${width} × ${height} at ${Number(frameRate.toFixed(2))} frames a second and ${megabits} Mb/s; AAC sound at 192 kb/s, evened to −14 LUFS, YouTube's loudness.`,
+    detailsText: (width: number, height: number, frameRate: number, megabits: number, codec: ExportCodec = "avc") =>
+      `${EXPORT_CODEC_NAMES[codec]} video, ${width} × ${height} at ${Number(frameRate.toFixed(2))} frames a second and ${megabits} Mb/s; AAC sound at 192 kb/s, evened to −14 LUFS, YouTube's loudness.`,
     savesTo: "Saves to:",
     place: (folder: string, file: string) => `${folder} › ${file}`,
     change: "Change…",
