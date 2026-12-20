@@ -39,7 +39,7 @@ A row that starts **Built** is done. Parts in flight (2026-12-20): see the build
 | `fcpxml-out` | The timeline written as FCPXML and OpenTimelineIO for other editors | Tests against small reference files of each format | light |
 | `titles-model` | Text clips on a text track: the words, font, size, colour, place, in and out; saved in the project | Unit tests; drawing them is `compositor-tracks`' | light |
 | `volume-fades` | A clip's volume and its fade in and out, applied when the tracks are mixed | Unit tests on the gain at sample times | light |
-| `picture-transform` | Move, scale and rotate a picture about its centre, with the inverse for picking a point in the viewer | Unit tests on corners, order of operations and round trips on wide and tall pictures | light |
+| `picture-transform` | **Built** 2026-12-20 (the maths both ways; the viewer's handles use it with `layout-editor`). Move, scale and rotate a picture about its centre, with the inverse for picking a point in the viewer | Unit tests on corners, order of operations and round trips on wide and tall pictures | light |
 | `aspect-crop` | Crop an upright picture to a chosen aspect around a chosen point, sharing the rule with 9:16 shorts | Unit tests on aspect, edge clamps, upright sizes and unchanged short framing | light |
 | `clip-speed` | Map elapsed time to source time for one trimmed piece at a constant forward speed, including its new duration | Unit tests at half, normal, double and fractional speed, including the last flick and a long seek | light |
 | `property-keyframes` | Set, replace, remove, step between and sample one numeric property’s linear or held keyframes | Unit tests on exact keys, interpolation, replacement, deletion and strict previous and next jumps | light |
