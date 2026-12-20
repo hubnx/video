@@ -19,7 +19,7 @@ import { flicksOf, secondsOf, type Flicks } from "./shared/time.ts";
 import type { Word } from "./shared/transcript.ts";
 import { findPhrase, matchFrom, phraseIndex, type Match, type PhraseIndex } from "./transcript-find.ts";
 import { changedIndexes, endsSentence, pausesByWord, sameStretches, sharedWords, startsParagraph, wordStartingAt } from "./transcript-layout.ts";
-import { clearSelection, countStates, extendToPause, holdingOf, moveTo, pauseSelected, rebase, samePlace, select, selectAll, selectedRange, sentenceStep, shouldToggleMark, START, step, withPauseDrawn,
+import { clearSelection, countStates, extendToPause, holdingOf, moveTo, pauseSelected, rebase, samePlace, select, selectAll, selectedRange, sentenceStep, shouldToggleMark, singleWord, START, step, withPauseDrawn,
   type CursorLayout, type Direction, type WordCursor, type WordRange } from "./transcript-selection.ts";
 import { words as wordsShown } from "./words.ts";
 
@@ -72,7 +72,6 @@ type Mark = { kind: "pause"; pill: Pill } | { kind: "um"; index: number; filler:
 
 const WORD_ID = "transcript-word-";
 const PAUSE_ID = "transcript-pause-";
-/** The room between the selection and the bar over it, in CSS pixels. */
 
 export function transcriptView(editing: WordEditing, marks: TranscriptMarks, host: TranscriptHost): TranscriptView {
   const mac = onMac(navigator.userAgent);
@@ -87,8 +86,10 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   const cutButton = element("button", { type: "button", textContent: shown.cutWords, title: shown.cutWordsTitle, onclick: () => cutSelection() });
   const putBackButton = element("button", { type: "button", textContent: shown.putBackWords, title: shown.putBackWordsTitle,
     onclick: () => putBack("selection") });
+  const correctButton = element("button", { type: "button", textContent: shown.correct, title: shown.correctTitle, onclick: () => correct() });
+  const correction = element("input", { type: "text", className: "word-correction", hidden: true, attributes: { "aria-label": shown.correctionLabel } });
   const bar = element("div", { className: "selection-bar", hidden: true, attributes: { role: "toolbar", "aria-label": shown.bar } },
-    barText, cutButton, putBackButton);
+    barText, cutButton, putBackButton, correctButton);
 
   const findInput = element("input", { type: "text", className: "find-input", placeholder: shown.find.placeholder,
     attributes: { "aria-label": shown.find.label } });
@@ -100,7 +101,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   // Find, then the hint or (while words are selected) the selection bar, held at the top as the transcript scrolls: the
   // bar never covers the words or the hint, and stays in view far down an hour's talk (gate 2's screens, 2026-12-03).
   const head = element("div", { className: "transcript-head" }, findBar, element("div", { className: "transcript-head-row" }, hint, bar));
-  const view = element("section", { className: "transcript", attributes: { "aria-label": shown.label } }, head, waiting, list, said);
+  const view = element("section", { className: "transcript", attributes: { "aria-label": shown.label } }, head, waiting, list, correction, said);
 
   // What's drawn, kept to redraw only what changes.
   let drawnWords: readonly Word[] = [];
@@ -164,8 +165,15 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
    * again, the caret and selection carried over by time. */
   const drawWords = (words: readonly Word[]) => {
     const kept = sharedWords(drawnWords, words);
-    if (kept < drawnWords.length) {
-      cursor = rebase(cursor, drawnWords, words);
+    // A finished transcript can replace the word under an open input.
+    if (!correction.hidden && kept <= cursor.caret) list.focus({ preventScroll: true });
+    // Keep the spans (including the playing word) for corrections that leave paragraph breaks in place.
+    const sameTimes = kept < drawnWords.length && sameStretches(drawnWords, words);
+    const changed = sameTimes ? changedIndexes(drawnWords, words) : [];
+    if (sameTimes && changed.every((index) => endsSentence(drawnWords[index]!.text) === endsSentence(words[index]!.text))) {
+      for (const index of changed) spans[index]!.textContent = words[index]!.text;
+    } else if (kept < drawnWords.length) {
+      if (!sameTimes) cursor = rebase(cursor, drawnWords, words);
       list.replaceChildren();
       [spans, states, pills, pillsBefore, fillerAt, fillerCanPutBack] = [[], [], [], new Map(), new Map(), new Map()];
       [lastParagraph, caretElement, drawnRange, sentRange, lit] = [null, null, null, null, null];
@@ -279,7 +287,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     drawStates();
     showCursor();
     showSelection();
-    if (wordsChanged && !findBar.hidden) search();
+    if (wordsChanged && !findBar.hidden) findAsTyped();
   };
 
   // The caret and the selection.
@@ -337,6 +345,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     barText.textContent = refusal ?? (waitingForWords ? shown.refusals["transcript-not-done"] : shown.selection(kept + cut, secondsOfRange(range)));
     cutButton.hidden = kept === 0 || waitingForWords;
     putBackButton.hidden = cut === 0;
+    correctButton.hidden = !singleWord(cursor);
     bar.hidden = false;
     hint.hidden = true;
   };
@@ -360,6 +369,33 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     if (scroll) caretElement?.scrollIntoView({ block: "nearest" });
     if (speak) announceSelection();
   };
+
+  // The input sits over the word, outside the listbox so typing keeps its own keys and focus.
+  const correct = () => {
+    correction.value = drawnWords[cursor.caret]!.text;
+    correction.setCustomValidity("");
+    correction.hidden = false;
+    correction.scrollIntoView({ block: "nearest" });
+    correction.focus({ preventScroll: true });
+    correction.select();
+  };
+
+  correction.addEventListener("blur", () => (correction.hidden = true));
+  correction.addEventListener("input", () => correction.setCustomValidity(""));
+  correction.addEventListener("keydown", (event) => {
+    if (event.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
+    event.preventDefault();
+    if (event.key === "Enter") {
+      const refused = editing.fixWord(cursor.caret, correction.value);
+      if (refused) {
+        correction.setCustomValidity(shown.fixRefusals[refused]);
+        correction.reportValidity();
+        return;
+      }
+      render();
+    }
+    list.focus({ preventScroll: true });
+  });
 
   // Cutting and putting back, each said to a screen reader.
 
@@ -457,6 +493,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
       case "clear": return setCursor(clearSelection(cursor));
       case "play": return playFrom();
       case "cut": return cutSelection();
+      case "correct": return correct();
       case "put-back": return putBack(command.of);
       case "toggle-mark": {
         const mark = caretMark();
@@ -471,7 +508,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   list.addEventListener("keydown", (event) => {
     const range = selectedRange(cursor);
     const command = transcriptCommand(keyPress(event), { holding: holdingOf(states, range), caretOnMark: caretMark() !== null,
-      caretCut: !cursor.pause && states[cursor.caret] === "cut", searched: query !== "" }, mac);
+      singleWord: singleWord(cursor), caretCut: !cursor.pause && states[cursor.caret] === "cut", searched: query !== "" }, mac);
     if (!command) {
       if (event.key === "Escape" && !findBar.hidden) closeFind();
       return; // S, undo and redo go on to the window

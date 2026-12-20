@@ -83,20 +83,29 @@ export function captionLines(words: readonly Word[], shape: CaptionShape = SUBTI
   return captions;
 }
 
+export function lineText(words: readonly Word[]): string {
+  return words.map((word) => word.text).join(" ");
+}
+
 /** A caption's text broken into at most `shape.lines` lines of about equal length, never splitting a word. */
 export function captionText(caption: CaptionLine, shape: CaptionShape = SUBTITLES): string[] {
-  const text = caption.words.map((word) => word.text);
-  const whole = text.join(" ");
-  if (whole.length <= shape.charactersPerLine || shape.lines < 2) return [whole];
+  return captionWordLines(caption, shape).map(lineText);
+}
+
+/** A correction can contain spaces but still has just one time to light up. */
+export function captionWordLines({ words }: CaptionLine, shape: CaptionShape = SUBTITLES): Word[][] {
+  const length = words.reduce((sum, word) => sum + word.text.length, words.length - 1);
+  if (length <= shape.charactersPerLine || shape.lines < 2 || words.length < 2) return [words];
   // The break that makes the two lines most even, the top line never longer than allowed.
   let best = 1;
   let bestGap = Infinity;
-  for (let split = 1; split < text.length; split++) {
-    const top = text.slice(0, split).join(" ").length;
-    const bottom = text.slice(split).join(" ").length;
+  let top = words[0]!.text.length;
+  for (let split = 1; split < words.length; split++) {
+    const bottom = length - top - 1;
     if (top > shape.charactersPerLine) break;
     const gap = Math.abs(top - bottom);
     if (gap < bestGap) [best, bestGap] = [split, gap];
+    top += 1 + words[split]!.text.length;
   }
-  return [text.slice(0, best).join(" "), text.slice(best).join(" ")];
+  return [words.slice(0, best), words.slice(best)];
 }

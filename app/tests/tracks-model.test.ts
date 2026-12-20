@@ -107,9 +107,9 @@ describe("track helpers", () => {
   });
 });
 
-describe("migration from versions 1, 2, 3, and 4 to version 5", () => {
-  it("opens every older version as version 5 without losing clips, choices, or edit fields", () => {
-    expect(PROJECT_VERSION).toBe(5);
+describe("migration from versions 1, 2, 3, and 4 to the current version", () => {
+  it("opens versions 1–4 as the current version without losing clips, choices, or edit fields", () => {
+    expect(PROJECT_VERSION).toBe(6);
     const clip = sampleClip(20);
     const removed: Removed[] = [{ start: s(2), end: s(4), reason: "silence" }];
     const splits: Flicks[] = [s(10)];
@@ -127,9 +127,9 @@ describe("migration from versions 1, 2, 3, and 4 to version 5", () => {
     const fromV1 = migrate(v1);
     expect(fromV1).toEqual({
       format: PROJECT_FORMAT,
-      version: 5,
+      version: PROJECT_VERSION,
       clips: [clip],
-      edit: { removed, splits, zoomChanges: [], framePlacements: [], tracks: expectedTracks },
+      edit: { removed, splits, zoomChanges: [], framePlacements: [], tracks: expectedTracks, wordFixes: [] },
       choices: { spacing: "tight", captionStyle: "subtitles", hideFillersInCaptions: false, cleanVoice: true, shorts: false, smoothCuts: false },
     });
 
@@ -143,9 +143,9 @@ describe("migration from versions 1, 2, 3, and 4 to version 5", () => {
     const fromV2 = migrate(v2);
     expect(fromV2).toEqual({
       format: PROJECT_FORMAT,
-      version: 5,
+      version: PROJECT_VERSION,
       clips: [clip],
-      edit: { removed, splits, zoomChanges, framePlacements: [], tracks: expectedTracks },
+      edit: { removed, splits, zoomChanges, framePlacements: [], tracks: expectedTracks, wordFixes: [] },
       choices: v2.choices,
     });
 
@@ -159,9 +159,9 @@ describe("migration from versions 1, 2, 3, and 4 to version 5", () => {
     const fromV3 = migrate(v3);
     expect(fromV3).toEqual({
       format: PROJECT_FORMAT,
-      version: 5,
+      version: PROJECT_VERSION,
       clips: [clip],
-      edit: { removed, splits, zoomChanges, framePlacements, tracks: expectedTracks },
+      edit: { removed, splits, zoomChanges, framePlacements, tracks: expectedTracks, wordFixes: [] },
       choices: v3.choices,
     });
 
@@ -176,9 +176,9 @@ describe("migration from versions 1, 2, 3, and 4 to version 5", () => {
     const fromV4 = migrate(v4);
     expect(fromV4).toEqual({
       format: PROJECT_FORMAT,
-      version: 5,
+      version: PROJECT_VERSION,
       clips: [clip],
-      edit: { removed: v4Removed, splits, zoomChanges, framePlacements, tracks: tracksFromSegments(segments({ removed: v4Removed, splits }, clip.id, s(20))) },
+      edit: { removed: v4Removed, splits, zoomChanges, framePlacements, wordFixes: [], tracks: tracksFromSegments(segments({ removed: v4Removed, splits }, clip.id, s(20))) },
       choices: v4.choices,
     });
     expect(isEdit(fromV4.edit)).toBe(true);
@@ -209,7 +209,7 @@ describe("migration from versions 1, 2, 3, and 4 to version 5", () => {
     const opened = migrate(v4);
     const expected = segments(v4.edit, clip.id, duration);
 
-    expect(opened.version).toBe(5);
+    expect(opened.version).toBe(PROJECT_VERSION);
     expect(opened.edit.tracks).toHaveLength(1);
     const primary = opened.edit.tracks[0]!;
     expect(primary).toMatchObject({ id: "v1", kind: "video", name: "V1", muted: false, locked: false });
@@ -254,7 +254,7 @@ describe("migration from versions 1, 2, 3, and 4 to version 5", () => {
     };
 
     const opened = migrate(v4);
-    expect(opened.version).toBe(5);
+    expect(opened.version).toBe(PROJECT_VERSION);
     expect(opened.edit.tracks).toEqual([
       {
         id: "v1",
@@ -367,7 +367,7 @@ describe("saveProject and openProject round-trips", () => {
     expect(await openProject(file)).toEqual(migrated);
   });
 
-  it("round-trips a multi-track format 5 project with video, audio, and text tracks and gaps", async () => {
+  it("round-trips a multi-track project with video, audio, and text tracks and gaps", async () => {
     const videoClip = sampleClip(20, "vid-1");
     const audioClip = sampleClip(60, "aud-1");
     const tracks: Track[] = [
@@ -447,7 +447,7 @@ describe("IPC save validation (isEdit)", () => {
   });
 
   it("rejects missing or non-array tracks and malformed track fields", () => {
-    const withoutTracks: Record<string, unknown> = { removed: [], splits: [], zoomChanges: [], framePlacements: [] };
+    const withoutTracks: Record<string, unknown> = { wordFixes: [], removed: [], splits: [], zoomChanges: [], framePlacements: [] };
     expect(isEdit(withoutTracks)).toBe(false);
     expect(isEdit(withTracks(null))).toBe(false);
     expect(isEdit(withTracks("v1"))).toBe(false);

@@ -4,7 +4,7 @@
  * refusals are the edit's own, tested with it (tests/word-cuts.test.ts).
  */
 import { canRestoreMark, restorableMarkPlaces } from "../src/edit/timeline.ts";
-import type { WordCutRefusal, WordEditing, WordState } from "../src/edit/word-editing.ts";
+import type { WordCutRefusal, WordEditing, WordFixRefusal, WordState } from "../src/edit/word-editing.ts";
 import type { Stretch } from "../src/shared/cuts.ts";
 import type { Removed } from "../src/shared/project.ts";
 import { flicksOf } from "../src/shared/time.ts";
@@ -16,7 +16,7 @@ export function wordsOf(...texts: string[]): Word[] {
 }
 
 export class FakeWordEditing implements WordEditing {
-  readonly words: readonly Word[];
+  words: readonly Word[];
   canCutWords = true;
   removed: Removed[] = [];
   readonly calls: string[] = [];
@@ -41,6 +41,16 @@ export class FakeWordEditing implements WordEditing {
 
   isCovered(stretch: Stretch): boolean {
     return this.cuts.some((cut) => cut.start <= stretch.start && cut.end >= stretch.end);
+  }
+
+  fixWord(index: number, nextText: string): WordFixRefusal | null {
+    this.calls.push(`fixWord ${index} ${nextText}`);
+    const word = this.words[index];
+    if (!word) return "not-a-word";
+    const text = nextText.trim();
+    if (!text) return "empty";
+    this.words = this.words.with(index, { ...word, text });
+    return null;
   }
 
   cutWords(firstIndex: number, lastIndex: number): WordCutRefusal | null {

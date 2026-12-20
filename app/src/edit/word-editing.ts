@@ -12,8 +12,11 @@ export type WordState = "kept" | "cut";
 /** Why a cut of words was refused, each said to the person in words.ts. */
 export type WordCutRefusal = "transcript-not-done" | "too-little-left" | "nothing-selected" | "no-time-to-cut";
 
+export type WordFixRefusal = "empty" | "not-a-word";
+
 export interface WordEditing {
   readonly words: readonly Word[];
+  fixWord(index: number, nextText: string): WordFixRefusal | null;
   /** Words can be cut only once the transcript is done: its sound map places the cut's edges. */
   readonly canCutWords: boolean;
   /** Every removed stretch merged and sorted, worked out once per change: what plays skips these, and "is it cut"

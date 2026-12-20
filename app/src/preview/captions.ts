@@ -3,7 +3,7 @@
  * which the compositor lays over the frame, so the preview and the export (day 7) draw captions the same way.
  */
 import type { Choices } from "../shared/project.ts";
-import { captionText, SHORTS_CAPTIONS, SUBTITLES, type CaptionLine, type CaptionShape } from "../shared/transcript.ts";
+import { captionWordLines, lineText, SHORTS_CAPTIONS, SUBTITLES, type CaptionLine, type CaptionShape } from "../shared/transcript.ts";
 import type { Flicks } from "../shared/time.ts";
 
 /** Release 1's styles (docs/plan.md › What each release has): plain subtitles, and the same with each word lit as
@@ -55,11 +55,11 @@ export function drawCaption(context: CanvasRenderingContext2D | OffscreenCanvasR
   if (!caption) return;
   const look = LOOKS[lookName];
   const font = (size: number) => `${look.weight} ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
-  const lines = captionText(caption, look.shape);
+  const lines = captionWordLines(caption, look.shape);
   let size = Math.round(look.size(width, height));
   context.font = font(size);
   // A line too wide for the picture (a tall clip's subtitles, a short's long word) is drawn smaller, never cut off.
-  const widest = Math.max(...lines.map((line) => context.measureText(line).width));
+  const widest = Math.max(...lines.map((line) => context.measureText(lineText(line)).width));
   if (widest > width * look.widest) {
     size = Math.floor((size * width * look.widest) / widest);
     context.font = font(size);
@@ -73,17 +73,16 @@ export function drawCaption(context: CanvasRenderingContext2D | OffscreenCanvasR
   const litIndex = style === "wordByWord" ? caption.words.findLastIndex((word) => word.start < shown.end && word.end > shown.start) : -1;
   // Each line's words in order, so a word can be lit where it sits.
   let wordIndex = 0;
-  lines.forEach((line, lineIndex) => {
-    const words = line.split(" ");
+  lines.forEach((words, lineIndex) => {
     const y = bottom - (lines.length - 1 - lineIndex) * lineHeight;
     const space = context.measureText(" ").width;
-    const widths = words.map((word) => context.measureText(word).width);
+    const widths = words.map((word) => context.measureText(word.text).width);
     let x = (width - (widths.reduce((sum, each) => sum + each, 0) + space * (words.length - 1))) / 2;
-    words.forEach((word, index) => {
+    words.forEach(({ text }, index) => {
       const lit = wordIndex === litIndex;
-      context.strokeText(word, x, y);
+      context.strokeText(text, x, y);
       context.fillStyle = lit ? LIT : "#ffffff";
-      context.fillText(word, x, y);
+      context.fillText(text, x, y);
       x += widths[index]! + space;
       wordIndex++;
     });

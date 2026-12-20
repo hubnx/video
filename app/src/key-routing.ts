@@ -31,6 +31,8 @@ export interface TranscriptState {
   holding: Holding;
   /** The caret is on a pause pill or a possible "um", which Enter cuts or puts back, as a click does. */
   caretOnMark: boolean;
+  /** A word under the caret, with either that word alone or nothing selected. */
+  singleWord: boolean;
   /** The caret's own word is cut: Enter puts it back. */
   caretCut: boolean;
   /** Something was searched for, so ⌘G finds it again. */
@@ -46,6 +48,7 @@ export type TranscriptCommand =
   | { kind: "clear" }
   | { kind: "play" }
   | { kind: "cut" }
+  | { kind: "correct" }
   | { kind: "put-back"; of: "selection" | "caret" }
   | { kind: "toggle-mark" }
   | { kind: "find" }
@@ -95,7 +98,8 @@ export function transcriptCommand(press: KeyPress, state: TranscriptState, mac: 
   if (key === "Escape") return state.holding === "none" ? null : { kind: "clear" };
   if (key === " ") return press.repeat ? { kind: "nothing" } : { kind: "play" }; // a held Space plays once, not on and off
   if (key.toLowerCase() === "s") return null; // S splits at the playhead, wherever the focus is
-  if (key.length === 1) return { kind: "nothing" }; // typing never cuts, corrects or plays
+  if (key.toLowerCase() === "c" && state.singleWord && !press.alt && !press.repeat) return { kind: "correct" };
+  if (key.length === 1) return { kind: "nothing" };
   return null;
 }
 

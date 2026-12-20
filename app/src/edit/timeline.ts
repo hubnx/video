@@ -11,7 +11,7 @@ import { segmentsOf, type Edit, type Removed, type Segment } from "../shared/pro
 import type { Flicks } from "../shared/time.ts";
 
 export function emptyEdit(): Edit {
-  return { removed: [], splits: [], zoomChanges: [], framePlacements: [], tracks: [] };
+  return { removed: [], splits: [], zoomChanges: [], framePlacements: [], tracks: [], wordFixes: [] };
 }
 
 /** What plays, in order: the clip minus every removed stretch, split at the splits. `removed` may overlap; ClipEditor

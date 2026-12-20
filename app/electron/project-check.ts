@@ -2,7 +2,7 @@
  * What the window sends to be saved is checked before it's written: the window is never trusted to send a well-formed
  * project, and a malformed one saved would be a project that won't open.
  */
-import { clipEnd, REMOVED_REASONS, TRACK_KINDS, type Choices, type Edit, type Track, type TrackClip, type TrackKind } from "../src/shared/project.ts";
+import { clipEnd, REMOVED_REASONS, TRACK_KINDS, type Choices, type Edit, type Track, type TrackClip, type TrackKind, type WordFix } from "../src/shared/project.ts";
 
 const REASONS = new Set<string>(REMOVED_REASONS);
 const KINDS = new Set<string>(TRACK_KINDS);
@@ -41,11 +41,17 @@ function isTrack(value: unknown): value is Track {
   return true;
 }
 
+function isWordFix(value: unknown): value is WordFix {
+  const fix = value as Partial<WordFix> | null;
+  return typeof fix === "object" && fix !== null && isTime(fix.start) && isNonEmptyString(fix.heard)
+    && isNonEmptyString(fix.text) && fix.text === fix.text.trim();
+}
+
 /** Loops every index rather than `.every`, which skips holes in a sparse array (kept by structured clone and saved as `null`). */
-function isTracks(value: unknown): value is Track[] {
+function isListOf(value: unknown, valid: (item: unknown) => boolean): boolean {
   if (!Array.isArray(value)) return false;
   for (let index = 0; index < value.length; index++) {
-    if (!Object.hasOwn(value, index) || !isTrack(value[index])) return false;
+    if (!Object.hasOwn(value, index) || !valid(value[index])) return false;
   }
   return true;
 }
@@ -59,7 +65,7 @@ export function isEdit(value: unknown): value is Edit {
       && (change.kind === "removed" || (change.kind === "shortened" && isTime(change.start) && isTime(change.end) && change.start < change.end)))
     && Array.isArray(edit.framePlacements) && edit.framePlacements.every((placed) => isTime(placed?.from) && isTime(placed.to)
       && placed.from < placed.to && typeof placed.centre === "number" && placed.centre >= 0 && placed.centre <= 1)
-    && isTracks(edit.tracks);
+    && isListOf(edit.tracks, isTrack) && isListOf(edit.wordFixes, isWordFix);
 }
 
 export function isChoices(value: unknown): value is Choices {

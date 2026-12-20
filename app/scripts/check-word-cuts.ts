@@ -3,6 +3,7 @@
  * drives it, on a real talk (a minute of AMI talk, local/transcript-check/talk-60s.mp4, unless --talk names another):
  *   - words selected by dragging and by the keys (Shift+arrow, ⌥⇧ by sentence, ⌘A, Esc), with the bar over them;
  *   - Delete cutting only those words, never a timeline piece, even held; Put back from the bar and with Enter;
+ *   - Correct and C editing one word, Find seeing the correction and undo restoring the heard word;
  *   - ⌘F finding a phrase, Enter selecting it, Esc then Delete cutting it; undo and redo;
  *   - after each step, the transcript's states: the words struck, the bar's buttons, what a screen reader is told;
  *   - the export's length equal to the preview's (the timeline's `data-length`), within 0.1 s;
@@ -190,6 +191,35 @@ try {
     await page.keyboard.press("Delete");
     expect((await struck(page)) === 0 && (await editSeconds(page)) === length, "Delete with only a caret did nothing");
     await page.keyboard.press("Shift+ArrowRight");
+    const selectedWord = list.locator('.word[aria-selected="true"]');
+    const original = await selectedWord.innerText();
+    const correction = page.getByRole("textbox", { name: words.transcript.correctionLabel });
+    await bar(page).getByRole("button", { name: words.transcript.correct }).click();
+    expect(await correction.inputValue() === original, "Correct opens with the selected word");
+    const wordBox = (await selectedWord.boundingBox())!;
+    const inputBox = (await correction.boundingBox())!;
+    expect(Math.abs(inputBox.y + inputBox.height / 2 - wordBox.y - wordBox.height / 2) < 2, "the input sits on the selected word's line");
+    await correction.fill("   ");
+    await correction.press("Enter");
+    expect(await correction.evaluate((input: HTMLInputElement) => input.validationMessage) === words.transcript.fixRefusals.empty, "a blank word is refused");
+    await correction.fill("hubnx Video");
+    await correction.press("Enter");
+    expect(await selectedWord.innerText() === "hubnx Video", "a correction stays one selected word");
+    await page.keyboard.press("c");
+    expect(await correction.inputValue() === "hubnx Video", "C opens with the current text");
+    await correction.fill("cancel this");
+    await correction.press("Escape");
+    expect(await list.evaluate((node) => node === document.activeElement), "Esc returns focus to the words");
+    await page.keyboard.press("ControlOrMeta+f");
+    await page.getByRole("textbox", { name: words.transcript.find.label }).fill("hubnx Video");
+    expect(await selectedWord.evaluate((word) => word.classList.contains("found")), "Find matches the corrected phrase");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ControlOrMeta+z");
+    expect(await selectedWord.innerText() === original, "one undo restores the heard word");
+    await page.keyboard.press("ControlOrMeta+f");
+    expect(await selectedWord.evaluate((word) => !word.classList.contains("found")), "Find drops the undone correction");
+    await page.keyboard.press("Escape");
+
     await page.keyboard.down("Delete");
     for (let repeats = 0; repeats < 5; repeats++) await page.keyboard.down("Delete");
     await page.keyboard.up("Delete");

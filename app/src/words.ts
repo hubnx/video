@@ -9,7 +9,7 @@ import type { CaptionStyle } from "./preview/captions.ts";
 import type { Spacing } from "./edit/cleanup.ts";
 import type { ExportJobStatus } from "./export/export-queue.ts";
 import type { CaptionOutput, ExportCodec, ExportKind, ExportScope } from "./export/presets.ts";
-import type { WordCutRefusal, WordState } from "./edit/word-editing.ts";
+import type { WordCutRefusal, WordFixRefusal, WordState } from "./edit/word-editing.ts";
 
 const WORD_STATES = { kept: "kept", cut: "cut" } satisfies Record<WordState, string>;
 const EXPORT_CODEC_NAMES = { avc: "H.264", hevc: "HEVC" } satisfies Record<ExportCodec, string>;
@@ -81,6 +81,13 @@ export const words = {
     selection: (count: number, seconds: number) => `${wordCount(count)} · ${seconds.toFixed(1)} s`,
     selected: (count: number, seconds: number) => `${wordCount(count)}, ${spokenSeconds(seconds)} selected`,
     bar: "Selected words",
+    correct: "Correct",
+    correctTitle: "Correct the selected word (C)",
+    correctionLabel: "Correct this word. Press Enter to keep it or Esc to cancel.",
+    fixRefusals: {
+      empty: "Type the word to keep, or press Esc to cancel.",
+      "not-a-word": "Select a word to correct first.",
+    } satisfies Record<WordFixRefusal, string>,
     cutWords: "Cut",
     cutWordsTitle: "Cut the selected words (Delete)",
     putBackWords: "Put back",

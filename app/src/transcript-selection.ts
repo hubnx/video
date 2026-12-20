@@ -51,6 +51,11 @@ export function selectedRange(cursor: WordCursor): WordRange | null {
   return { first: Math.min(cursor.anchor, cursor.caret), last: Math.max(cursor.anchor, cursor.caret) };
 }
 
+/** C can correct a caret word or a single selected word, including a possible "um". */
+export function singleWord(cursor: WordCursor): boolean {
+  return !cursor.pause && (cursor.anchor === null || cursor.anchor === cursor.caret);
+}
+
 /** How many of the words in `range` are kept and how many cut. */
 export function countStates(states: readonly WordState[], range: WordRange | null): { kept: number; cut: number } {
   if (!range) return { kept: 0, cut: 0 };

@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { findCommand, onMac, timelineDeleteTarget, transcriptCommand, windowCommand, type KeyPress, type TranscriptCommand, type TranscriptState,
   type WindowState } from "../src/key-routing.ts";
-import { holdingOf, moveTo, selectAll, selectedRange, START, type CursorLayout, type WordCursor } from "../src/transcript-selection.ts";
+import { holdingOf, moveTo, selectAll, selectedRange, singleWord, START, type CursorLayout, type WordCursor } from "../src/transcript-selection.ts";
 import { FakeWordEditing, wordsOf } from "./fake-word-editing.ts";
 
 const press = (key: string, held: Partial<Omit<KeyPress, "key">> = {}): KeyPress =>
@@ -20,7 +20,8 @@ function transcriptPress(editing: FakeWordEditing, cursor: WordCursor, key: KeyP
   const layout: CursorLayout = { wordCount: editing.words.length, pausesBefore: () => [], endsSentence: () => false };
   const states = editing.wordStates();
   const range = selectedRange(cursor);
-  const state: TranscriptState = { holding: holdingOf(states, range), caretOnMark: false, caretCut: states[cursor.caret] === "cut", searched: false };
+  const state: TranscriptState = { holding: holdingOf(states, range), singleWord: singleWord(cursor),
+    caretOnMark: false, caretCut: states[cursor.caret] === "cut", searched: false };
   const command = transcriptCommand(key, state, true);
   if (command?.kind === "cut" && range) editing.cutWords(range.first, range.last);
   if (command?.kind === "put-back" && range) editing.putBack(range.first, range.last);
@@ -58,7 +59,7 @@ describe("Delete in the transcript", () => {
   });
 
   it("selects every word with Ctrl+A off the Mac, and leaves ⌘ alone there", () => {
-    const state: TranscriptState = { holding: "none", caretOnMark: false, caretCut: false, searched: false };
+    const state: TranscriptState = { holding: "none", singleWord: true, caretOnMark: false, caretCut: false, searched: false };
     expect(transcriptCommand(press("a", { control: true }), state, false)).toEqual({ kind: "select-all" });
     expect(transcriptCommand(press("a", { meta: true }), state, false)).toBeNull();
   });
@@ -117,13 +118,25 @@ describe("the find bar", () => {
   it("opens with ⌘F wherever the focus is but a text box", () => {
     expect(windowCommand(press("f", { meta: true }), anywhere)).toBe("find");
     expect(windowCommand(press("f", { meta: true }), { ...anywhere, typing: true })).toBeNull();
-    const state: TranscriptState = { holding: "none", caretOnMark: false, caretCut: false, searched: false };
+    const state: TranscriptState = { holding: "none", singleWord: true, caretOnMark: false, caretCut: false, searched: false };
     expect(transcriptCommand(press("f", { meta: true }), state, true)).toEqual({ kind: "find" });
   });
 });
 
 describe("the transcript's other keys", () => {
-  const none: TranscriptState = { holding: "none", caretOnMark: false, caretCut: false, searched: false };
+  const none: TranscriptState = { holding: "none", singleWord: true, caretOnMark: false, caretCut: false, searched: false };
+
+  it("corrects a single word with C, including a possible um, never a pause or a range", () => {
+    const editing = new FakeWordEditing(wordsOf("um", "today"));
+    expect(transcriptPress(editing, START, press("c")).command).toEqual({ kind: "correct" });
+    expect(transcriptPress(editing, { ...START, anchor: 0 }, press("c")).command).toEqual({ kind: "correct" });
+    expect(transcriptPress(editing, { ...START, pause: editing.words[0]! }, press("c")).command).toEqual({ kind: "nothing" });
+    expect(transcriptPress(editing, { ...START, anchor: 1 }, press("c")).command).toEqual({ kind: "nothing" });
+    expect(transcriptCommand(press("c"), { ...none, caretOnMark: true }, true)).toEqual({ kind: "correct" });
+    for (const held of [{ meta: true }, { control: true }, { alt: true }, { repeat: true }]) {
+      expect(transcriptCommand(press("c", held), none, true)?.kind).not.toBe("correct");
+    }
+  });
 
   it("plays with Space, and only the transcript acts on it: an um under the caret is never also cut", () => {
     expect(transcriptCommand(press(" "), { ...none, caretOnMark: true }, true)).toEqual({ kind: "play" });

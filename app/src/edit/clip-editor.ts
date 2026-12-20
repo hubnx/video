@@ -5,7 +5,7 @@
  */
 import { isCoveredBy, mergedStretches, secondsSaved, type Cut, type Stretch } from "../shared/cuts.ts";
 import type { ClipFaces } from "../shared/faces.ts";
-import { DEFAULT_CHOICES, tracksFromSegments, type Choices, type Edit, type FramePlacement, type Removed, type Segment, type TrackClip } from "../shared/project.ts";
+import { DEFAULT_CHOICES, tracksFromSegments, type Choices, type Edit, type FramePlacement, type Removed, type Segment, type TrackClip, type WordFix } from "../shared/project.ts";
 import type { CaptionStyle } from "../preview/captions.ts";
 import { flicksOf, secondsOf, type Flicks } from "../shared/time.ts";
 import type { SoundMap, Word } from "../shared/transcript.ts";
@@ -15,7 +15,7 @@ import { punchIns, type PunchIn } from "../shorts/smooth-cuts.ts";
 import { speakerTrack, type SpeakerPoint } from "../shorts/track.ts";
 import { History } from "./history.ts";
 import { canRestoreMark, deleteSegment, emptyEdit, joinedSegments, overlapping, remove, restorableMarkPlaces, restore, segments, split } from "./timeline.ts";
-import type { WordCutRefusal, WordEditing, WordState } from "./word-editing.ts";
+import type { WordCutRefusal, WordEditing, WordFixRefusal, WordState } from "./word-editing.ts";
 
 /** The shortest piece a drag places: under it, a frame placed would snap back before anyone saw it held. */
 const SHORTEST_PLACED = flicksOf(0.5);
@@ -29,14 +29,12 @@ export class ClipEditor implements WordEditing {
   private readonly listeners: (() => void)[] = [];
   private readonly clipId: string;
   private readonly duration: Flicks;
-  words: Word[] = [];
+  private heardWords: Word[] = [];
   sound: SoundMap | null = null;
   spacing: Spacing;
   captionStyle: CaptionStyle;
   /** Worked out once per change of words, sound or spacing, not at every read: an hour's sound map is 180,000 levels. */
-  english = false;
   silences: Cut[] = [];
-  fillers: FillerCut[] = [];
   /** Hides "um" and "uh" from the captions (English only), on by default: most creators don't want them on screen even
    * when they keep them in the sound (gate on day 4, 2026-11-21). */
   hideFillersInCaptions: boolean;
@@ -96,8 +94,19 @@ export class ClipEditor implements WordEditing {
   }
 
   // Worked out again only when what they're made from is replaced: Immer gives the edit's `removed` a new list only when
-  // it changes, and setHeard and propose replace the words and the "um"s, so a change of caption style, faces or the
+  // it changes, and the words and the "um"s follow the transcript and fixes, so a change of caption style, faces or the
   // short switch costs nothing here, and a view can tell by the same list that nothing moved.
+  private readonly correctedWords = remembered((words: readonly Word[], fixes: readonly WordFix[]) => {
+    if (!fixes.length) return words;
+    const byStart = Map.groupBy(fixes, (fix) => fix.start);
+    return words.map((word) => {
+      const fix = byStart.get(word.start)?.find((each) => each.heard === word.text);
+      return fix ? { ...word, text: fix.text } : word;
+    });
+  });
+  private readonly englishOf = remembered(isEnglish);
+  private readonly fillersOf = remembered((words: readonly Word[], sound: SoundMap | null) =>
+    sound && this.englishOf(words) ? fillerCuts(words, sound) : []);
   private readonly mergedCuts = remembered(mergedStretches);
   private readonly fillerCutsByWord = remembered((fillers: readonly FillerCut[]) => new Map(fillers.map(({ word, cut }) => [word, cut])));
   private readonly states = remembered(wordStatesOf);
@@ -121,12 +130,34 @@ export class ClipEditor implements WordEditing {
     return isCoveredBy(this.cuts, stretch);
   }
 
-  /** The silences proposed at the chosen spacing, whether cut yet or not; the possible "um"s, in English only (none when
-   * the language can't be told). */
-  private propose(): void {
-    this.english = isEnglish(this.words);
-    this.proposeSilences();
-    this.fillers = this.sound && this.english ? fillerCuts(this.words, this.sound) : [];
+  get words(): readonly Word[] {
+    return this.correctedWords(this.heardWords, this.edit.wordFixes);
+  }
+
+  // Read the same corrected words after a fix, undo or redo.
+  get english(): boolean {
+    return this.englishOf(this.words);
+  }
+
+  get fillers(): FillerCut[] {
+    return this.fillersOf(this.words, this.sound);
+  }
+
+  fixWord(index: number, nextText: string): WordFixRefusal | null {
+    if (!this.isWordRange(index, index)) return "not-a-word";
+    const text = nextText.trim();
+    if (!text) return "empty";
+    const { start, text: heard } = this.heardWords[index]!;
+    const before = this.edit;
+    const place = before.wordFixes.findIndex((fix) => fix.start === start && fix.heard === heard);
+    this.history.change(({ wordFixes }) => {
+      if (text === heard) {
+        if (place >= 0) wordFixes.splice(place, 1);
+      } else if (place >= 0) wordFixes[place]!.text = text;
+      else wordFixes.push({ start, heard, text });
+    });
+    if (this.edit !== before) this.changed();
+    return null;
   }
 
   /** Only the silences depend on the spacing, and their quiet stretches don't, so a spacing change re-pads those. */
@@ -213,9 +244,9 @@ export class ClipEditor implements WordEditing {
   }
 
   setHeard(words: Word[], sound: SoundMap | null): void {
-    this.words = words;
+    this.heardWords = words;
     this.sound = sound;
-    this.propose();
+    this.proposeSilences();
     this.changed();
   }
 
