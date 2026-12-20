@@ -93,7 +93,7 @@ try {
   if (await filler.count()) {
     await filler.click();
     // Play also shows during the initial seek, before the preview of the cut starts.
-    await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
+    await page.getByRole("button", { name: words.preview.pause, exact: true }).waitFor();
     await play.waitFor();
     await page.locator(".word.filler.removed").first().waitFor({ timeout: 10_000 }).catch(() => {});
     expect((await filler.getAttribute("class"))!.includes("removed"), "one press cut a possible um");
