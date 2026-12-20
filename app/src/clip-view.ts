@@ -237,8 +237,9 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
   };
 
   // The keys an editor expects, wherever the focus is but a text box or a dialog (key-routing.ts › windowCommand): Space
-  // plays, S splits at the playhead, Delete takes out what the timeline has selected, ⌘F finds, undo and redo. The
-  // transcript's own keys (Delete with words selected among them) stop before they reach here.
+  // plays, J/K/L shuttle backwards, stop and forwards, S splits at the playhead, Delete takes out what the timeline has
+  // selected, ⌘F finds, undo and redo. The transcript's own keys (Delete with words selected among them) stop before
+  // they reach here.
   const windowActions: Record<WindowCommand, () => void> = {
     undo: () => editor.undo(),
     redo: () => editor.redo(),
@@ -246,6 +247,9 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
     play: () => preview?.togglePlay(),
     split: () => timeline.split(),
     delete: () => timeline.deleteHere(),
+    "shuttle-back": () => preview?.shuttle("j"),
+    "shuttle-stop": () => preview?.shuttle("k"),
+    "shuttle-forward": () => preview?.shuttle("l"),
   };
   window.addEventListener("keydown", (event) => {
     const command = windowCommand(keyPress(event), { handled: event.defaultPrevented, typing: (event.target as Element).closest("input, textarea") !== null,

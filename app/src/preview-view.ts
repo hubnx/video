@@ -9,6 +9,7 @@ import { SoundClock, SteadyClock } from "./preview/clock.ts";
 import { Compositor } from "./preview/compositor.ts";
 import { Frames } from "./preview/frames.ts";
 import { Player, type ViewAt } from "./preview/player.ts";
+import type { ShuttleKey, ShuttleSpeed } from "./preview/shuttle.ts";
 import type { CaptionLine } from "./shared/transcript.ts";
 import { flicksOf } from "./shared/time.ts";
 import { words } from "./words.ts";
@@ -40,8 +41,12 @@ export interface Preview {
   readonly time: number;
   /** Whether it's playing: Space in the transcript plays from the caret, or pauses (transcript-view.ts). */
   readonly playing: boolean;
+  /** Current shuttle speed: 0 paused, 1 normal play, ±2/4/8 or -1 while shuttling (preview/shuttle.ts). */
+  readonly speed: ShuttleSpeed;
   togglePlay(): void;
   pause(): void;
+  /** Steps the shuttle speed for J (backwards), K (stop) or L (forwards), and returns the resulting speed. */
+  shuttle(key: ShuttleKey): ShuttleSpeed;
   /** Plays the sound of the file at `address` (the clean voice) in place of the clip's own, or the clip's own again with
    * null. */
   useSound(address: string | null): Promise<void>;
@@ -102,8 +107,12 @@ export async function previewView(address: string, duration: number): Promise<Pr
     get playing() {
       return player.playing;
     },
+    get speed() {
+      return player.speed;
+    },
     togglePlay: () => (player.playing ? player.pause() : player.play()),
     pause: () => player.pause(),
+    shuttle: (key) => player.shuttle(key),
     useSound: async (other) => player.replaceClock(await soundOf(other ?? address)),
     playStretch: (seconds, until) => void player.playStretch(seconds, until),
   };

@@ -7,6 +7,7 @@ import type { VideoSample } from "mediabunny";
 import type { Clock } from "./clock.ts";
 import type { Compositor, QuarterTurns, View } from "./compositor.ts";
 import type { Frames } from "./frames.ts";
+import { nextShuttleSpeed, type ShuttleKey, type ShuttleSpeed } from "./shuttle.ts";
 
 /** Frames decoded ahead while playing: enough to ride over a slow one, few enough to hold little memory at 4K. */
 const AHEAD = 4;
@@ -41,6 +42,8 @@ export class Player {
    * Checked in the player's own tick, as a jump over a cut leaves the clock stopped for a moment, and a listener that
    * took that moment for a pause let the stretch play on to the clip's end (1.2.0, found 2026-12-03). */
   private stopAt: number | null = null;
+  /** Current playback speed: 0 paused, 1 normal sound-synced play, ±2/4/8 or -1 for muted shuttle playback. */
+  private shuttleSpeed: ShuttleSpeed = 0;
   /** The timestamp of the frame on the canvas: the checks compare it with the clock (scripts/check-preview.ts). */
   drawnTimestamp: number | null = null;
   /** The part of the picture that frame shows: the shorts check follows the speaker with it (scripts/check-shorts.ts). */
@@ -58,12 +61,13 @@ export class Player {
    * it was. */
   replaceClock(clock: Clock): void {
     const at = this.clock.now();
-    const wasPlaying = this.clock.playing;
+    const speed = this.shuttleSpeed;
     this.stopPlaying();
     this.clock.close();
     this.clock = clock;
     this.clock.moveTo(at);
-    if (wasPlaying) this.resume();
+    if (speed === 1) this.resume();
+    else if (speed !== 0) this.startShuttle(speed);
     this.changed();
   }
 
@@ -74,7 +78,7 @@ export class Player {
   /** Sets the part of the picture shown at each moment, and draws the frame showing again in it. */
   setView(viewAt: ViewAt): void {
     this.viewAt = viewAt;
-    if (this.shown && !this.clock.playing) {
+    if (this.shown && !this.playing) {
       this.draw(this.shown);
       this.changed();
     }
@@ -83,7 +87,7 @@ export class Player {
   /** Sets what's laid over each frame, and draws the frame showing again under it. */
   setOverlay(overlay: Overlay | null): void {
     this.overlay = overlay;
-    if (this.shown && !this.clock.playing) this.draw(this.shown);
+    if (this.shown && !this.playing) this.draw(this.shown);
   }
 
   get time(): number {
@@ -91,7 +95,11 @@ export class Player {
   }
 
   get playing(): boolean {
-    return this.clock.playing;
+    return this.shuttleSpeed !== 0;
+  }
+
+  get speed(): ShuttleSpeed {
+    return this.shuttleSpeed;
   }
 
   /** Shows the frame at `seconds`, and plays on from there if playing; a stretch being played (playStretch) ends. */
@@ -103,6 +111,7 @@ export class Player {
   /** Plays from `from` and stops by itself at `until`, across any cut between: a cut heard a second either side. A
    * seek made meanwhile (the person's) wins. */
   async playStretch(from: number, until: number): Promise<void> {
+    this.shuttleSpeed = 0;
     const seeking = this.seek(from);
     const generation = this.seekGeneration;
     await seeking;
@@ -115,17 +124,18 @@ export class Player {
   private async moveTo(seconds: number): Promise<void> {
     const at = Math.min(Math.max(0, seconds), this.duration);
     const generation = ++this.seekGeneration;
-    const wasPlaying = this.clock.playing;
     this.stopPlaying();
+    const playGeneration = this.playGeneration;
     this.clock.moveTo(at);
     const sample = await this.frames.at(at);
-    if (generation !== this.seekGeneration) {
+    if (generation !== this.seekGeneration || (playGeneration !== this.playGeneration && this.shuttleSpeed !== 0)) {
       sample?.close();
       return;
     }
     if (sample) this.show(sample);
     this.changed();
-    if (wasPlaying) this.resume();
+    if (this.shuttleSpeed === 1) this.resume();
+    else if (this.shuttleSpeed !== 0) this.startShuttle(this.shuttleSpeed);
   }
 
   /** Plays on from here, to the end. */
@@ -134,8 +144,31 @@ export class Player {
     this.resume();
   }
 
+  /** Steps the shuttle speed for J (backwards), K (stop), or L (forwards), and returns the resulting speed. */
+  shuttle(key: ShuttleKey): ShuttleSpeed {
+    this.setShuttleSpeed(nextShuttleSpeed(this.shuttleSpeed, key));
+    return this.shuttleSpeed;
+  }
+
+  /** Sets playback to `speed`: 0 pauses, 1 plays with sound sync, other speeds step the playhead muted. */
+  setShuttleSpeed(speed: ShuttleSpeed): void {
+    if (speed === 0) {
+      this.pause();
+      return;
+    }
+    if (speed === 1) {
+      this.play();
+      return;
+    }
+    if (speed === this.shuttleSpeed) return;
+    this.stopAt = null;
+    this.startShuttle(speed);
+  }
+
   private resume(): void {
-    if (this.clock.playing) return;
+    if (this.clock.playing && this.shuttleSpeed === 1) return;
+    this.stopPlaying();
+    this.shuttleSpeed = 1;
     const from = this.clock.now() >= this.duration ? 0 : this.clock.now();
     const generation = ++this.playGeneration;
     this.clock.play(from);
@@ -163,14 +196,86 @@ export class Player {
     this.changed();
   }
 
+  /** Steps the playhead at `speed` × real time without sound output, clamping and stopping at 0 or `duration`. */
+  private startShuttle(speed: ShuttleSpeed): void {
+    let anchorTime = this.clock.now();
+    this.stopPlaying();
+    this.clock.moveTo(anchorTime);
+    if ((speed < 0 && anchorTime <= 0) || (speed > 0 && anchorTime >= this.duration)) {
+      this.shuttleSpeed = 0;
+      this.changed();
+      return;
+    }
+    this.shuttleSpeed = speed;
+    const generation = ++this.playGeneration;
+    const direction: 1 | -1 = speed > 0 ? 1 : -1;
+    let startedAt = performance.now();
+    let decoding = false;
+
+    const decodeFrame = async (target: number): Promise<void> => {
+      decoding = true;
+      try {
+        const sample = await this.frames.at(target);
+        if (generation !== this.playGeneration) {
+          sample?.close();
+          return;
+        }
+        if (sample) {
+          this.show(sample);
+          this.changed();
+        }
+      } finally {
+        decoding = false;
+      }
+    };
+
+    const tick = () => {
+      if (generation !== this.playGeneration) return;
+      const now = performance.now();
+      const raw = anchorTime + ((now - startedAt) / 1000) * speed;
+      const skipped = this.skipAt(raw, direction);
+      if (skipped !== raw) {
+        anchorTime = skipped;
+        startedAt = now;
+      }
+      const position = Math.min(Math.max(0, skipped), this.duration);
+      this.clock.moveTo(position);
+      const atEnd = (speed < 0 && position <= 0) || (speed > 0 && position >= this.duration);
+      if (atEnd) {
+        this.pause();
+        void this.moveTo(position);
+        return;
+      }
+      this.changed();
+      // Keep at most one random-access frame decode in flight so fast shuttling never piles up the decoder.
+      if (!decoding) void decodeFrame(position);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    this.changed();
+  }
+
+  private skipAt(seconds: number, direction: 1 | -1): number {
+    let position = seconds;
+    while (true) {
+      const skip = direction > 0
+        ? this.skips.find((each) => position >= each.start && position < each.end)
+        : this.skips.find((each) => position > each.start && position <= each.end);
+      if (!skip) return position;
+      position = direction > 0 ? skip.end : skip.start;
+    }
+  }
+
   pause(): void {
     this.stopAt = null;
+    this.shuttleSpeed = 0;
     this.stopPlaying();
     this.clock.pause();
     this.changed();
   }
 
   close(): void {
+    this.seekGeneration++;
     this.pause();
     this.shown?.close();
     this.shown = null;

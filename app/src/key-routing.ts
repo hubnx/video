@@ -123,11 +123,21 @@ export interface WindowState {
   previewReady: boolean;
 }
 
-export type WindowCommand = "undo" | "redo" | "find" | "play" | "split" | "delete";
+export type WindowCommand =
+  | "undo"
+  | "redo"
+  | "find"
+  | "play"
+  | "split"
+  | "delete"
+  | "shuttle-back"
+  | "shuttle-stop"
+  | "shuttle-forward";
 
 /** The window's keys, wherever the focus is but a text box or a dialog: undo and redo; ⌘F finds in the transcript; Space
- * plays; S splits at the playhead; Delete takes out what the timeline has selected. Null when the key isn't the window's,
- * was already handled, or is a held Delete's or S's repeat (a held Delete would otherwise run on through the pieces). */
+ * plays; J, K and L shuttle backwards, stop and forwards; S splits at the playhead; Delete takes out what the timeline
+ * has selected. Null when the key isn't the window's, was already handled, or is a held key's repeat (a held Delete
+ * would run on through the pieces, and a held J or L would ramp straight to 8×). */
 export function windowCommand(press: KeyPress, state: WindowState): WindowCommand | null {
   if (state.handled || state.typing || state.dialogOpen) return null;
   const command = press.meta || press.control;
@@ -140,6 +150,9 @@ export function windowCommand(press: KeyPress, state: WindowState): WindowComman
   if (press.repeat) return null;
   if (key === "s") return "split";
   if (press.key === "Delete" || press.key === "Backspace") return "delete";
+  if (key === "j") return "shuttle-back";
+  if (key === "k") return "shuttle-stop";
+  if (key === "l") return "shuttle-forward";
   return null;
 }
 
