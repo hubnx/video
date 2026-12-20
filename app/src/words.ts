@@ -8,7 +8,7 @@ import type { JobKind } from "./shared/media.ts";
 import type { CaptionStyle } from "./preview/captions.ts";
 import type { Spacing } from "./edit/cleanup.ts";
 import type { ExportJobStatus } from "./export/export-queue.ts";
-import type { CaptionOutput, ExportCodec } from "./export/presets.ts";
+import type { CaptionOutput, ExportCodec, ExportKind, ExportScope } from "./export/presets.ts";
 import type { WordCutRefusal, WordState } from "./edit/word-editing.ts";
 
 const WORD_STATES = { kept: "kept", cut: "cut" } satisfies Record<WordState, string>;
@@ -182,6 +182,10 @@ export const words = {
     for: "For:",
     // The same names as the Short switch, so one thing has one name.
     destinations: { video: "Wide (16:9)", shorts: "Short (9:16)" } satisfies Record<"video" | "shorts", string>,
+    format: "Format:",
+    kinds: { video: "Video (MP4)", "audio-aac": "Sound only (AAC)", "audio-wav": "Sound only (WAV)" } satisfies Record<ExportKind, string>,
+    range: "Range:",
+    scopes: { whole: "Whole timeline", range: "In–out range" } satisfies Record<ExportScope, string>,
     size: "Size:",
     codec: "File type:",
     codecs: { avc: "Plays everywhere (H.264)", hevc: "Smaller file (HEVC)" } satisfies Record<ExportCodec, string>,

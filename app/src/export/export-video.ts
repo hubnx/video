@@ -10,13 +10,17 @@ import { EXPORT_CODECS, exportBitrate, type ExportCodec, type ExportSize } from 
 import { captionAt, drawCaption, type CaptionLook, type CaptionStyle } from "../preview/captions.ts";
 import { Compositor, type QuarterTurns } from "../preview/compositor.ts";
 import type { ViewAt } from "../preview/player.ts";
+import type { Stretch } from "../shared/cuts.ts";
 import type { Segment } from "../shared/project.ts";
 import { flicksOf, secondsOf } from "../shared/time.ts";
 import type { CaptionLine } from "../shared/transcript.ts";
+import { segmentsInRange } from "./presets.ts";
 
 export interface ExportPicture {
   address: string; // media:// of the file the picture comes from: the original, or its edit copy
   segments: Segment[];
+  /** Optional in–out range in timeline flicks; when set, only the stretches inside it are encoded. */
+  range?: Stretch;
   width: number; // the output's size, upright
   height: number;
   frameRate: number;
@@ -26,6 +30,11 @@ export interface ExportPicture {
   captions: { lines: readonly CaptionLine[]; style: CaptionStyle; look: CaptionLook } | null;
   /** The part of the picture shown at each moment, as the preview showed it (a short's window, a punch-in). */
   view: ViewAt;
+}
+
+/** The stretches `exportPicture` encodes: sliced to `plan.range` when set, else `plan.segments` untouched. */
+export function pictureSegments(plan: Pick<ExportPicture, "segments" | "range">): Segment[] {
+  return plan.range ? segmentsInRange(plan.segments, plan.range) : plan.segments;
 }
 
 /** Writes the picture; `write` takes each piece of the MP4 at its place, `progress` how far it's got. */
@@ -56,12 +65,13 @@ export async function exportPicture(plan: ExportPicture, write: (position: numbe
     output.addVideoTrack(source, { frameRate: plan.frameRate });
     await output.start();
 
+    const segments = pictureSegments(plan);
     const frameSeconds = 1 / plan.frameRate;
-    const totalSeconds = plan.segments.reduce((sum, segment) => sum + secondsOf(segment.to) - secondsOf(segment.from), 0);
+    const totalSeconds = segments.reduce((sum, segment) => sum + secondsOf(segment.to) - secondsOf(segment.from), 0);
     const totalFrames = Math.max(1, Math.round(totalSeconds * plan.frameRate));
     let frame = 0;
     let segmentStart = 0; // the timeline's seconds at the segment's start
-    for (const segment of plan.segments) {
+    for (const segment of segments) {
       const from = secondsOf(segment.from);
       const length = secondsOf(segment.to) - from;
       // This segment's frames: each output frame's start on the timeline, and the clip's moment it shows.

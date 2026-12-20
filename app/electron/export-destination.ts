@@ -11,27 +11,27 @@ export interface Disk {
   exists(file: string): boolean;
 }
 
-/** The first "<base> edited.mp4", "<base> edited 2.mp4"… in `folder` whose video and captions file are both free. */
-export function freeName(folder: string, base: string, disk: Disk): string {
+/** The first "<base> edited<extension>", "<base> edited 2<extension>"… in `folder` whose export and captions file are both free. */
+export function freeName(folder: string, base: string, disk: Disk, extension = ".mp4"): string {
   for (let number = 1; ; number++) {
-    const file = path.join(folder, `${base} edited${number === 1 ? "" : ` ${number}`}.mp4`);
+    const file = path.join(folder, `${base} edited${number === 1 ? "" : ` ${number}`}${extension}`);
     if (!disk.exists(file) && !disk.exists(captionsFileOf(file))) return file;
   }
 }
 
-export function suggestedDestination(original: string, videosFolder: string, disk: Disk): string {
+export function suggestedDestination(original: string, videosFolder: string, disk: Disk, extension = ".mp4"): string {
   const base = path.basename(original, path.extname(original));
   const folder = path.dirname(original);
-  return freeName(disk.writable(folder) ? folder : videosFolder, base, disk);
+  return freeName(disk.writable(folder) ? folder : videosFolder, base, disk, extension);
 }
 
 /** The person's pick from the save dialog, unless it's the original itself, which an export must never overwrite. */
-export function destinationFromChoice(chosen: string, original: string, disk: Disk, platform: NodeJS.Platform): string {
-  const withExtension = path.extname(chosen).toLowerCase() === ".mp4" ? chosen : `${chosen}.mp4`;
+export function destinationFromChoice(chosen: string, original: string, disk: Disk, platform: NodeJS.Platform, extension = ".mp4"): string {
+  const withExtension = path.extname(chosen).toLowerCase() === extension.toLowerCase() ? chosen : `${chosen}${extension}`;
   // Macs and Windows usually ignore letter case in file names, so "Talk.MP4" is the same file as "talk.mp4".
   const key = (file: string) => (platform === "linux" ? path.resolve(file) : path.resolve(file).toLowerCase());
   if (key(withExtension) !== key(original)) return withExtension;
-  return freeName(path.dirname(original), path.basename(original, path.extname(original)), disk);
+  return freeName(path.dirname(original), path.basename(original, path.extname(original)), disk, extension);
 }
 
 /** An export's captions file, beside it. */

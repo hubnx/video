@@ -21,10 +21,10 @@ export interface SoundPlan {
  * hundreds of cuts makes a filter too long for a command line on Windows). The sound is first laid on the clip's own
  * time (a late start padded, gaps filled), as the preview plays it, and each piece is then exactly its stretch's
  * length, so a stretch past the sound's end or a gap can never pull what follows out of step with the picture. */
-export function soundFilter(plan: SoundPlan): string {
+export function soundFilter(plan: SoundPlan, inputIndex = 1): string {
   const count = plan.stretches.length;
   const outputs = plan.stretches.map((_, index) => `[s${index}]`).join("");
-  const level = `[1:a:0]aresample=async=1:first_pts=0,asplit=${count}${outputs}`;
+  const level = `[${inputIndex}:a:0]aresample=async=1:first_pts=0,asplit=${count}${outputs}`;
   const pieces = plan.stretches.map((stretch, index) => {
     const length = stretch.to - stretch.from;
     const fade = Math.min(FADE_SECONDS, length / 2);
@@ -55,4 +55,14 @@ export function muxArguments(video: string, plan: SoundPlan, filterFile: string,
   if (plan.source === null) return [...start, "-map", "0:v:0", ...end];
   return [...start, "-i", plan.source, "-/filter_complex", filterFile, "-map", "0:v:0", "-map", "[sound]",
     "-c:a", aacEncoder(platform), "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest", ...end];
+}
+
+/** FFmpeg's arguments for exporting the sound alone (AAC in an MP4/M4A container, or uncompressed 16-bit WAV).
+ * `filterFile` comes from `soundFilter(plan, 0)`, since the sound source is input 0 when there is no video input. */
+export function audioOnlyArguments(plan: SoundPlan, filterFile: string, output: string, format: "aac" | "wav", platform: NodeJS.Platform): string[] {
+  if (plan.source === null) throw new Error("EXPORT_NO_SOUND");
+  const start = ["-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats", "-i", plan.source,
+    "-/filter_complex", filterFile, "-map", "[sound]", "-vn", "-ar", "48000", "-ac", "2"];
+  if (format === "wav") return [...start, "-c:a", "pcm_s16le", "-f", "wav", output];
+  return [...start, "-c:a", aacEncoder(platform), "-b:a", "192k", "-movflags", "+faststart", "-f", "mp4", output];
 }
