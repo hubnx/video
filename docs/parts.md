@@ -11,7 +11,7 @@ inventories in [research/inventory/](research/inventory/).
 - **mac**: needs a real screen, a real video or FFmpeg to prove it, for example screenshots at every size or frames
   compared with a reference. Unit tests alone can't prove it.
 
-A row that starts **Built** is done. Parts in flight (2026-12-20): `checks-labels`, `checks-waits`, `tracks-model`, `open-dropped-only`, `tracks-jkl`, `transcript-edges`, `punch-ins-stable`, `frame-keys`, `export-range-audio`, `export-hevc`, `export-queue`. The parts that change the project's saved shape wait for `tracks-model`.
+A row that starts **Built** is done. Parts in flight (2026-12-20): `checks-labels`, `checks-waits`, `tracks-model`, `tracks-jkl`, `transcript-edges`, `punch-ins-stable`, `frame-keys`, `export-range-audio`, `export-hevc`, `export-queue`. The parts that change the project's saved shape wait for `tracks-model`.
 
 | Id | What | Proof | Tag |
 |---|---|---|---|
@@ -28,7 +28,8 @@ A row that starts **Built** is done. Parts in flight (2026-12-20): `checks-label
 | `compositor-tracks` | Preview and export draw every video track, the top one in front, and mix every audio track | The export's frames match the preview's on generated clips | mac |
 | `transcript-fix-word` | Correct a misheard word (1.2.2): its text changes, its times stay, and captions and the .srt follow. It can be undone | Unit tests on the transcript and the captions built from it | light |
 | `transcript-edges` | The four small transcript edges in plan.md › *Debt*: a double-click toggling twice, Shift-click on a pill, a struck pill putting back a whole piece, a zero-length word's message | One unit test for each | light |
-| `open-dropped-only` | The preload takes the dropped `File`, finds its path itself and sends only that, so only a file the person dropped or chose reaches the main process; `openVideo` and `pathOfDropped` leave the bridge (plan.md › *Debt*) | A test that the bridge exposes no call taking a path; the drop and the chooser still open a video | careful |
+| `open-dropped-only` | **Built** 2026-12-20 (`app/electron/preload-open.ts`). The preload takes the dropped `File`, finds its path itself and sends only that, so only a file the person dropped or chose reaches the main process; `openVideo` and `pathOfDropped` leave the bridge (plan.md › *Debt*) | A test that the bridge exposes no call taking a path; the drop and the chooser still open a video | careful |
+| `export-input-format` | The export's FFmpeg reads the window's video and sound with their formats named (`-f` before each `-i` in `app/electron/export-sound.ts` › `muxArguments`), never guessed, so bytes made to look like a playlist can't make FFmpeg read other files on the disk | Unit tests: every `-i` in the arguments has an `-f` before it; an export of a test clip still matches | careful |
 | `transcript-append` | **Built** in 1.2 (`app/src/transcript-view.ts` › `appendWords`, `app/src/transcript-layout.ts` › `sharedWords`). As each stretch of words arrives, only its own paragraphs are added, instead of drawing the whole transcript again (plan.md › *Debt*) | A test that a stretch arriving late in a two-hour transcript touches only its own paragraphs | light |
 | `punch-ins-stable` | Punch-ins alternate by something about each cut that doesn't change when another cut is put back (plan.md › *Debt*) | A test that putting back one cut leaves every other punch-in where it was | light |
 | `frame-keys` | Arrow keys move a short's frame; Shift moves it further (design/1.1-shorts.md › *Next*, 3) | Unit tests on the placement, its undo and its limits | light |
