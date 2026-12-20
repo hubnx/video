@@ -1,17 +1,15 @@
 /** Export choices: in–out range slicing, sound-only AAC and WAV settings, FFmpeg arguments, and destinations
  * (src/export/presets.ts, src/export/export-video.ts, electron/export-sound.ts, electron/export-destination.ts). */
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { destinationFromChoice, freeName, suggestedDestination, type Disk } from "../electron/export-destination.ts";
-import { audioOnlyArguments, soundFilter } from "../electron/export-sound.ts";
-import { pictureSegments } from "../src/export/export-video.ts";
+import { audioOnlyArguments, muxArguments, soundFilter } from "../electron/export-sound.ts";
+import { exportPicture, pictureSegments } from "../src/export/export-video.ts";
 import {
-  AUDIO_AAC_BITRATE,
-  AUDIO_EXPORT_CHANNELS,
-  AUDIO_EXPORT_SAMPLE_RATE,
   EXPORT_KINDS,
   EXPORT_SCOPES,
-  SHORTS_DIMENSIONS,
   buildExportSettings,
   exportExtension,
   segmentsInRange,
@@ -84,9 +82,21 @@ it("builds whole-timeline video settings for wide 4K/1080p at 30 and 60 fps, and
     extension: ".mp4",
     segments: cutTimeline,
     video: { width: 3840, height: 2160, frameRate: 30, bitrate: 40_000_000 },
-    audio: { codec: "aac", bitrate: AUDIO_AAC_BITRATE, sampleRate: AUDIO_EXPORT_SAMPLE_RATE, channels: AUDIO_EXPORT_CHANNELS },
+    audio: { codec: "aac", bitrate: 192_000, sampleRate: 48_000, channels: 2 },
   });
   expect(wide4k30.segments).not.toBe(cutTimeline);
+
+  const wide4k60 = buildExportSettings({
+    kind: "video", scope: "whole", range: null, segments: cutTimeline,
+    width: 3840, height: 2160, frameRate: 60, size: "4K", shorts: false,
+  });
+  expect(wide4k60.video).toEqual({ width: 3840, height: 2160, frameRate: 60, bitrate: 60_000_000 });
+
+  const wide1080p30 = buildExportSettings({
+    kind: "video", scope: "whole", range: null, segments: cutTimeline,
+    width: 3840, height: 2160, frameRate: 30, size: "1080p", shorts: false,
+  });
+  expect(wide1080p30.video).toEqual({ width: 1920, height: 1080, frameRate: 30, bitrate: 8_000_000 });
 
   const wide1080p60 = buildExportSettings({
     kind: "video", scope: "whole", range: stretch(1, 5), segments: cutTimeline,
@@ -99,7 +109,7 @@ it("builds whole-timeline video settings for wide 4K/1080p at 30 and 60 fps, and
     kind: "video", scope: "whole", range: null, segments: cutTimeline,
     width: 3840, height: 2160, frameRate: 60, size: "4K", shorts: true,
   });
-  expect(shorts60.video).toEqual({ ...SHORTS_DIMENSIONS, frameRate: 60, bitrate: 12_000_000 });
+  expect(shorts60.video).toEqual({ width: 1080, height: 1920, frameRate: 60, bitrate: 12_000_000 });
   expect(shorts60.audio).toEqual({ codec: "aac", bitrate: 192_000, sampleRate: 48_000, channels: 2 });
 });
 
@@ -185,6 +195,39 @@ it("pictureSegments slices to plan.range when set and leaves plan.segments untou
   ]);
 });
 
+it("refuses an empty or out-of-bounds video range before encoding with EXPORT_NOTHING_LEFT", async () => {
+  const write = vi.fn(async () => undefined);
+  const progress = vi.fn();
+  const base = {
+    address: "media://clip-1",
+    width: 1920,
+    height: 1080,
+    frameRate: 30,
+    bitrate: 8_000_000,
+    captions: null,
+    view: null,
+  };
+  await expect(exportPicture({ ...base, segments: cutTimeline, range: stretch(5, 5) }, write, progress, new AbortController().signal))
+    .rejects.toThrow("EXPORT_NOTHING_LEFT");
+  await expect(exportPicture({ ...base, segments: cutTimeline, range: stretch(15, 20) }, write, progress, new AbortController().signal))
+    .rejects.toThrow("EXPORT_NOTHING_LEFT");
+  await expect(exportPicture({ ...base, segments: [] }, write, progress, new AbortController().signal))
+    .rejects.toThrow("EXPORT_NOTHING_LEFT");
+  expect(write).not.toHaveBeenCalled();
+  expect(progress).not.toHaveBeenCalled();
+});
+
+it("refuses empty ranges in sound-only filters and FFmpeg arguments with EXPORT_NOTHING_LEFT", () => {
+  const empty = { stretches: [], source: "voice.wav" };
+  const zeroLength = { stretches: [{ from: 3, to: 3 }], source: "voice.wav" };
+  expect(() => soundFilter(empty, 0)).toThrow("EXPORT_NOTHING_LEFT");
+  expect(() => soundFilter(empty)).toThrow("EXPORT_NOTHING_LEFT");
+  expect(() => soundFilter(zeroLength, 0)).toThrow("EXPORT_NOTHING_LEFT");
+  expect(() => audioOnlyArguments(empty, "filter.txt", "out.m4a", "aac", "darwin")).toThrow("EXPORT_NOTHING_LEFT");
+  expect(() => audioOnlyArguments(empty, "filter.txt", "out.wav", "wav", "linux")).toThrow("EXPORT_NOTHING_LEFT");
+  expect(() => muxArguments("video.mp4", empty, "filter.txt", "out.mp4", "darwin")).toThrow("EXPORT_NOTHING_LEFT");
+});
+
 it("soundFilter accepts inputIndex 0 for audio-only exports while keeping loudnorm and sample-counted timestamps", () => {
   const plan = { stretches: [{ from: 2, to: 4 }, { from: 6, to: 10 }], source: "voice.wav" };
   const filter = soundFilter(plan, 0);
@@ -246,4 +289,34 @@ it("chooses and protects .m4a and .wav export destinations without overwriting t
   const originalM4a = path.join(clips, "talk.m4a");
   expect(destinationFromChoice(path.join(clips, "talk"), originalM4a, disk([originalM4a]), "linux", ".m4a"))
     .toBe(path.join(clips, "talk edited.m4a"));
+});
+
+it("never overwrites the original when chosen through a symlinked parent folder", () => {
+  const tempRoot = mkdtempSync(path.join(os.tmpdir(), "hubnx-export-dest-"));
+  try {
+    const realDir = path.join(tempRoot, "real");
+    const linkDir = path.join(tempRoot, "link");
+    mkdirSync(realDir);
+    symlinkSync(realDir, linkDir);
+
+    const originalMp4 = path.join(realDir, "talk.mp4");
+    const originalWav = path.join(realDir, "Talk.WAV");
+    writeFileSync(originalMp4, "");
+    writeFileSync(originalWav, "");
+    const realDisk: Disk = { exists: existsSync, writable: () => true };
+
+    // Choosing the same file through the symlinked folder (with or without extension) must pick a free edited name.
+    expect(destinationFromChoice(path.join(linkDir, "talk.mp4"), originalMp4, realDisk, process.platform))
+      .toBe(path.join(realDir, "talk edited.mp4"));
+    expect(destinationFromChoice(path.join(linkDir, "talk"), originalMp4, realDisk, process.platform))
+      .toBe(path.join(realDir, "talk edited.mp4"));
+    // Case-insensitive platform check still catches a different-cased pick through the symlinked folder.
+    expect(destinationFromChoice(path.join(linkDir, "talk.wav"), originalWav, realDisk, "darwin", ".wav"))
+      .toBe(path.join(realDir, "Talk edited.wav"));
+    // A different file name in the symlinked folder is still allowed.
+    expect(destinationFromChoice(path.join(linkDir, "final.mp4"), originalMp4, realDisk, process.platform))
+      .toBe(path.join(linkDir, "final.mp4"));
+  } finally {
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
 });

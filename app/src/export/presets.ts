@@ -99,6 +99,7 @@ export interface ExportVideoSettings {
   height: number;
   frameRate: number;
   bitrate: number;
+  codec: ExportCodec;
 }
 
 export type ExportAudioSettings =
@@ -124,6 +125,7 @@ export interface ExportSettingsOptions {
   frameRate: number;
   size: ExportSize;
   shorts: boolean;
+  codec?: ExportCodec;
 }
 
 /** Resolves the export choices into the stretches, file extension, and video and audio encoder settings. */
@@ -131,10 +133,11 @@ export function buildExportSettings(options: ExportSettingsOptions): ExportSetti
   const segments = options.scope === "range" && options.range !== null
     ? segmentsInRange(options.segments, options.range)
     : options.segments.map((segment) => ({ ...segment }));
+  const codec = options.codec ?? "avc";
   const video: ExportVideoSettings | null = options.kind === "video"
     ? options.shorts
-      ? { ...SHORTS_DIMENSIONS, frameRate: options.frameRate, bitrate: exportBitrate("1080p", options.frameRate) }
-      : { ...exportDimensions(options.width, options.height, options.size), frameRate: options.frameRate, bitrate: exportBitrate(options.size, options.frameRate) }
+      ? { ...SHORTS_DIMENSIONS, frameRate: options.frameRate, bitrate: exportBitrate("1080p", options.frameRate, codec), codec }
+      : { ...exportDimensions(options.width, options.height, options.size), frameRate: options.frameRate, bitrate: exportBitrate(options.size, options.frameRate, codec), codec }
     : null;
   const audio: ExportAudioSettings = options.kind === "audio-wav"
     ? { codec: "pcm_s16le", sampleRate: AUDIO_EXPORT_SAMPLE_RATE, channels: AUDIO_EXPORT_CHANNELS }

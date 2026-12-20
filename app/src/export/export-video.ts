@@ -40,6 +40,9 @@ export function pictureSegments(plan: Pick<ExportPicture, "segments" | "range">)
 /** Writes the picture; `write` takes each piece of the MP4 at its place, `progress` how far it's got. */
 export async function exportPicture(plan: ExportPicture, write: (position: number, data: Uint8Array) => Promise<void>,
   progress: (fraction: number) => void, signal: AbortSignal): Promise<void> {
+  const segments = pictureSegments(plan);
+  const totalSeconds = segments.reduce((sum, segment) => sum + Math.max(0, secondsOf(segment.to) - secondsOf(segment.from)), 0);
+  if (segments.length === 0 || totalSeconds <= 0) throw new Error("EXPORT_NOTHING_LEFT");
   const input = new Input({ source: new UrlSource(plan.address), formats: ALL_FORMATS });
   let compositor: Compositor | null = null;
   let output: Output | null = null;
@@ -65,9 +68,7 @@ export async function exportPicture(plan: ExportPicture, write: (position: numbe
     output.addVideoTrack(source, { frameRate: plan.frameRate });
     await output.start();
 
-    const segments = pictureSegments(plan);
     const frameSeconds = 1 / plan.frameRate;
-    const totalSeconds = segments.reduce((sum, segment) => sum + secondsOf(segment.to) - secondsOf(segment.from), 0);
     const totalFrames = Math.max(1, Math.round(totalSeconds * plan.frameRate));
     let frame = 0;
     let segmentStart = 0; // the timeline's seconds at the segment's start
