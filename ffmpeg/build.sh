@@ -24,6 +24,7 @@ fi
 trap 'rm -f "$FFMPEG_BUILD_COPY"' EXIT
 
 target="${1:?target: mac-arm64, mac-x64, linux-x64 or win-x64}"
+case "$target" in mac-arm64|mac-x64|linux-x64|win-x64) ;; *) echo "unknown target: $target" >&2; exit 1 ;; esac # before any path is made from it
 output="$(mkdir -p "${2:?output folder}" && cd "$2" && pwd)"
 here="$FFMPEG_BUILD_HERE"
 work="${FFMPEG_WORK:-$here/../local/ffmpeg-build}"
