@@ -14,7 +14,7 @@ import { MAX_SHUTTLE_SPEED, nextShuttleSpeed, SHUTTLE_SPEEDS, type ShuttleSpeed 
 const press = (key: string, held: Partial<Omit<KeyPress, "key">> = {}): KeyPress =>
   ({ key, shift: false, alt: false, control: false, meta: false, repeat: false, ...held });
 const anywhere: WindowState = { handled: false, typing: false, dialogOpen: false, previewReady: true };
-const transcriptNone: TranscriptState = { holding: "none", caretOnMark: false, caretCut: false, searched: false };
+const transcriptNone: TranscriptState = { holding: "none", caretOnMark: false, caretCut: false, searched: false, singleWord: false };
 
 /** Real-time fake clock (1 s of clip per real second) that tracks whether sound output is running. */
 class RealTimeClock implements Clock {
