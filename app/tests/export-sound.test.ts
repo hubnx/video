@@ -35,3 +35,16 @@ it("exports a clip with no sound as the picture alone", () => {
   expect(args.join(" ")).toContain("-i video.mp4 -map 0:v:0 -c:v copy -movflags +faststart -f mp4 out.mp4");
   expect(args).not.toContain("-/filter_complex");
 });
+
+it("names MP4 as the format of the window's video, and leaves the sound source to FFmpeg's detection", () => {
+  const withSound = muxArguments("video.mp4", plan, "filter.txt", "out.mp4", "darwin");
+  const videoFlag = withSound.indexOf("video.mp4") - 1;
+  const soundFlag = withSound.indexOf("voice.wav") - 1;
+  expect(withSound.slice(videoFlag - 2, videoFlag + 2)).toEqual(["-f", "mp4", "-i", "video.mp4"]);
+  expect(withSound[soundFlag]).toBe("-i");
+  expect(withSound.slice(videoFlag + 2, soundFlag)).not.toContain("-f");
+
+  const silent = muxArguments("video.mp4", { stretches: plan.stretches, source: null }, "filter.txt", "out.mp4", "linux");
+  const silentVideoFlag = silent.indexOf("video.mp4") - 1;
+  expect(silent.slice(silentVideoFlag - 2, silentVideoFlag + 2)).toEqual(["-f", "mp4", "-i", "video.mp4"]);
+});

@@ -48,7 +48,9 @@ export function aacEncoder(platform: NodeJS.Platform): string {
 /** FFmpeg's arguments for the final file; `filterFile` is soundFilter's, unused for a clip with no sound. MP4 whatever
  * the name, and the index first, so it plays as it downloads. */
 export function muxArguments(video: string, plan: SoundPlan, filterFile: string, output: string, platform: NodeJS.Platform): string[] {
-  const start = ["-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats", "-i", video];
+  // The window writes `video`'s bytes, so name its format rather than letting FFmpeg probe it (a playlist disguised as
+  // an MP4 could otherwise make FFmpeg read other files on disk).
+  const start = ["-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats", "-f", "mp4", "-i", video];
   const end = ["-c:v", "copy", "-movflags", "+faststart", "-f", "mp4", output];
   if (plan.source === null) return [...start, "-map", "0:v:0", ...end];
   return [...start, "-i", plan.source, "-/filter_complex", filterFile, "-map", "0:v:0", "-map", "[sound]",
