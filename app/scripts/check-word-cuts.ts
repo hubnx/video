@@ -21,6 +21,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:f
 import path from "node:path";
 import { _electron as electron, type ElectronApplication, type Locator, type Page } from "playwright-core";
 import { programName, targetOf } from "../electron/targets.ts";
+import { type Flicks, flicksOf, secondsOf } from "../src/shared/time.ts";
+import type { Transcript } from "../src/shared/transcript.ts";
+import { findPhrase, matchFrom, phraseIndex } from "../src/transcript-find.ts";
 import { words } from "../src/words.ts";
 import { cleanUpWithOrWithoutPauses } from "./cleanup-labels.ts";
 import { appFolder, electronEnvironment, electronProgram, oursRunning, watchFrontmost } from "./start.ts";
@@ -89,12 +92,9 @@ const plainWord = async (page: Page, index: number) =>
 const editSeconds = async (page: Page) => Number(await page.locator(".timeline-canvas").getAttribute("data-length"));
 const bar = (page: Page) => page.getByRole("toolbar", { name: words.transcript.bar });
 
-/** Waits until the screen reader's live region says something starting with `start`; returns what it said. */
-async function heard(page: Page, start: string): Promise<string> {
-  const region = page.locator(".transcript .visually-hidden[aria-live]");
-  await page.waitForFunction((prefix) => document.querySelector(".transcript .visually-hidden[aria-live]")?.textContent?.startsWith(prefix), start, { timeout: 5000 })
-    .catch(() => undefined);
-  return (await region.textContent()) ?? "";
+async function heard(page: Page, expected: string): Promise<boolean> {
+  return page.waitForFunction((message) => document.querySelector(".transcript .visually-hidden[aria-live]")?.textContent === message, expected, { timeout: 5000 })
+    .then(() => true, () => false);
 }
 
 async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
@@ -143,7 +143,10 @@ try {
     // By dragging: five words, the bar over them, Delete cutting just those.
     await drag(page, await plainWord(page, 10), transcriptWords(page).nth(14));
     expect((await selected(page)) === 5 && (await bar(page).getByRole("button", { name: words.transcript.cutWords }).isVisible()), "a drag selected five words, the bar offering Cut");
-    expect((await heard(page, "5 words")).endsWith("selected"), "the selection was said");
+    const clipId = (await page.locator(".clip").getAttribute("data-clip"))!;
+    const transcript = JSON.parse(readFileSync(path.join(local, "app-data", "clips", clipId, "transcript.json"), "utf8")) as Transcript;
+    const selectionSeconds = secondsOf((transcript.words[14]!.end - transcript.words[10]!.start) as Flicks);
+    expect(await heard(page, words.transcript.selected(5, selectionSeconds)), "the selection was said");
     await page.screenshot({ path: path.join(local, "screens", "12-word-cuts-selected-laptop-light.png") });
     await page.keyboard.press("Delete");
     expect((await struck(page)) === 5, `Delete struck the five words through (${await struck(page)})`);
@@ -153,9 +156,10 @@ try {
     const stoppedAt = Number(await page.locator(".preview-bar").inputValue());
     const nextWord = Number(await transcriptWords(page).nth(15).getAttribute("data-start"));
     expect(stoppedAt > nextWord - 0.5 && stoppedAt < nextWord + 1.5, `the cut was heard round and stopped at ${stoppedAt.toFixed(2)} s, about a second past it (the next word at ${nextWord.toFixed(2)} s)`);
-    const cutSeconds = lengthBefore - (await editSeconds(page));
+    // Round back to flicks so a cut halfway between tenths rounds the same way as in the window.
+    const cutSeconds = secondsOf(flicksOf(lengthBefore - (await editSeconds(page))));
     expect(cutSeconds > 0.3 && cutSeconds < 6, `the edit is ${cutSeconds.toFixed(2)} s shorter: the words, never a timeline piece`);
-    expect((await heard(page, "Cut 5 words")).startsWith("Cut 5 words"), "the cut was said");
+    expect(await heard(page, words.transcript.cutDone(5, cutSeconds)), "the cut was said");
     expect(await bar(page).getByRole("button", { name: words.transcript.putBackWords }).isVisible(), "the bar now offers Put back");
     await page.screenshot({ path: path.join(local, "screens", "12-word-cuts-cut-laptop-light.png") });
     await bar(page).getByRole("button", { name: words.transcript.putBackWords }).click();
@@ -202,7 +206,10 @@ try {
     await page.keyboard.press("ControlOrMeta+f");
     await page.getByRole("textbox", { name: words.transcript.find.label }).fill(phrase);
     const count = await page.locator(".find-count").innerText();
-    expect(/^\d+ of \d+$/.test(count), `find counted "${phrase}": ${count}`);
+    const matches = findPhrase(phraseIndex(transcript.words), phrase);
+    // Select all left the caret on the last word, and Escape kept it there.
+    const current = matchFrom(matches, all - 1, "forward");
+    expect(current >= 0 && count === words.transcript.find.count(current + 1, matches.length), `find counted "${phrase}": ${count}`);
     await page.screenshot({ path: path.join(local, "screens", "12-word-cuts-find-laptop-light.png") });
     await page.keyboard.press("Enter");
     const found = await selected(page);

@@ -77,7 +77,7 @@ async function seekTo(page: Page, seconds: number): Promise<void> {
 async function openExportTo(app: ElectronApplication, page: Page, clip: string, file: string | null) {
   await page.getByRole("button", { name: words.export.open, exact: true }).first().click();
   const dialog = page.locator("dialog.export");
-  const offered = `${path.basename(path.dirname(clip))} › ${path.basename(clip, path.extname(clip))} edited.mp4`;
+  const offered = words.export.place(path.basename(path.dirname(clip)), `${path.basename(clip, path.extname(clip))} edited.mp4`);
   await dialog.locator(".export-place-name").filter({ hasText: offered }).waitFor({ timeout: 10_000 })
     .then(() => expect(true, `the dialog offers "${offered}" before saving`), () => expect(false, `the dialog offers "${offered}" before saving`));
   if (file) {
@@ -100,10 +100,11 @@ async function exportTo(app: ElectronApplication, page: Page, clip: string, file
     await dialog.locator(".dialog-status").filter({ hasText: /left/ }).waitFor({ timeout: 5 * 60_000 });
     await page.screenshot({ path: pictureWhileRunning });
   }
-  await dialog.locator(".dialog-status").filter({ hasText: /Saved as|didn't finish|Stopped/ }).waitFor({ timeout: 20 * 60_000 });
-  const said = await dialog.locator(".dialog-status").innerText();
   const name = file ? path.basename(file) : `${path.basename(clip, path.extname(clip))} edited.mp4`;
-  expect(said === `Saved as ${name}.`, `the export said "${said}"`);
+  const done = words.export.done(name);
+  await dialog.getByText(done).or(dialog.getByText(words.export.failed)).or(dialog.getByText(words.export.cancelled)).waitFor({ timeout: 20 * 60_000 });
+  const said = await dialog.locator(".dialog-status").innerText();
+  expect(said === done, `the export said "${said}"`);
   return (Date.now() - started) / 1000;
 }
 
@@ -135,7 +136,8 @@ try {
     // The day-7 check-in's one ask, after this first export that worked, with exactly its numbers; answered, it's gone
     // for good (docs/plan.md › Keep or stop › The check-in).
     const ask = page.locator("dialog.export .check-in");
-    await ask.filter({ hasText: "Videos exported: 1" }).waitFor({ timeout: 10_000 })
+    const { counts } = await page.evaluate(() => window.video.checkIn());
+    await ask.getByText(words.checkIn.numbers(counts)[0]!, { exact: true }).waitFor({ timeout: 10_000 })
       .then(() => expect(true, "after the first export, the check-in is asked once, its numbers shown"), () => expect(false, "after the first export, the check-in is asked once, its numbers shown"));
     await page.screenshot({ path: path.join(local, "screens", "8-check-in-laptop-light.png") });
     await ask.getByRole("button", { name: words.checkIn.no }).click();

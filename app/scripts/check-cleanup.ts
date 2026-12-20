@@ -140,13 +140,15 @@ try {
   // Before it's on, the switch says how long it would take (a minute of talk here: under a minute).
   // The estimate beside Clean voice; Smooth jump cuts has its own span of the same look (1.1).
   const voiceTime = page.locator("label.switch").filter({ has: page.getByRole("checkbox", { name: words.cleanup.cleanVoice }) }).locator(".cleanup-voice-time");
+  const clipId = (await page.locator(".clip").getAttribute("data-clip"))!;
+  const seconds = await page.evaluate((id) => window.video.voiceEstimate(id), clipId);
   const estimate = await voiceTime.innerText();
-  expect(/^\((under a minute|about \d+ min) for this video\)$/.test(estimate), `the switch says how long it would take ("${estimate}")`);
+  expect(seconds !== null && estimate === `(${words.cleanup.voiceTime(seconds)})`, `the switch says how long it would take ("${estimate}")`);
   await page.getByRole("checkbox", { name: words.cleanup.cleanVoice }).check();
   const ready = page.locator(".cleanup [role=status]").filter({ hasText: /Background noise removed|couldn't be cleaned/ });
   await ready.waitFor({ timeout: 10 * 60_000 });
   const voiceSaid = await ready.innerText();
-  const made = existsSync(path.join(local, "app-data", "clips", (await page.locator(".clip").getAttribute("data-clip"))!, "clean-voice.wav"));
+  const made = existsSync(path.join(local, "app-data", "clips", clipId, "clean-voice.wav"));
   expect(voiceSaid.includes("Background noise removed") && made, `the voice was cleaned and kept with the clip ("${voiceSaid}")`);
   await page.screenshot({ path: path.join(local, "screens", "6-clean-voice-laptop-light.png") });
   expect((await voiceTime.innerText()) === "", "the estimate goes once the voice is made");

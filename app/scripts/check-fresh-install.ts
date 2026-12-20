@@ -93,9 +93,10 @@ try {
   await dialog.locator(".export-place-name").filter({ hasText: path.basename(exported) }).waitFor({ timeout: 10_000 });
   await dialog.getByRole("radio", { name: words.export.captionOutputs.burnedIn }).click();
   await dialog.getByRole("button", { name: words.export.start, exact: true }).click();
-  await dialog.locator(".dialog-status").filter({ hasText: /Saved as|didn't finish|Stopped/ }).waitFor({ timeout: 20 * 60_000 });
+  const done = words.export.done(path.basename(exported));
+  await dialog.getByText(done).or(dialog.getByText(words.export.failed)).or(dialog.getByText(words.export.cancelled)).waitFor({ timeout: 20 * 60_000 });
   const said = await dialog.locator(".dialog-status").innerText();
-  expect(said.startsWith(`Saved as ${path.basename(exported)}.`), `the export said "${said.split("\n")[0]}"`);
+  expect(said.startsWith(done), `the export said "${said.split("\n")[0]}"`);
   seconds.firstExport = since();
   // A picture for whoever looks later, never the verdict: GitHub's Ubuntu, drawing in software, timed it out once.
   await page.screenshot({ path: path.join(out, "exported.png"), timeout: 10_000 }).catch((error: unknown) => console.log(`no picture: ${String(error).split("\n")[0]}`));
