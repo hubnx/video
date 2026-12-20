@@ -327,7 +327,6 @@ installs passed again that morning on the public repo (0.7 and 0.5 minutes to fi
 | The real-footage check (`scripts/check-real-faces.ts`) tests the speaker's track against the window that follows it (1.1.1) | It can't fail on the wrong person; the pictures are judged by eye at each release | Mark the speaker by hand at 8 moments in each of the 4 clips, and check the window against those |
 | A face counts wherever it's found, even in a slide (1.1.1, `shorts/track.ts`) | On a stage talk a slide "face" can pull the frame off the speaker for a moment (1 of 8 on the wide clip) | Keep a face only where a person overlaps it, where people are found |
 | The demo's cut (`scripts/demo/compose.ts`) keeps its own copy of the theme bed, the voice and the captions file, which the Shorts' `scripts/demo/shorts/parts.ts` now holds (2026-12-01) | A change to the channel's levels or voice made in one is missed in the other | When the demo is next remade, it imports them from `parts.ts` and its copies go |
-| The transcript is drawn again whole as each stretch of words arrives (day 4) | Grows with the clip's length; unnoticed at an hour, untested beyond | Append each stretch's paragraphs instead |
 
 ## Where it ships
 
