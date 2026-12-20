@@ -12,20 +12,13 @@ import { isEdit } from "../electron/project-check.ts";
 import { ClipEditor } from "../src/edit/clip-editor.ts";
 import { emptyEdit } from "../src/edit/timeline.ts";
 import { secondsSaved, type Stretch } from "../src/shared/cuts.ts";
-import { FACE_STEP_SECONDS, SPEAKER_FINDERS, type Box, type ClipFaces } from "../src/shared/faces.ts";
 import { DEFAULT_CHOICES, migrate, PROJECT_FORMAT, PROJECT_VERSION, tracksFromSegments, type Edit, type Project, type Removed } from "../src/shared/project.ts";
 import { flicksOf, secondsOf, type Flicks } from "../src/shared/time.ts";
 import type { Word } from "../src/shared/transcript.ts";
-import { soundOf, word } from "./helpers/sound.ts";
+import { editorOf, smoothCutsEditor, soundOf, word, wordIn } from "./editor-fixtures.ts";
 
 const stretch = (start: number, end: number): Stretch => ({ start: flicksOf(start), end: flicksOf(end) });
 const seconds = (each: Stretch) => [secondsOf(each.start), secondsOf(each.end)];
-
-function editorOf(words: Word[], length: number, dips: number[] = []): ClipEditor {
-  const made = new ClipEditor("c", flicksOf(length), null);
-  made.setHeard(words, soundOf(words, length, dips));
-  return made;
-}
 
 /** The one word cut in the edit. */
 const wordCut = (made: ClipEditor): Removed => {
@@ -363,28 +356,8 @@ describe("undo and redo across every kind of cut", () => {
 });
 
 describe("smooth cuts keep the person's changes on the cuts they made them at", () => {
-  /** Talk with three long pauses (Clean up makes four pieces), words through each stretch of talk, and a face throughout. */
-  const QUIET: [number, number][] = [[8, 11], [18, 21], [28, 31]];
-  const words = (): Word[] => {
-    const made: Word[] = [];
-    for (let at = 0.5; at + 0.3 <= 40; at += 0.4) if (!QUIET.some(([from, to]) => at + 0.3 > from && at < to)) made.push(word("so", at, at + 0.3));
-    return made;
-  };
-  const FACES: ClipFaces = { detector: SPEAKER_FINDERS,
-    samples: Array.from({ length: 40 / FACE_STEP_SECONDS + 1 }, (): Box[] => [{ x: 0.55, y: 0.25, width: 0.1, height: 0.15 }]),
-    people: Array.from({ length: 40 / FACE_STEP_SECONDS + 1 }, (): Box[] => []) };
-  const editor = () => {
-    const made = editorOf(words(), 40);
-    made.setFaces(FACES);
-    made.setSmoothCuts(true);
-    made.cutSilences();
-    return made;
-  };
-  /** The first word wholly inside a stretch of the clip. */
-  const wordIn = (made: ClipEditor, from: number, to: number) => made.words.findIndex((each) => each.start >= flicksOf(from) && each.end <= flicksOf(to));
-
   it("keeps a shortened punch-in on its own cut when a word cut adds a piece before it, without flipping the alternation", () => {
-    const made = editor();
+    const made = smoothCutsEditor();
     const last = made.zooms[1]!;
     made.shortenZoom(last.at, last.start, (last.end - flicksOf(3)) as Flicks);
     const changes = made.edit.zoomChanges;
@@ -406,7 +379,7 @@ describe("smooth cuts keep the person's changes on the cuts they made them at", 
   });
 
   it("keeps a punch-in taken away off the stretch that takes its place in the alternation", () => {
-    const made = editor();
+    const made = smoothCutsEditor();
     const first = made.zooms[0]!;
     made.deleteZoom(first.at);
     const early = wordIn(made, 2, 7);

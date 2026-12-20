@@ -419,7 +419,7 @@ export class ClipEditor implements WordEditing {
   }
 
   private changed(): void {
-    this.zooms = this.smoothCuts && this.speaker ? punchIns(joinedSegments(this.segments), this.speaker, this.edit.zoomChanges, this.silences) : [];
+    this.zooms = this.smoothCuts && this.speaker ? punchIns(joinedSegments(this.segments), this.speaker, this.edit.zoomChanges) : [];
     for (const listener of this.listeners) listener();
   }
 }

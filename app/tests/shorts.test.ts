@@ -160,21 +160,21 @@ describe("smooth jump cuts", () => {
   const seen = (x: number, length: number): SpeakerPoint[] => Array.from({ length }, () => ({ x, y: 0.35, height: 0.2, found: "face" }));
 
   it("punches in on every second stretch after a cut, about the face", () => {
-    const parts = [seconds(0, 4), seconds(5, 9), seconds(10, 14), seconds(15, 19)];
-    const zooms = punchIns(parts, seen(0.6, samplesFor(20)), []);
+    const parts = [seconds(0, 7), seconds(8, 15), seconds(16, 23), seconds(24, 31)];
+    const zooms = punchIns(parts, seen(0.6, samplesFor(32)), []);
     expect(zooms.map((zoom) => [zoom.start, zoom.end])).toEqual([[parts[1]!.from, parts[1]!.to], [parts[3]!.from, parts[3]!.to]]);
     expect(zooms[0]).toMatchObject({ scale: PUNCH_IN, centre: { x: 0.6, y: 0.35 } });
   });
 
   it("never punches in on a person found where no face is: the head is only a guess", () => {
-    const parts = [seconds(0, 4), seconds(5, 9)];
-    const people: SpeakerPoint[] = Array.from({ length: samplesFor(10) }, () => ({ x: 0.6, y: 0.35, height: 0.1, found: "person" }));
+    const parts = [seconds(0, 7), seconds(8, 15)];
+    const people: SpeakerPoint[] = Array.from({ length: samplesFor(16) }, () => ({ x: 0.6, y: 0.35, height: 0.1, found: "person" }));
     expect(punchIns(parts, people, [])).toEqual([]);
   });
 
   it("leaves a stretch without a face as it is, and keeps the rhythm after it", () => {
-    const track = [...seen(0.6, samplesFor(5)), ...Array.from({ length: samplesFor(5) }, () => null), ...seen(0.6, samplesFor(10))];
-    const parts = [seconds(0, 4), seconds(5, 9), seconds(10, 14), seconds(15, 19)];
+    const track = [...seen(0.6, samplesFor(8)), ...Array.from({ length: samplesFor(8) }, () => null), ...seen(0.6, samplesFor(16))];
+    const parts = [seconds(0, 7), seconds(8, 15), seconds(16, 23), seconds(24, 31)];
     expect(punchIns(parts, track, []).map((zoom) => zoom.start)).toEqual([parts[3]!.from]);
   });
 
@@ -183,12 +183,12 @@ describe("smooth jump cuts", () => {
   });
 
   it("lays the person's changes over them by the cut each follows, and forgets one whose cut has gone", () => {
-    const parts = [seconds(0, 4), seconds(5, 9), seconds(10, 14), seconds(15, 19)];
-    const track = seen(0.6, samplesFor(20));
-    const shortened = punchIns(parts, track, [{ at: parts[1]!.from, kind: "shortened", start: parts[1]!.from, end: flicksOf(7) }]);
-    expect(shortened[0]).toMatchObject({ at: parts[1]!.from, start: parts[1]!.from, end: flicksOf(7) });
+    const parts = [seconds(0, 7), seconds(8, 15), seconds(16, 23), seconds(24, 31)];
+    const track = seen(0.6, samplesFor(32));
+    const shortened = punchIns(parts, track, [{ at: parts[1]!.from, kind: "shortened", start: parts[1]!.from, end: flicksOf(11) }]);
+    expect(shortened[0]).toMatchObject({ at: parts[1]!.from, start: parts[1]!.from, end: flicksOf(11) });
     expect(punchIns(parts, track, [{ at: parts[3]!.from, kind: "removed" }]).map((zoom) => zoom.at)).toEqual([parts[1]!.from]);
-    expect(punchIns(parts, track, [{ at: flicksOf(5.5), kind: "removed" }])).toHaveLength(2); // its cut moved: no longer applies
+    expect(punchIns(parts, track, [{ at: flicksOf(8.5), kind: "removed" }])).toHaveLength(2); // its cut moved: no longer applies
   });
 });
 
