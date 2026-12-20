@@ -383,22 +383,26 @@ describe("smooth cuts keep the person's changes on the cuts they made them at", 
   /** The first word wholly inside a stretch of the clip. */
   const wordIn = (made: ClipEditor, from: number, to: number) => made.words.findIndex((each) => each.start >= flicksOf(from) && each.end <= flicksOf(to));
 
-  it("keeps a shortened punch-in on its own cut when a word cut adds a piece before it, though the alternation flips", () => {
+  it("keeps a shortened punch-in on its own cut when a word cut adds a piece before it, without flipping the alternation", () => {
     const made = editor();
     const last = made.zooms[1]!;
     made.shortenZoom(last.at, last.start, (last.end - flicksOf(3)) as Flicks);
     const changes = made.edit.zoomChanges;
     const early = wordIn(made, 2, 7);
-    made.cutWords(early, early + 1); // a new piece in the first stretch: every later piece moves one place on
+    made.cutWords(early, early + 1); // a new piece in the first stretch: later silence punch-ins stay in place
     expect(made.edit.zoomChanges).toEqual(changes);
-    expect(made.zooms.map((zoom) => zoom.at)).not.toContain(last.at);
-    for (const zoom of made.zooms) expect(made.segments.some((piece) => piece.from === zoom.start && piece.to === zoom.end)).toBe(true);
+    expect(made.zooms.find((zoom) => zoom.at === last.at)).toMatchObject({ start: last.start, end: last.end - flicksOf(3) });
+    for (const zoom of made.zooms) {
+      expect(made.segments.some((piece) => piece.from === zoom.start && (zoom.at === last.at ? zoom.end < piece.to : piece.to === zoom.end))).toBe(true);
+    }
     const later = wordIn(made, 12, 17);
-    made.cutWords(later, later + 1); // one more piece: the alternation is back, and the change with it
+    made.cutWords(later, later + 1);
     expect(made.zooms.find((zoom) => zoom.at === last.at)).toMatchObject({ start: last.start, end: last.end - flicksOf(3) });
     made.undo();
     made.undo();
     expect(made.zooms[1]).toMatchObject({ at: last.at, start: last.start, end: last.end - flicksOf(3) });
+    made.redo();
+    expect(made.zooms.find((zoom) => zoom.at === last.at)).toMatchObject({ start: last.start, end: last.end - flicksOf(3) });
   });
 
   it("keeps a punch-in taken away off the stretch that takes its place in the alternation", () => {
