@@ -35,7 +35,7 @@ A row that starts **Built** is done. Parts in flight (2026-12-20): see the build
 | `frame-keys` | Arrow keys move a short's frame; Shift moves it further (design/1.1-shorts.md › *Next*, 3) | Unit tests on the placement, its undo and its limits | light |
 | `export-range-audio` | Export choices: only the in–out range, or the sound alone (AAC or WAV) (`app/src/export/presets.ts`, `export-video.ts`) | Unit tests on the encoder's settings built for each choice | light |
 | `export-hevc` | **Built** 2026-12-20 ("File type" in the export dialog; 60% of H.264's bitrate). HEVC export where the computer can encode it, using the same check as H.264 (`canEncodeVideo`). Where it can't, the choice isn't shown | Unit tests with the check answering yes and no | light |
-| `export-queue` | Several exports one after another, each with its progress and a cancel button | Unit tests on the queue's states | light |
+| `export-queue` | **Built** 2026-12-20 (the queue and its list; the export dialog shows it when `layout-editor` redraws that dialog). Several exports one after another, each with its progress and a cancel button | Unit tests on the queue's states | light |
 | `fcpxml-out` | The timeline written as FCPXML and OpenTimelineIO for other editors | Tests against small reference files of each format | light |
 | `titles-model` | Text clips on a text track: the words, font, size, colour, place, in and out; saved in the project | Unit tests; drawing them is `compositor-tracks`' | light |
 | `volume-fades` | A clip's volume and its fade in and out, applied when the tracks are mixed | Unit tests on the gain at sample times | light |
