@@ -27,7 +27,14 @@ mkdirSync(folder, { recursive: true });
 const server = spawn(path.join(site, "node_modules", ".bin", "vite"), ["preview", "--configLoader", "runner", "--port", String(PORT), "--strictPort"],
   { cwd: site, stdio: ["ignore", "pipe", "inherit"], detached: true });
 const stop = () => {
-  if (server.pid !== undefined && server.exitCode === null) process.kill(-server.pid, "SIGTERM");
+  if (server.pid !== undefined && server.exitCode === null) {
+    try {
+      process.kill(-server.pid, "SIGTERM");
+    } catch (error) {
+      // macOS answers EPERM when the group holds only exited processes, and ESRCH when it's gone: stopped either way.
+      if ((error as NodeJS.ErrnoException).code !== "EPERM" && (error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+    }
+  }
   server.stdout.destroy();
 };
 process.on("SIGINT", () => {
