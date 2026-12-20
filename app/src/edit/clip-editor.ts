@@ -147,7 +147,7 @@ export class ClipEditor implements WordEditing {
     const stretch = wordCutEdges({ words: this.words, states: this.wordStates(), levels: this.sound.levels, quiet: this.quietOf(this.sound), spacing: this.spacing,
       duration: this.duration }, firstIndex, lastIndex);
     // Zero-length words between words that touch them: no time to cut.
-    if (stretch.end <= stretch.start) return "nothing-selected";
+    if (stretch.end <= stretch.start) return "no-time-to-cut";
     if (this.isCovered(stretch)) return null; // cut already: not a step to undo
     const after = mergedStretches([...this.cuts, stretch]);
     // Token times can overlap, so a word inside another leaves only a sliver beside it: a cut no selected word would read
@@ -183,7 +183,14 @@ export class ClipEditor implements WordEditing {
   }
 
   putBackStretch(stretch: Stretch): void {
-    const places = overlapping(this.edit.removed, stretch);
+    const places = new Set<number>();
+    for (const place of overlapping(this.edit.removed, stretch)) {
+      const each = this.edit.removed[place]!;
+      // Clicking a struck pill or "um" never restores a whole timeline-deleted piece that happens to extend past it.
+      if (each.reason === "deleted" && (each.start < stretch.start || each.end > stretch.end)) continue;
+      places.add(place);
+    }
+    if (!places.size) return; // nothing put back: no empty undo step
     this.changeSegments((edit) => restore(edit, places));
     this.changed();
   }

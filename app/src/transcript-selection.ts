@@ -115,6 +115,22 @@ export function moveTo(cursor: WordCursor, index: number, { extend }: Extend): W
   return { caret: index, anchor, pause: null };
 }
 
+/** Shift-click on a pause pill drawn before word `pauseBefore`: extends the selection to the word on the far side of
+ * the pill, so the pill itself lies inside the selected word range instead of toggling. */
+export function extendToPause(cursor: WordCursor, pauseBefore: number, wordCount: number): WordCursor {
+  if (wordCount <= 0) return START;
+  const rawAnchor = cursor.anchor ?? (cursor.pause && pauseBefore < cursor.caret ? Math.max(0, cursor.caret - 1) : cursor.caret);
+  const anchor = Math.min(Math.max(0, rawAnchor), wordCount - 1);
+  const target = anchor >= pauseBefore ? Math.max(0, pauseBefore - 1) : Math.min(wordCount - 1, pauseBefore);
+  return { caret: target, anchor, pause: null };
+}
+
+/** Whether a click on a pause pill or possible "um" should toggle it: the first click does; the second of a
+ * double-click (or further) does not, so a double-click doesn't immediately undo the first click's toggle. */
+export function shouldToggleMark(clickCount: number): boolean {
+  return clickCount <= 1;
+}
+
 /** Words `first` to `last` selected, the caret on `last`: a drag, a match found, one cut word clicked. */
 export function select(first: number, last: number): WordCursor {
   return { caret: last, anchor: first, pause: null };

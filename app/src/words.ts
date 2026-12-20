@@ -89,6 +89,7 @@ export const words = {
       "transcript-not-done": "Cutting opens when the transcript is finished.",
       "too-little-left": "That would leave less than a second of video, so nothing was cut.",
       "nothing-selected": "Select words to cut first.",
+      "no-time-to-cut": "There's no time around that word to cut.",
     } satisfies Record<WordCutRefusal, string>,
     find: {
       label: "Find in the transcript",

@@ -164,7 +164,7 @@ describe("zero-length and touching words", () => {
 
   it("refuses to cut a zero-length word whose neighbours touch it: there's no time to cut", () => {
     const made = editorOf(words, 4);
-    expect(made.cutWords(1, 1)).toBe("nothing-selected");
+    expect(made.cutWords(1, 1)).toBe("no-time-to-cut");
     expect(made.canUndo).toBe(false);
   });
 

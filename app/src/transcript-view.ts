@@ -19,7 +19,7 @@ import { flicksOf, secondsOf, type Flicks } from "./shared/time.ts";
 import type { Word } from "./shared/transcript.ts";
 import { findPhrase, matchFrom, phraseIndex, type Match, type PhraseIndex } from "./transcript-find.ts";
 import { changedIndexes, endsSentence, pausesByWord, sameStretches, sharedWords, startsParagraph, wordStartingAt } from "./transcript-layout.ts";
-import { clearSelection, countStates, holdingOf, moveTo, rebase, samePlace, select, selectAll, selectedRange, sentenceStep, START, step, withPauseDrawn,
+import { clearSelection, countStates, extendToPause, holdingOf, moveTo, rebase, samePlace, select, selectAll, selectedRange, sentenceStep, shouldToggleMark, START, step, withPauseDrawn,
   type CursorLayout, type Direction, type WordCursor, type WordRange } from "./transcript-selection.ts";
 import { words as wordsShown } from "./words.ts";
 
@@ -118,8 +118,9 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   let drawnRange: WordRange | null = null;
   let sentRange: WordRange | null = null;
   let lit: HTMLElement | null = null;
-  /** A press on an option, until it's let go: a drag once it reaches another word. */
-  let press: { option: Option; dragged: boolean } | null = null;
+  /** A press on an option, until it's let go: a drag once it reaches another word. `detail` holds the click count so
+   * the second click of a double-click on a pill or possible "um" doesn't toggle it back. */
+  let press: { option: Option; dragged: boolean; detail: number } | null = null;
   /** Why the last cut was refused, said in the bar until the selection changes. */
   let refusal: string | null = null;
   // Find's: the words as plain text (built once per transcript), what's typed, its matches and the one shown.
@@ -489,12 +490,20 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     const option = optionAt(event.target as Element);
     if (!option) return;
     list.focus({ preventScroll: true });
-    if (event.shiftKey && option.kind === "word") {
-      setCursor(moveTo(cursor, option.index, { extend: true }), { speak: true });
+    if (event.shiftKey) {
+      const next = option.kind === "word"
+        ? moveTo(cursor, option.index, { extend: true })
+        : extendToPause(cursor, option.pill.before, spans.length);
+      setCursor(next, { speak: true });
       return;
     }
-    press = { option, dragged: false };
+    press = { option, dragged: false, detail: event.detail };
     list.setPointerCapture(event.pointerId);
+  });
+  // PointerEvent.detail is 0 per the Pointer Events spec in Chromium; the mouse click count arrives on the matching
+  // mousedown right after pointerdown, before pointerup.
+  list.addEventListener("mousedown", (event) => {
+    if (press && event.button === 0 && event.detail > press.detail) press.detail = event.detail;
   });
   list.addEventListener("pointermove", (event) => {
     if (!press) return;
@@ -509,22 +518,24 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     const done = press;
     press = null;
     if (!done) return;
-    if (!done.dragged) return click(done.option);
+    if (!done.dragged) return click(done.option, done.detail);
     showSelection(); // the bar, kept out of the way while dragging
     announceSelection();
   });
   list.addEventListener("pointercancel", () => (press = null));
 
-  const click = (option: Option) => {
+  const click = (option: Option, detail: number) => {
     if (option.kind === "pause") {
       setCursor({ caret: option.pill.before, anchor: null, pause: option.pill.cut });
-      return toggleMark(option);
+      if (shouldToggleMark(detail)) toggleMark(option);
+      return;
     }
     const index = option.index;
     const filler = fillerAt.get(index);
     if (filler) {
       setCursor(moveTo(cursor, index, { extend: false }));
-      return toggleMark({ kind: "um", index, filler });
+      if (shouldToggleMark(detail)) toggleMark({ kind: "um", index, filler });
+      return;
     }
     host.seek(secondsOf(drawnWords[index]!.start));
     // One cut word clicked is selected, so the bar offers to put it back.

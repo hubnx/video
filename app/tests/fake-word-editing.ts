@@ -65,7 +65,11 @@ export class FakeWordEditing implements WordEditing {
 
   putBackStretch(stretch: Stretch): void {
     this.calls.push("putBackStretch");
-    this.removed = this.removed.filter((each) => !(each.start < stretch.end && each.end > stretch.start));
+    this.removed = this.removed.filter((each) => {
+      const overlaps = each.start < stretch.end && each.end > stretch.start;
+      if (!overlaps) return true;
+      return each.reason === "deleted" && (each.start < stretch.start || each.end > stretch.end);
+    });
   }
 
   private covers(time: number): boolean {

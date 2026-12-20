@@ -10,7 +10,7 @@ import type { Word } from "../shared/transcript.ts";
 export type WordState = "kept" | "cut";
 
 /** Why a cut of words was refused, each said to the person in words.ts. */
-export type WordCutRefusal = "transcript-not-done" | "too-little-left" | "nothing-selected";
+export type WordCutRefusal = "transcript-not-done" | "too-little-left" | "nothing-selected" | "no-time-to-cut";
 
 export interface WordEditing {
   readonly words: readonly Word[];
@@ -30,6 +30,7 @@ export interface WordEditing {
   cutsCovering(firstIndex: number, lastIndex: number): readonly Removed[];
   /** Puts back every removed stretch covering any of these words, as one undo step. */
   putBack(firstIndex: number, lastIndex: number): void;
-  /** Puts back every removed stretch covering a stretch (a pause pill, an "um"), as one undo step. */
+  /** Puts back removed stretches covering a mark (a pause pill, an "um"), as one undo step, leaving any wider
+   * timeline-deleted piece intact. */
   putBackStretch(stretch: Stretch): void;
 }
