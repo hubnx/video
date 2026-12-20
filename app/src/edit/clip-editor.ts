@@ -55,10 +55,13 @@ export class ClipEditor implements WordEditing {
   constructor(clipId: string, duration: Flicks, saved: { edit: Edit; choices: Choices } | null) {
     this.clipId = clipId;
     this.duration = duration;
-    const initial: Edit = saved?.edit ?? {
-      ...emptyEdit(),
-      tracks: tracksFromSegments(duration > 0 ? segments({ removed: [], splits: [] }, clipId, duration) : []),
-    };
+    const base = saved?.edit ?? emptyEdit();
+    const initial: Edit = base.tracks.some((track) => track.kind === "video")
+      ? base
+      : {
+        ...base,
+        tracks: [...tracksFromSegments(duration > 0 ? segments(base, clipId, duration) : []), ...base.tracks],
+      };
     this.history = new History<Edit>(initial);
     const choices = saved?.choices ?? DEFAULT_CHOICES;
     this.spacing = choices.spacing;

@@ -233,12 +233,105 @@ describe("migration from versions 1, 2, 3, and 4 to version 5", () => {
     expect(isEdit(opened.edit)).toBe(true);
   });
 
-  it("migrates format 4 projects with no clips or zero duration to one empty video track", () => {
+  it("migrates a format 4 project with overlapping cuts and splits to hand-worked clip times", () => {
+    const clip = sampleClip(20, "talk-id");
+    const v4 = {
+      format: PROJECT_FORMAT,
+      version: 4,
+      clips: [clip],
+      edit: {
+        removed: [
+          { start: s(2), end: s(5), reason: "silence" as const },
+          { start: s(4), end: s(7), reason: "words" as const },
+          { start: s(13), end: s(16), reason: "deleted" as const },
+        ],
+        // Unsorted: inside a cut (3 s), on cut edges (7 s and 13 s), and in kept footage (10 s).
+        splits: [s(10), s(3), s(7), s(13)],
+        zoomChanges: [],
+        framePlacements: [],
+      },
+      choices: DEFAULT_CHOICES,
+    };
+
+    const opened = migrate(v4);
+    expect(opened.version).toBe(5);
+    expect(opened.edit.tracks).toEqual([
+      {
+        id: "v1",
+        kind: "video",
+        name: "V1",
+        muted: false,
+        locked: false,
+        clips: [
+          { id: "v1-0", clipId: "talk-id", sourceIn: s(0), sourceOut: s(2), timelineStart: s(0) },
+          { id: "v1-1", clipId: "talk-id", sourceIn: s(7), sourceOut: s(10), timelineStart: s(2) },
+          { id: "v1-2", clipId: "talk-id", sourceIn: s(10), sourceOut: s(13), timelineStart: s(5) },
+          { id: "v1-3", clipId: "talk-id", sourceIn: s(16), sourceOut: s(20), timelineStart: s(8) },
+        ],
+      },
+    ]);
+    expect(tracksLength(opened.edit.tracks)).toBe(s(12));
+    expect(isEdit(opened.edit)).toBe(true);
+  });
+
+  it("migrates format 4 projects with no clips, missing durationSeconds, or zero duration to one empty video track while keeping removed and splits", () => {
+    const removed: Removed[] = [{ start: s(2), end: s(4), reason: "silence" }];
+    const splits: Flicks[] = [s(8)];
     const empty = { format: PROJECT_FORMAT, version: 4, clips: [], edit: { removed: [], splits: [], zoomChanges: [], framePlacements: [] }, choices: DEFAULT_CHOICES };
     expect(migrate(empty).edit.tracks).toEqual([{ id: "v1", kind: "video", name: "V1", muted: false, locked: false, clips: [] }]);
 
-    const zero = { ...empty, clips: [sampleClip(0)] };
-    expect(migrate(zero).edit.tracks).toEqual([{ id: "v1", kind: "video", name: "V1", muted: false, locked: false, clips: [] }]);
+    const { durationSeconds: _omitted, ...factsWithoutDuration } = sampleClip(20).facts;
+    const withoutDuration = {
+      format: PROJECT_FORMAT,
+      version: 4,
+      clips: [{ ...sampleClip(20), facts: factsWithoutDuration }],
+      edit: { removed, splits, zoomChanges: [], framePlacements: [] },
+      choices: DEFAULT_CHOICES,
+    };
+    const openedWithoutDuration = migrate(withoutDuration);
+    expect(openedWithoutDuration.edit.tracks).toEqual([{ id: "v1", kind: "video", name: "V1", muted: false, locked: false, clips: [] }]);
+    expect(openedWithoutDuration.edit.removed).toEqual(removed);
+    expect(openedWithoutDuration.edit.splits).toEqual(splits);
+    expect(isEdit(openedWithoutDuration.edit)).toBe(true);
+
+    const zero = { ...withoutDuration, clips: [sampleClip(0)] };
+    const openedZero = migrate(zero);
+    expect(openedZero.edit.tracks).toEqual([{ id: "v1", kind: "video", name: "V1", muted: false, locked: false, clips: [] }]);
+    expect(openedZero.edit.removed).toEqual(removed);
+    expect(openedZero.edit.splits).toEqual(splits);
+    expect(isEdit(openedZero.edit)).toBe(true);
+  });
+
+  it("migrates a format 4 project with a duplicate split without producing a zero-length clip", () => {
+    const clip = sampleClip(20, "dup-clip");
+    const v4 = {
+      format: PROJECT_FORMAT,
+      version: 4,
+      clips: [clip],
+      edit: {
+        removed: [],
+        splits: [s(5), s(5)],
+        zoomChanges: [],
+        framePlacements: [],
+      },
+      choices: DEFAULT_CHOICES,
+    };
+
+    const opened = migrate(v4);
+    expect(opened.edit.tracks).toEqual([
+      {
+        id: "v1",
+        kind: "video",
+        name: "V1",
+        muted: false,
+        locked: false,
+        clips: [
+          { id: "v1-0", clipId: "dup-clip", sourceIn: s(0), sourceOut: s(5), timelineStart: s(0) },
+          { id: "v1-1", clipId: "dup-clip", sourceIn: s(5), sourceOut: s(20), timelineStart: s(5) },
+        ],
+      },
+    ]);
+    expect(isEdit(opened.edit)).toBe(true);
   });
 });
 
@@ -399,6 +492,32 @@ describe("IPC save validation (isEdit)", () => {
       { id: "v1-1", clipId: "c1", sourceIn: s(5), sourceOut: s(8), timelineStart: s(4) },
     ]))).toBe(false);
   });
+
+  it("refuses sparse arrays with holes in edit.tracks or track.clips", () => {
+    const sparseLeadingTrack: Track[] = [];
+    sparseLeadingTrack[1] = validTrack("video");
+    expect(isEdit(withTracks(sparseLeadingTrack))).toBe(false);
+
+    const sparseMiddleTrack: Track[] = [validTrack("video")];
+    sparseMiddleTrack[2] = validTrack("audio");
+    expect(isEdit(withTracks(sparseMiddleTrack))).toBe(false);
+
+    expect(isEdit(withTracks(new Array<Track>(1)))).toBe(false);
+
+    const clip0: TrackClip = { id: "v1-0", clipId: "c1", sourceIn: s(0), sourceOut: s(2), timelineStart: s(0) };
+    const clip1: TrackClip = { id: "v1-1", clipId: "c1", sourceIn: s(2), sourceOut: s(4), timelineStart: s(2) };
+    const trackWith = (clips: unknown[]): unknown => withTracks([{ id: "v1", kind: "video", name: "V1", muted: false, locked: false, clips }]);
+
+    const sparseLeadingClip: TrackClip[] = [];
+    sparseLeadingClip[1] = clip0;
+    expect(isEdit(trackWith(sparseLeadingClip))).toBe(false);
+
+    const sparseMiddleClip: TrackClip[] = [clip0];
+    sparseMiddleClip[2] = clip1;
+    expect(isEdit(trackWith(sparseMiddleClip))).toBe(false);
+
+    expect(isEdit(trackWith(new Array<TrackClip>(1)))).toBe(false);
+  });
 });
 
 describe("ClipEditor keeps the primary video track in step", () => {
@@ -467,5 +586,63 @@ describe("ClipEditor keeps the primary video track in step", () => {
     expect(segmentsFromTracks(editor.edit.tracks)).toEqual(editor.segments);
     editor.undo();
     expect(segmentsFromTracks(editor.edit.tracks)).toEqual(editor.segments);
+  });
+
+  it("adds a primary video track on open when a saved edit has none, keeping other tracks and leaving canUndo false", () => {
+    const audioTrack: Track = {
+      id: "a1",
+      kind: "audio",
+      name: "Music",
+      muted: false,
+      locked: false,
+      clips: [{ id: "a1-0", clipId: "music", sourceIn: s(0), sourceOut: s(10), timelineStart: s(0) }],
+    };
+    const textTrack: Track = {
+      id: "t1",
+      kind: "text",
+      name: "Titles",
+      muted: false,
+      locked: false,
+      clips: [{ id: "t1-0", sourceIn: s(0), sourceOut: s(2), timelineStart: s(1) }],
+    };
+    const saved: Edit = {
+      ...emptyEdit(),
+      removed: [{ start: s(2), end: s(5), reason: "silence" }, { start: s(4), end: s(6), reason: "words" }],
+      splits: [s(12)],
+      tracks: [audioTrack, textTrack],
+    };
+
+    const editor = new ClipEditor("c1", s(20), { edit: saved, choices: DEFAULT_CHOICES });
+
+    expect(editor.canUndo).toBe(false);
+    expect(editor.edit.tracks[0]).toEqual({
+      id: "v1",
+      kind: "video",
+      name: "V1",
+      muted: false,
+      locked: false,
+      clips: [
+        { id: "v1-0", clipId: "c1", sourceIn: s(0), sourceOut: s(2), timelineStart: s(0) },
+        { id: "v1-1", clipId: "c1", sourceIn: s(6), sourceOut: s(12), timelineStart: s(2) },
+        { id: "v1-2", clipId: "c1", sourceIn: s(12), sourceOut: s(20), timelineStart: s(8) },
+      ],
+    });
+    expect(editor.edit.tracks.slice(1)).toEqual([audioTrack, textTrack]);
+    expect(segmentsFromTracks(editor.edit.tracks)).toEqual(editor.segments);
+    expect(isEdit(editor.edit)).toBe(true);
+    expect(saved.tracks).toEqual([audioTrack, textTrack]);
+
+    editor.splitAt(s(15));
+    expect(editor.canUndo).toBe(true);
+    editor.undo();
+    expect(editor.canUndo).toBe(false);
+    expect(segmentsFromTracks(editor.edit.tracks)).toEqual(editor.segments);
+    expect(editor.edit.tracks.slice(1)).toEqual([audioTrack, textTrack]);
+
+    const withoutTracks: Edit = { ...emptyEdit(), removed: [{ start: s(3), end: s(5), reason: "deleted" }] };
+    const openedEmpty = new ClipEditor("c1", s(10), { edit: withoutTracks, choices: DEFAULT_CHOICES });
+    expect(openedEmpty.canUndo).toBe(false);
+    expect(segmentsFromTracks(openedEmpty.edit.tracks)).toEqual(openedEmpty.segments);
+    expect(isEdit(openedEmpty.edit)).toBe(true);
   });
 });

@@ -33,9 +33,19 @@ function isTrack(value: unknown): value is Track {
   if (!Array.isArray(track.clips)) return false;
   const kind = track.kind as TrackKind;
   for (let index = 0; index < track.clips.length; index++) {
+    if (!Object.hasOwn(track.clips, index)) return false;
     const clip = track.clips[index];
     if (!isTrackClip(clip, kind)) return false;
     if (index > 0 && clipEnd(track.clips[index - 1]!) > clip.timelineStart) return false;
+  }
+  return true;
+}
+
+/** Loops every index rather than `.every`, which skips holes in a sparse array (kept by structured clone and saved as `null`). */
+function isTracks(value: unknown): value is Track[] {
+  if (!Array.isArray(value)) return false;
+  for (let index = 0; index < value.length; index++) {
+    if (!Object.hasOwn(value, index) || !isTrack(value[index])) return false;
   }
   return true;
 }
@@ -49,7 +59,7 @@ export function isEdit(value: unknown): value is Edit {
       && (change.kind === "removed" || (change.kind === "shortened" && isTime(change.start) && isTime(change.end) && change.start < change.end)))
     && Array.isArray(edit.framePlacements) && edit.framePlacements.every((placed) => isTime(placed?.from) && isTime(placed.to)
       && placed.from < placed.to && typeof placed.centre === "number" && placed.centre >= 0 && placed.centre <= 1)
-    && Array.isArray(edit.tracks) && edit.tracks.every(isTrack);
+    && isTracks(edit.tracks);
 }
 
 export function isChoices(value: unknown): value is Choices {
