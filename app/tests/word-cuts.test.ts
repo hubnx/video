@@ -498,9 +498,11 @@ describe("every word's state in one pass", () => {
     for (let round = 0; round < 6; round++) {
       if (round % 2 === 0) made.undo(); // a new edit each round, so the states are worked out afresh
       else made.redo();
-      const started = performance.now();
+      // CPU time, not the clock: at background priority on a busy Mac the clock also counts time spent waiting to run.
+      const started = process.cpuUsage();
       const states = made.wordStates();
-      times.push(performance.now() - started);
+      const used = process.cpuUsage(started);
+      times.push((used.user + used.system) / 1000);
       expect(states).toHaveLength(9000);
     }
     // The fastest round: a loaded machine slows some rounds, never all of them.
