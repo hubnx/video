@@ -101,23 +101,28 @@ describe("correcting a misheard word", () => {
     expect(editor.words).toEqual([{ ...again, text: "hubnx" }]);
   });
 
-  it("updates the filler marks and which words the captions hide on a fix, undo and redo", () => {
-    const editor = talk(wordsOf("um", ...Array(30).fill("the")));
-    const check = (filler: boolean) => {
+  it("keeps filler marks and caption hiding tied to the heard words through a fix, undo and redo", () => {
+    const words = wordsOf("um", ...Array(30).fill("the"));
+    const editor = talk(words);
+    const check = (text: string, { filler }: { filler: boolean }) => {
       const first = editor.words[0]!;
+      expect(first.text).toBe(text);
       expect(isFiller(first.text)).toBe(filler);
-      expect(editor.fillers.map((each) => each.word)).toEqual(filler ? [first] : []);
-      expect(editor.captionWords.includes(first)).toBe(!filler);
+      expect(editor.fillers.map((each) => each.word)).toEqual([words[0]]);
+      expect(editor.captionWords).not.toContain(first);
     };
-    check(true);
+    check("um", { filler: true });
     editor.fixWord(0, "hum");
-    check(false);
+    check("hum", { filler: false });
     editor.undo();
-    check(true);
+    check("um", { filler: true });
     editor.redo();
-    check(false);
+    check("hum", { filler: false });
     editor.fixWord(0, "uh");
-    check(true);
+    check("uh", { filler: true });
+    editor.fixWord(1, "um");
+    check("uh", { filler: true });
+    expect(editor.captionWords[0]).toBe(editor.words[1]);
   });
 });
 

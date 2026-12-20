@@ -94,7 +94,7 @@ export class ClipEditor implements WordEditing {
   }
 
   // Worked out again only when what they're made from is replaced: Immer gives the edit's `removed` a new list only when
-  // it changes, and the words and the "um"s follow the transcript and fixes, so a change of caption style, faces or the
+  // it changes, and only the displayed words depend on fixes, so a change of caption style, faces or the
   // short switch costs nothing here, and a view can tell by the same list that nothing moved.
   private readonly correctedWords = remembered((words: readonly Word[], fixes: readonly WordFix[]) => {
     if (!fixes.length) return words;
@@ -123,7 +123,7 @@ export class ClipEditor implements WordEditing {
   }
 
   wordStates(): readonly WordState[] {
-    return this.states(this.words, this.cuts, this.fillerCutsByWord(this.fillers));
+    return this.states(this.heardWords, this.cuts, this.fillerCutsByWord(this.fillers));
   }
 
   isCovered(stretch: Stretch): boolean {
@@ -134,13 +134,13 @@ export class ClipEditor implements WordEditing {
     return this.correctedWords(this.heardWords, this.edit.wordFixes);
   }
 
-  // Read the same corrected words after a fix, undo or redo.
+  // Filler cuts are keyed by the word that was heard. A correction replaces only its displayed copy.
   get english(): boolean {
-    return this.englishOf(this.words);
+    return this.englishOf(this.heardWords);
   }
 
   get fillers(): FillerCut[] {
-    return this.fillersOf(this.words, this.sound);
+    return this.fillersOf(this.heardWords, this.sound);
   }
 
   fixWord(index: number, nextText: string): WordFixRefusal | null {
@@ -169,7 +169,7 @@ export class ClipEditor implements WordEditing {
   get captionWords(): Word[] {
     const hideFillers = this.hideFillersInCaptions && this.english;
     const states = this.wordStates();
-    return this.words.filter((word, index) => states[index] === "kept" && !(hideFillers && isFiller(word.text)));
+    return this.words.filter((_, index) => states[index] === "kept" && !(hideFillers && isFiller(this.heardWords[index]!.text)));
   }
 
   cutWords(firstIndex: number, lastIndex: number): WordCutRefusal | null {
@@ -183,7 +183,7 @@ export class ClipEditor implements WordEditing {
     const after = mergedStretches([...this.cuts, stretch]);
     // Token times can overlap, so a word inside another leaves only a sliver beside it: a cut no selected word would read
     // as, which would hide a jump in the video (gate 3's fresh review, 2026-12-03).
-    const states = wordStatesOf(this.words, after, this.fillerCutsByWord(this.fillers));
+    const states = wordStatesOf(this.heardWords, after, this.fillerCutsByWord(this.fillers));
     if (!states.slice(firstIndex, lastIndex + 1).includes("cut")) return "nothing-selected";
     if (secondsOf(this.duration) - secondsSaved(after) < SHORTEST_LEFT_SECONDS) return "too-little-left";
     // One word cut where cuts of words meet, so Put back and undo treat what reads as one cut as one.
@@ -234,10 +234,10 @@ export class ClipEditor implements WordEditing {
   private placesCovering(firstIndex: number, lastIndex: number): Set<number> {
     if (!this.isWordRange(firstIndex, lastIndex)) return new Set();
     const fillerCuts = this.fillerCutsByWord(this.fillers);
-    let start = this.words[firstIndex]!.start;
-    let end = this.words[lastIndex]!.end;
+    let start = this.heardWords[firstIndex]!.start;
+    let end = this.heardWords[lastIndex]!.end;
     for (let index = firstIndex; index <= lastIndex; index++) {
-      const fillerCut = fillerCuts.get(this.words[index]!);
+      const fillerCut = fillerCuts.get(this.heardWords[index]!);
       if (fillerCut && this.isCovered(fillerCut)) [start, end] = [Math.min(start, fillerCut.start) as Flicks, Math.max(end, fillerCut.end) as Flicks];
     }
     return overlapping(this.edit.removed, { start, end });

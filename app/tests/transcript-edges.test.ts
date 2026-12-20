@@ -50,6 +50,7 @@ class FakeElement extends FakeNode {
   textContent = "";
   type = "";
   placeholder = "";
+  value = "";
   onclick: (() => void) | null = null;
 
   constructor(tagName: string) {
@@ -138,6 +139,7 @@ class FakeElement extends FakeNode {
   }
 
   focus(): void {}
+  select(): void {}
   setPointerCapture(): void {}
   scrollIntoView(): void {}
 }
@@ -192,6 +194,7 @@ function mountView(editor: ClipEditor) {
   return {
     view,
     cutMarks,
+    findInput: findElements(root, (each) => each.classList.contains("find-input"))[0]!,
     pills: () => findElements(root, (each) => each.classList.contains("pause")),
     words: () => findElements(root, (each) => each.classList.contains("word")),
   };
@@ -217,6 +220,57 @@ const UM = 20;
 const TALK_SECONDS = 22;
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("correcting words in the transcript", () => {
+  it("keeps a cut um struck and out of captions until Put back restores the corrected hum", () => {
+    const editor = editorOf(englishTalk(), TALK_SECONDS);
+    editor.setHideFillers(false);
+    const { view, words } = mountView(editor);
+    editor.onChange(view.render);
+    mouseClick(words()[UM]!);
+    expect(editor.wordStates()[UM]).toBe("cut");
+    editor.fixWord(UM, "hum");
+
+    const hum = words()[UM]!;
+    expect(hum.textContent).toBe("hum");
+    expect(hum.classList.contains("removed")).toBe(true);
+    expect(hum.title).toBe(wordsShown.transcript.putBack);
+    expect(editor.wordStates()[UM]).toBe("cut");
+    expect(editor.captionWords).not.toContain(editor.words[UM]);
+    expect(editor.cutsCovering(UM, UM)).toEqual(editor.edit.removed);
+    mouseClick(hum);
+    expect(editor.edit.removed).toEqual([]);
+    expect(editor.captionWords[UM]!.text).toBe("hum");
+  });
+
+  it("keeps the second Find match selected through corrections and new words until it stops matching", () => {
+    const editor = new ClipEditor("c", flicksOf(5), null);
+    editor.setHeard(wordsOf("go", "now", "go"), null);
+    const { view, words, findInput } = mountView(editor);
+    editor.onChange(view.render);
+    const checkMatch = (index: number) => {
+      for (const [at, span] of words().entries()) {
+        expect(span.classList.contains("found-current")).toBe(at === index);
+        expect(span.getAttribute("aria-selected")).toBe(String(at === index));
+      }
+    };
+    view.openFind();
+    findInput.value = "go";
+    dispatch(findInput, "input");
+    dispatch(findInput, "keydown", { key: "Enter" });
+    dispatch(findInput, "keydown", { key: "Enter" });
+    checkMatch(2);
+
+    editor.fixWord(1, "soon");
+    checkMatch(2);
+    editor.setHeard(wordsOf("go", "now", "go", "again", "go"), null);
+    checkMatch(2);
+    editor.fixWord(1, "going"); // An earlier match changes the count, but the same word stays current.
+    checkMatch(2);
+    editor.fixWord(2, "stop");
+    checkMatch(4);
+  });
+});
 
 describe("double-click on a pause pill or possible um", () => {
   const paused = [word("a", 0.5, 1), word("b", 1.2, 1.6), word("c", 3.6, 4), word("d", 4.2, 4.6)];

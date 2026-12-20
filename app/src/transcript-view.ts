@@ -287,7 +287,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     drawStates();
     showCursor();
     showSelection();
-    if (wordsChanged && !findBar.hidden) findAsTyped();
+    if (wordsChanged && !findBar.hidden) findMatches("refresh");
   };
 
   // The caret and the selection.
@@ -622,11 +622,16 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     else currentMatchSpans[0]?.scrollIntoView({ block: "nearest" });
   };
 
-  /** Typing finds the first match from where the caret was when the bar opened, shown but not yet selected. */
-  const findAsTyped = () => {
+  const matchSelected = (match: Match | undefined, range: WordRange | null) =>
+    match !== undefined && range?.first === match.first && range.last === match.last;
+
+  /** Typing starts at the opening caret. When the words change, stay on the same word or follow the next match,
+   * carrying the selection only if the current match was selected. */
+  const findMatches = (reason: "typing" | "refresh") => {
+    const previous = reason === "refresh" ? matches[current] : undefined;
     search();
-    current = matchFrom(matches, findFrom, "forward");
-    showMatch({ selecting: false });
+    current = matchFrom(matches, previous?.first ?? findFrom, "forward");
+    showMatch({ selecting: matchSelected(previous, selectedRange(cursor)) });
   };
 
   /** The next or previous match, selected. In the find bar, the first Enter selects the match typing found
@@ -636,8 +641,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     if (!phrases) search();
     const range = selectedRange(cursor);
     const shownMatch = matches[current];
-    const isSelected = shownMatch && range?.first === shownMatch.first && range.last === shownMatch.last;
-    if (direction === "forward" && shownMatch && !isSelected && selectShown) return showMatch({ selecting: true });
+    if (direction === "forward" && shownMatch && !matchSelected(shownMatch, range) && selectShown) return showMatch({ selecting: true });
     const from = direction === "forward" ? (range ? range.last + 1 : cursor.caret) : (range ? range.first : cursor.caret);
     current = matchFrom(matches, from, direction);
     showMatch({ selecting: true });
@@ -645,7 +649,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
 
   findInput.addEventListener("input", () => {
     query = findInput.value;
-    findAsTyped();
+    findMatches("typing");
   });
   findInput.addEventListener("keydown", (event) => {
     const command = findCommand(keyPress(event), mac);
@@ -662,7 +666,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     findBar.hidden = false;
     findInput.focus();
     findInput.select();
-    if (query) findAsTyped();
+    if (query) findMatches("typing");
   }
 
   function closeFind(): void {
