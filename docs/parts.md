@@ -11,13 +11,13 @@ inventories in [research/inventory/](research/inventory/).
 - **mac**: needs a real screen, a real video or FFmpeg to prove it, for example screenshots at every size or frames
   compared with a reference. Unit tests alone can't prove it.
 
-A row that starts **Built** is done. Parts in flight (2026-12-20): `checks-labels`, `checks-waits`, `tracks-model`, `tracks-jkl`, `transcript-edges`, `punch-ins-stable`, `frame-keys`, `export-range-audio`, `export-hevc`, `export-queue`. The parts that change the project's saved shape wait for `tracks-model`.
+A row that starts **Built** is done. Parts in flight (2026-12-20): see the build queue; the parts that raise the project's version (`tracks-markers`, `bin-model`, `titles-model`, `volume-fades`) go one or two at a time, after `tracks-edit-ops` and `transcript-fix-word`.
 
 | Id | What | Proof | Tag |
 |---|---|---|---|
 | `checks-labels` | Every check in `app/scripts/check-*.ts` finds buttons, headings and fields by the words in `app/src/words.ts`, never by text typed into the check | A unit test reads the check scripts and fails on a typed string passed as a role's name, a label or a text to find | light |
 | `checks-waits` | The checks wait for the state they need, such as a button shown or a time reached, never for a fixed number of milliseconds. One settle time, held in one constant, comes before each verdict | A unit test fails on a bare `setTimeout` or `waitForTimeout` in a check script | light |
-| `tracks-model` | Project format 5: a timeline of tracks (video, audio, text), each an ordered list of clips with a source in and out and a place on the timeline. A format 4 project opens as one video track whose pieces are today's segments, looking and exporting the same (`app/src/shared/project.ts`, `migrate`) | Round-trip tests: every format 4 test project opens unchanged, and saving and reopening changes nothing | careful |
+| `tracks-model` | **Built** 2026-12-20 (`app/src/shared/project.ts` › `Track`, `TrackClip`, `STEPS[4]`). Project format 5: a timeline of tracks (video, audio, text), each an ordered list of clips with a source in and out and a place on the timeline. A format 4 project opens as one video track whose pieces are today's segments, looking and exporting the same (`app/src/shared/project.ts`, `migrate`) | Round-trip tests: every format 4 test project opens unchanged, and saving and reopening changes nothing | careful |
 | `tracks-edit-ops` | Edits on the tracks, written as plain functions: move, ripple delete, ripple trim, roll, slip, slide and split. Each one can be undone through `app/src/edit/history.ts` | Tests check what each edit keeps: the timeline's length, and every other clip's source times | light |
 | `tracks-snap` | A moved or trimmed edge snaps to the playhead, other clips' edges and markers within a few pixels at the current zoom | Unit tests at three zoom levels | light |
 | `tracks-zoom` | One time-to-pixel mapping for the timeline (fit, in, out, Ctrl or ⌘ with the wheel, a pinch), used both to draw it and to find what a click hit | Unit tests: drawn positions and clicks agree at every zoom | light |
