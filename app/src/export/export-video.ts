@@ -6,7 +6,7 @@
  * clip by timestamp, so a phone's varying frame rate lands on the steady one without drift.
  */
 import { ALL_FORMATS, canEncodeVideo, CanvasSource, Input, Mp4OutputFormat, Output, Quality, StreamTarget, UrlSource, VideoSampleSink, type VideoSample } from "mediabunny";
-import type { ExportCodec } from "./presets.ts";
+import { EXPORT_CODECS, exportBitrate, type ExportCodec, type ExportSize } from "./presets.ts";
 import { captionAt, drawCaption, type CaptionLook, type CaptionStyle } from "../preview/captions.ts";
 import { Compositor, type QuarterTurns } from "../preview/compositor.ts";
 import type { ViewAt } from "../preview/player.ts";
@@ -48,7 +48,7 @@ export async function exportPicture(plan: ExportPicture, write: (position: numbe
       format: new Mp4OutputFormat(),
       target: new StreamTarget(new WritableStream({ write: (chunk) => write(chunk.position, chunk.data) }), { chunked: true, chunkSize: 8 * 1024 * 1024 }),
     });
-    const codec = plan.codec ?? "avc";
+    const codec = plan.codec ?? EXPORT_CODECS[0];
     // A bitrate goes in as { bitrate }: a bare number is a 0-1 quality level (the project's rules › Traps).
     const quality = new Quality({ bitrate: plan.bitrate, bitrateMode: "variable" });
     const source = new CanvasSource(canvas, { codec, quality, keyFrameInterval: 2,
@@ -159,15 +159,94 @@ export async function canExportCodec(
   return (await findEncoderAcceleration(codec, options.width, options.height, options.frameRate, quality, check)) !== null;
 }
 
-/** The video codecs this computer can export at these settings: H.264 always, plus HEVC where it can encode it. */
+export interface VideoProbeTarget {
+  width: number;
+  height: number;
+  frameRate: number;
+  size: ExportSize;
+}
+
+/** The video codecs this computer can export at these settings: the first codec in EXPORT_CODECS (H.264) always, plus
+ * each further codec it can encode at that codec's own bitrate. */
 export async function availableVideoCodecs(
-  options: { width: number; height: number; frameRate: number; bitrate: number },
+  options: VideoProbeTarget,
   check: CanEncodeCheck = canEncodeVideo,
 ): Promise<ExportCodec[]> {
-  return (await canExportCodec("hevc", options, check)) ? ["avc", "hevc"] : ["avc"];
+  const [fallback, ...optional] = EXPORT_CODECS;
+  const available: ExportCodec[] = [fallback];
+  for (const codec of optional) {
+    const bitrate = exportBitrate(options.size, options.frameRate, codec);
+    if (await canExportCodec(codec, { width: options.width, height: options.height, frameRate: options.frameRate, bitrate }, check)) {
+      available.push(codec);
+    }
+  }
+  return available;
 }
 
 /** Show the codec choice only when there is more than one codec to choose between. */
 export function shouldShowCodecChoice(codecs: readonly ExportCodec[]): boolean {
   return codecs.length > 1;
+}
+
+/** Tracks the export dialog's codec choice across size changes: while a new size is being probed, the choice resets to
+ * H.264 and `probing` stays true so Export waits; an answer from an older probe is dropped. */
+export function codecChoice(
+  onChange: () => void,
+  probe: (target: VideoProbeTarget) => Promise<readonly ExportCodec[]> = availableVideoCodecs,
+  onError: (error: unknown) => void = () => undefined,
+) {
+  const fallback: ExportCodec = EXPORT_CODECS[0];
+  let codec: ExportCodec = fallback;
+  let available: readonly ExportCodec[] = [fallback];
+  let probing = false;
+  let probeId = 0;
+  let targetKey = "";
+
+  return {
+    get codec(): ExportCodec {
+      return codec;
+    },
+    get available(): readonly ExportCodec[] {
+      return available;
+    },
+    get probing(): boolean {
+      return probing;
+    },
+    get showChoice(): boolean {
+      return shouldShowCodecChoice(available);
+    },
+    select(next: ExportCodec) {
+      if (probing || !available.includes(next)) return;
+      codec = next;
+    },
+    reset() {
+      probeId++;
+      targetKey = "";
+      codec = fallback;
+      available = [fallback];
+      probing = false;
+    },
+    update(target: VideoProbeTarget) {
+      const key = `${target.width}x${target.height}@${target.size}@${target.frameRate}`;
+      if (key === targetKey) return;
+      targetKey = key;
+      const check = ++probeId;
+      codec = fallback;
+      probing = true;
+      void probe(target).then((supported) => {
+        if (check !== probeId) return;
+        available = supported.length ? supported : [fallback];
+        if (!available.includes(codec)) codec = fallback;
+        probing = false;
+        onChange();
+      }, (error: unknown) => {
+        if (check !== probeId) return;
+        onError(error);
+        available = [fallback];
+        codec = fallback;
+        probing = false;
+        onChange();
+      });
+    },
+  };
 }

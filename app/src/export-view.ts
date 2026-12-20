@@ -9,8 +9,8 @@ import { openFeedback } from "./feedback-view.ts";
 import { logProblem } from "./problems.ts";
 import type { ClipEditor } from "./edit/clip-editor.ts";
 import { joinedSegments } from "./edit/timeline.ts";
-import { availableVideoCodecs, exportPicture, shouldShowCodecChoice } from "./export/export-video.ts";
-import { CAPTION_OUTPUTS, EXPORT_CODECS, EXPORT_SIZES, exportBitrate, exportDimensions, SHORTS_DIMENSIONS, SHORTS_LONGEST_SECONDS, sizesFor, type CaptionOutput, type ExportCodec, type ExportSize } from "./export/presets.ts";
+import { availableVideoCodecs, codecChoice, exportPicture } from "./export/export-video.ts";
+import { CAPTION_OUTPUTS, EXPORT_CODECS, EXPORT_SIZES, exportBitrate, exportDimensions, SHORTS_DIMENSIONS, SHORTS_LONGEST_SECONDS, sizesFor, type CaptionOutput, type ExportSize } from "./export/presets.ts";
 import { captionShape, type CaptionLook } from "./preview/captions.ts";
 import { clockTime } from "./preview-view.ts";
 import { framing } from "./shorts/framing.ts";
@@ -34,7 +34,6 @@ export function exportView(clip: Clip, editor: ClipEditor,
   const [uprightWidth, uprightHeight] = [upright.width, upright.height];
   const sizes = sizesFor(uprightWidth, uprightHeight);
   let size: ExportSize = sizes.at(-1)!; // the clip's own size, up to 4K
-  let codec: ExportCodec = "avc";
   let captions: CaptionOutput = "burnedIn";
   const frameRate = steadyRate(video.frameRate).value;
   // Each choice row's highlight, redrawn when the dialog opens: a choice can change while it's closed (the Short switch).
@@ -69,16 +68,18 @@ export function exportView(clip: Clip, editor: ClipEditor,
     const picked = await window.video.changeExportDestination(clip.id, destination.path);
     if (picked) showDestination(picked);
   } });
+  const updateStart = () => {
+    start.disabled = !destination || codecs.probing;
+  };
   const showDestination = (shown: ExportDestination | null) => {
     destination = shown;
     placeName.textContent = shown ? words.export.place(shown.folderName, shown.fileName) : "";
-    start.disabled = !shown;
+    updateStart();
     change.disabled = !shown;
   };
   // The output's size and rate: a short's 1080 × 1920 at the 1080p rate, or the size chosen in the clip's own shape.
-  const output = () => editor.shorts
-    ? { ...SHORTS_DIMENSIONS, bitrate: exportBitrate("1080p", frameRate) }
-    : { ...exportDimensions(uprightWidth, uprightHeight, size), bitrate: exportBitrate(size, frameRate) };
+  const outputSize = (): ExportSize => (editor.shorts ? "1080p" : size);
+  const outputDimensions = () => (editor.shorts ? SHORTS_DIMENSIONS : exportDimensions(uprightWidth, uprightHeight, size));
   // The format's facts, for whoever wants them, out of everyone else's way.
   const detailsText = element("p");
   // What the destination decides: the size row (a short has one size), the note under the choices, and a short's length.
@@ -86,49 +87,35 @@ export function exportView(clip: Clip, editor: ClipEditor,
     ? choice(words.export.size, sizes, Object.fromEntries((Object.keys(EXPORT_SIZES) as ExportSize[]).map((each) => [each, each])) as Record<ExportSize, string>, () => size, (value) => (size = value))
     : onlySize();
   const shortsSizeRow = row(words.export.size, element("span", { textContent: `${SHORTS_DIMENSIONS.width} × ${SHORTS_DIMENSIONS.height}` }));
-  const codecRow = choice(words.export.codec, EXPORT_CODECS, words.export.codecs, () => codec, (value) => (codec = value));
+  const codecs = codecChoice(() => showDetails(), availableVideoCodecs, (error) => logProblem("export_codecs_unknown", error));
+  const codecRow = choice(words.export.codec, EXPORT_CODECS, words.export.codecs, () => codecs.codec, (value) => codecs.select(value));
   codecRow.hidden = true;
+  const codecHint = element("p", { className: "export-note", textContent: words.export.hevcHint, hidden: true });
   const note = element("p", { className: "export-note" });
   const lengthNote = element("p", { className: "export-note" });
-  let codecCheck = 0;
-  let probedOutput = "";
-  const applyCodecs = (codecs: readonly ExportCodec[]) => {
-    codecRow.hidden = !shouldShowCodecChoice(codecs);
-    if (!codecs.includes(codec)) {
-      codec = "avc";
-      for (const refresh of refreshers) refresh();
-      showDetails();
-    }
-  };
-  const refreshCodecs = () => {
-    const { width, height, bitrate } = output();
-    const key = `${width}x${height}@${bitrate}`;
-    if (key === probedOutput) return;
-    probedOutput = key;
-    const check = ++codecCheck;
-    void availableVideoCodecs({ width, height, frameRate, bitrate }).then((codecs) => {
-      if (check === codecCheck) applyCodecs(codecs);
-    }, (error: unknown) => {
-      if (check !== codecCheck) return;
-      logProblem("export_codecs_unknown", error);
-      applyCodecs(["avc"]);
-    });
-  };
   const showDetails = () => {
-    const { width, height, bitrate } = output();
-    detailsText.textContent = words.export.detailsText(width, height, frameRate, bitrate / 1_000_000, codec);
+    const dimensions = outputDimensions();
+    const currentSize = outputSize();
+    codecs.update({ ...dimensions, frameRate, size: currentSize });
+    const selectedCodec = codecs.codec;
+    const bitrate = exportBitrate(currentSize, frameRate, selectedCodec);
+    codecRow.hidden = !codecs.showChoice;
+    for (const button of codecRow.querySelectorAll<HTMLButtonElement>("button")) button.disabled = codecs.probing;
+    for (const refresh of refreshers) refresh();
+    codecHint.hidden = codecRow.hidden || selectedCodec !== "hevc";
+    detailsText.textContent = words.export.detailsText(dimensions.width, dimensions.height, frameRate, bitrate / 1_000_000, selectedCodec);
     sizeRow.hidden = editor.shorts;
     shortsSizeRow.hidden = !editor.shorts;
     note.textContent = editor.shorts ? words.export.shortsNote : words.export.youtube;
     const seconds = editor.segments.reduce((sum, segment) => sum + secondsOf(segment.to) - secondsOf(segment.from), 0);
     lengthNote.hidden = !editor.shorts || seconds <= SHORTS_LONGEST_SECONDS;
     lengthNote.textContent = words.export.tooLong(clockTime(seconds));
-    refreshCodecs();
+    updateStart();
   };
   const choices = element("div", { className: "export-choices" },
     choice(words.export.for, ["video", "shorts"] as const, words.export.destinations, () => (editor.shorts ? "shorts" : "video"),
       (value) => editor.setShorts(value === "shorts")),
-    sizeRow, shortsSizeRow, codecRow,
+    sizeRow, shortsSizeRow, codecRow, codecHint,
     choice(words.export.captions, CAPTION_OUTPUTS, words.export.captionOutputs, () => captions, (value) => (captions = value)),
     row(words.export.savesTo, element("span", { className: "export-place" }, placeName, change)),
     note, lengthNote,
@@ -165,7 +152,7 @@ export function exportView(clip: Clip, editor: ClipEditor,
   start.addEventListener("click", () => void run());
 
   const run = async () => {
-    if (!destination || running) return;
+    if (!destination || running || codecs.probing) return;
     const target = destination;
     const controller = new AbortController();
     running = controller;
@@ -213,14 +200,16 @@ export function exportView(clip: Clip, editor: ClipEditor,
       const lines = captionLines(captionWords, captionShape(look));
       const cleanVoice = editor.cleanVoice;
       const style = editor.captionStyle;
-      const { bitrate, ...dimensions } = output();
+      const selectedCodec = codecs.codec;
+      const dimensions = outputDimensions();
+      const bitrate = exportBitrate(outputSize(), frameRate, selectedCodec);
       const view = framing({ picture: upright, shorts: editor.shorts, speaker: editor.speaker, parts: segments, zooms: editor.zooms,
         placements: editor.placements });
       exportId = await window.video.beginExport(target.path);
       if (signal.aborted) throw new Error("EXPORT_CANCELLED"); // stopped while it began: its listener had no number yet
       const id = exportId;
       startedAt = performance.now(); // time left counts from here, not from the wait for the edit copy
-      await exportPicture({ address, segments, ...dimensions, frameRate, bitrate, codec,
+      await exportPicture({ address, segments, ...dimensions, frameRate, bitrate, codec: selectedCodec,
         captions: captions === "burnedIn" && lines.length ? { lines, style, look } : null, view },
       (position, data) => window.video.writeExport(id, position, data), (fraction) => say(words.export.picture, fraction, [0, 0.9]), signal);
       const stopListening = window.video.onExportProgress((progressId, fraction) => {
@@ -269,11 +258,10 @@ export function exportView(clip: Clip, editor: ClipEditor,
     element: dialog,
     open: () => {
       showChoices();
-      for (const refresh of refreshers) refresh();
-      probedOutput = "";
-      showDetails();
+      codecs.reset();
       // Asked afresh each time: the last export now holds its name, so this one gets the next.
       showDestination(null);
+      showDetails();
       void window.video.exportDestination(clip.id).then(showDestination, (error: unknown) => {
         logProblem("export_destination_unknown", error);
         status.textContent = words.export.failed;

@@ -6,7 +6,13 @@
 export const EXPORT_SIZES = { "720p": 720, "1080p": 1080, "4K": 2160 } as const;
 export type ExportSize = keyof typeof EXPORT_SIZES;
 
+/** Video codecs the export can write: H.264 everywhere, and HEVC where the computer's encoder handles it. */
+export const EXPORT_CODECS = ["avc", "hevc"] as const;
+export type ExportCodec = (typeof EXPORT_CODECS)[number];
+
 const MEGABITS: Record<ExportSize, number> = { "720p": 5, "1080p": 8, "4K": 40 };
+/** HEVC holds roughly the same quality at 60% of H.264's bitrate, so its files are actually smaller. */
+const CODEC_BITRATE_SHARE: Record<ExportCodec, number> = { avc: 1, hevc: 0.6 };
 
 /** The sizes a clip can be exported at: those its shorter side reaches (720p always, for a smaller clip). */
 export function sizesFor(width: number, height: number): ExportSize[] {
@@ -23,8 +29,8 @@ export function exportDimensions(width: number, height: number, size: ExportSize
   return { width: even(width), height: even(height) };
 }
 
-export function exportBitrate(size: ExportSize, frameRate: number): number {
-  return Math.round(MEGABITS[size] * (frameRate > 31 ? 1.5 : 1) * 1_000_000);
+export function exportBitrate(size: ExportSize, frameRate: number, codec: ExportCodec = "avc"): number {
+  return Math.round(MEGABITS[size] * (frameRate > 31 ? 1.5 : 1) * CODEC_BITRATE_SHARE[codec] * 1_000_000);
 }
 
 /** A short's size: YouTube Shorts, TikTok and Reels all ask for 1080 × 1920. A smaller clip's window is enlarged to it,
@@ -38,7 +44,3 @@ export const SHORTS_LONGEST_SECONDS = 180;
 /** How captions go out with the export: drawn into the picture, as an .srt file beside it, or not at all. */
 export const CAPTION_OUTPUTS = ["burnedIn", "file", "none"] as const;
 export type CaptionOutput = (typeof CAPTION_OUTPUTS)[number];
-
-/** Video codecs the export can write: H.264 everywhere, and HEVC where the computer's encoder handles it. */
-export const EXPORT_CODECS = ["avc", "hevc"] as const;
-export type ExportCodec = (typeof EXPORT_CODECS)[number];

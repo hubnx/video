@@ -182,8 +182,9 @@ export const words = {
     // The same names as the Short switch, so one thing has one name.
     destinations: { video: "Wide (16:9)", shorts: "Short (9:16)" } satisfies Record<"video" | "shorts", string>,
     size: "Size:",
-    codec: "Codec:",
-    codecs: EXPORT_CODEC_NAMES,
+    codec: "File type:",
+    codecs: { avc: "Plays everywhere (H.264)", hevc: "Smaller file (HEVC)" } satisfies Record<ExportCodec, string>,
+    hevcHint: "A smaller file at about the same quality. Some Windows computers can't play it without an add-on.",
     captions: "Captions:",
     captionOutputs: { burnedIn: "In the video", file: "As a file (.srt)", none: "None" } satisfies Record<CaptionOutput, string>,
     youtube: "Ready for YouTube: the format and loudness YouTube recommends.",
