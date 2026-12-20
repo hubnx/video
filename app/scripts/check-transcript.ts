@@ -9,6 +9,7 @@
 import { rmSync } from "node:fs";
 import path from "node:path";
 import { _electron as electron } from "playwright-core";
+import { words } from "../src/words.ts";
 import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "./start.ts";
 
 const stillBehind = watchFrontmost();
@@ -22,12 +23,12 @@ try {
   const page = await app.firstWindow();
   page.on("pageerror", (error) => failures.push(`window error: ${error.message}`));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
-  await page.getByRole("heading", { name: "Drop a video here" }).waitFor();
+  await page.getByRole("heading", { name: words.start.heading }).waitFor();
   await app.evaluate(({ dialog }, chosen) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [chosen] });
   }, clip);
   const started = Date.now();
-  await page.getByRole("button", { name: "Choose a video" }).click();
+  await page.getByRole("button", { name: words.start.choose }).click();
   // The first words, while the rest are still being heard; or the app's own word for what went wrong, at once.
   await page.locator(".transcript-paragraph").or(page.locator(".clip-problem:not([hidden])")).first().waitFor({ timeout: 10 * 60_000 });
   if (await page.locator(".clip-problem").isVisible()) throw new Error(`the app said: ${await page.locator(".clip-problem").innerText()}`);

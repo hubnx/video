@@ -10,6 +10,8 @@
 import { rmSync } from "node:fs";
 import path from "node:path";
 import { _electron as electron, type ElectronApplication, type Page } from "playwright-core";
+import { words } from "../src/words.ts";
+import { cleanUpWithPauses } from "./cleanup-labels.ts";
 import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "./start.ts";
 
 const stillBehind = watchFrontmost();
@@ -22,11 +24,11 @@ async function openClip(): Promise<{ app: ElectronApplication; page: Page }> {
   const page = await app.firstWindow();
   page.on("pageerror", (error) => failures.push(`window error: ${error.message}`));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
-  await page.getByRole("heading", { name: "Drop a video here" }).waitFor();
+  await page.getByRole("heading", { name: words.start.heading }).waitFor();
   await app.evaluate(({ dialog }, chosen) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [chosen] });
   }, clip);
-  await page.getByRole("button", { name: "Choose a video" }).click();
+  await page.getByRole("button", { name: words.start.choose }).click();
   await page.locator(".cleanup:not([hidden])").waitFor({ timeout: 10 * 60_000 });
   await page.locator(".preview-canvas[data-drawn]").waitFor();
   return { app, page };
@@ -45,7 +47,7 @@ rmSync(path.join(local, "app-data"), { recursive: true, force: true }); // a fre
 let before = "";
 const first = await openClip();
 try {
-  await first.page.getByRole("button", { name: /^Clean up: \d+ silences?$/ }).click();
+  await first.page.getByRole("button", { name: cleanUpWithPauses }).click();
   await first.page.locator(".preview-bar").evaluate((bar: HTMLInputElement) => {
     bar.value = "20";
     bar.dispatchEvent(new Event("input"));
@@ -54,7 +56,7 @@ try {
   await first.page.locator(".timeline-canvas").focus();
   await first.page.keyboard.press("s");
   await first.page.keyboard.press("Delete");
-  await first.page.getByRole("radio", { name: "Subtitles" }).click();
+  await first.page.getByRole("radio", { name: words.captions.styles.subtitles }).click();
   before = await editSeen(first.page);
   await first.page.waitForTimeout(1500); // the autosave's second, and a half for the disk
 } finally {

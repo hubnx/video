@@ -20,6 +20,8 @@ import { cpus } from "node:os";
 import path from "node:path";
 import { _electron as electron, type ElectronApplication, type Page } from "playwright-core";
 import { programName, targetOf } from "../electron/targets.ts";
+import type { CaptionOutput } from "../src/export/presets.ts";
+import { words } from "../src/words.ts";
 import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "./start.ts";
 import { flashAndBeep, unevenSoundPackets } from "./sync-clip.ts";
 
@@ -50,11 +52,11 @@ async function withClip(file: string, work: (app: ElectronApplication, page: Pag
     const page = await app.firstWindow();
     page.on("pageerror", (error) => failures.push(`window error: ${error.message}`));
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
-    await page.getByRole("heading", { name: "Drop a video here" }).waitFor();
+    await page.getByRole("heading", { name: words.start.heading }).waitFor();
     await app.evaluate(({ dialog }, chosen) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [chosen] });
     }, file);
-    await page.getByRole("button", { name: "Choose a video" }).click();
+    await page.getByRole("button", { name: words.start.choose }).click();
     await page.locator(".preview-canvas[data-drawn]").waitFor({ timeout: 10 * 60_000 });
     await work(app, page);
   } finally {
@@ -73,7 +75,7 @@ async function seekTo(page: Page, seconds: number): Promise<void> {
 /** Opens the export dialog, checks where it offers to save (beside the clip, as its name plus "edited"), and changes
  * that to `file` through Change…, as a person would. */
 async function openExportTo(app: ElectronApplication, page: Page, clip: string, file: string | null) {
-  await page.getByRole("button", { name: "Export", exact: true }).first().click();
+  await page.getByRole("button", { name: words.export.open, exact: true }).first().click();
   const dialog = page.locator("dialog.export");
   const offered = `${path.basename(path.dirname(clip))} › ${path.basename(clip, path.extname(clip))} edited.mp4`;
   await dialog.locator(".export-place-name").filter({ hasText: offered }).waitFor({ timeout: 10_000 })
@@ -82,18 +84,18 @@ async function openExportTo(app: ElectronApplication, page: Page, clip: string, 
     await app.evaluate(({ dialog }, chosen) => {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: chosen });
     }, file);
-    await dialog.getByRole("button", { name: "Change…" }).click();
+    await dialog.getByRole("button", { name: words.export.change }).click();
     await dialog.locator(".export-place-name").filter({ hasText: path.basename(file) }).waitFor({ timeout: 10_000 });
   }
   return dialog;
 }
 
 /** Exports through the app's own dialog to `file` (null: where it offers), captions as chosen; returns how long it took. */
-async function exportTo(app: ElectronApplication, page: Page, clip: string, file: string | null, captions: string, pictureWhileRunning?: string): Promise<number> {
+async function exportTo(app: ElectronApplication, page: Page, clip: string, file: string | null, captions: CaptionOutput, pictureWhileRunning?: string): Promise<number> {
   const dialog = await openExportTo(app, page, clip, file);
-  await dialog.getByRole("radio", { name: captions }).click();
+  await dialog.getByRole("radio", { name: words.export.captionOutputs[captions] }).click();
   const started = Date.now();
-  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await dialog.getByRole("button", { name: words.export.start, exact: true }).click();
   if (pictureWhileRunning) {
     await dialog.locator(".dialog-status").filter({ hasText: /left/ }).waitFor({ timeout: 5 * 60_000 });
     await page.screenshot({ path: pictureWhileRunning });
@@ -129,15 +131,15 @@ try {
     await page.keyboard.press("s");
     await seekTo(page, 2.5);
     await page.keyboard.press("Delete");
-    timings.numbered = await exportTo(app, page, numbered, cutOut, "None");
+    timings.numbered = await exportTo(app, page, numbered, cutOut, "none");
     // The day-7 check-in's one ask, after this first export that worked, with exactly its numbers; answered, it's gone
     // for good (docs/plan.md › Keep or stop › The check-in).
     const ask = page.locator("dialog.export .check-in");
     await ask.filter({ hasText: "Videos exported: 1" }).waitFor({ timeout: 10_000 })
       .then(() => expect(true, "after the first export, the check-in is asked once, its numbers shown"), () => expect(false, "after the first export, the check-in is asked once, its numbers shown"));
     await page.screenshot({ path: path.join(local, "screens", "8-check-in-laptop-light.png") });
-    await ask.getByRole("button", { name: "No, thanks" }).click();
-    await ask.getByText("You can change this in Settings").waitFor();
+    await ask.getByRole("button", { name: words.checkIn.no }).click();
+    await ask.getByText(words.checkIn.thanks).waitFor();
     const state = await page.evaluate(() => window.video.checkIn());
     expect(state.answer === "no" && state.counts.videosExported === 1, `the answer is kept (${state.answer}, ${state.counts.videosExported} exported)`);
   });
@@ -176,7 +178,7 @@ try {
   expect(lateStart > 0.4, `the late-sound clip's sound starts ${lateStart.toFixed(3)} s in`);
   const lateOut = path.join(folder, "late-sound-out.mp4");
   await withClip(late, async (app, page) => {
-    timings.lateSound = await exportTo(app, page, late, lateOut, "None");
+    timings.lateSound = await exportTo(app, page, late, lateOut, "none");
   });
   const lateSync = flashAndBeep(ffmpeg, lateOut);
   expect(lateSync.flash === 150 && Math.abs(lateSync.beepAt - lateSync.flash / RATE) <= 1 / RATE + 0.01,
@@ -185,7 +187,7 @@ try {
   // A clip with no sound: the picture alone.
   const silentOut = path.join(folder, "no-sound-out.mp4");
   await withClip(noSound, async (app, page) => {
-    timings.noSound = await exportTo(app, page, noSound, silentOut, "None");
+    timings.noSound = await exportTo(app, page, noSound, silentOut, "none");
   });
   const silentStreams = execFileSync(ffprobe, ["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", silentOut], { encoding: "utf8" }).trim();
   expect(silentStreams === "video", `a clip with no sound exports as the picture alone (${silentStreams.replaceAll("\n", ", ")})`);
@@ -200,18 +202,18 @@ try {
     // Cancelled partway: it says so, and nothing is left at the destination or beside it.
     const stopped = path.join(folder, "talk-stopped.mp4");
     const dialog = await openExportTo(app, page, talkCopy, stopped);
-    await dialog.getByRole("button", { name: "Export", exact: true }).click();
+    await dialog.getByRole("button", { name: words.export.start, exact: true }).click();
     await dialog.locator(".dialog-status").filter({ hasText: /left/ }).waitFor({ timeout: 5 * 60_000 });
     // Esc mid-export: the dialog stays, with the run, since only Cancel stops it.
     await page.keyboard.press("Escape");
     await page.waitForTimeout(300);
     expect(await dialog.evaluate((element: HTMLDialogElement) => element.open), "Esc mid-export leaves the dialog and its run in place");
-    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await dialog.getByRole("button", { name: words.export.cancel }).click();
     await dialog.locator(".dialog-status").filter({ hasText: /Stopped/ }).waitFor({ timeout: 60_000 });
     const left = readdirSync(folder).filter((name) => name.startsWith("talk-stopped"));
     expect(left.length === 0, `a cancelled export leaves nothing behind (${left.join(", ") || "nothing"})`);
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-    timings.talk = await exportTo(app, page, talkCopy, null, "In the video", path.join(local, "screens", "7-export-running-laptop-light.png"));
+    await dialog.getByRole("button", { name: words.export.cancel }).click();
+    timings.talk = await exportTo(app, page, talkCopy, null, "burnedIn", path.join(local, "screens", "7-export-running-laptop-light.png"));
     await page.screenshot({ path: path.join(local, "screens", "7-export-done-laptop-light.png") });
   });
   const lowBand = execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-ss", "12", "-i", captioned, "-frames:v", "1", "-vf", "crop=iw:ih*0.15:0:ih*0.8,scale=320:-2",
@@ -222,7 +224,7 @@ try {
   // A minute of a phone's 4K HEVC, at 4K.
   const big = path.join(folder, "phone-4k.mp4");
   await withClip(phone4k, async (app, page) => {
-    timings.phone4k = await exportTo(app, page, phone4k, big, "None");
+    timings.phone4k = await exportTo(app, page, phone4k, big, "none");
   });
   const bigFacts = execFileSync(ffprobe, ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,nb_frames", "-of", "csv=p=0", big], { encoding: "utf8" }).trim();
   expect(/^3840,2160,(179[7-9]|180[0-1])$/.test(bigFacts), `the 4K export is 3840 by 2160 with a minute of frames (${bigFacts})`);
@@ -230,7 +232,7 @@ try {
   // HDR: the export waits for the edit copy (tone-mapped to SDR) and reads that.
   const hdr = path.join(folder, "phone-hdr.mp4");
   await withClip(phoneHdr, async (app, page) => {
-    timings.phoneHdr = await exportTo(app, page, phoneHdr, hdr, "None");
+    timings.phoneHdr = await exportTo(app, page, phoneHdr, hdr, "none");
   });
   const hdrFacts = execFileSync(ffprobe, ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_transfer,nb_frames", "-of", "csv=p=0", hdr], { encoding: "utf8" }).trim();
   expect(!/arib-std-b67|smpte2084/.test(hdrFacts) && Number(hdrFacts.split(",").at(-1)) > 0, `the HDR clip exported as SDR from its edit copy (${hdrFacts})`);

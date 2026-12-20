@@ -17,6 +17,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { _electron as electron } from "playwright-core";
 import { FEEDBACK_URL } from "../src/shared/app-api.ts";
+import { words } from "../src/words.ts";
 import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "./start.ts";
 
 const PORT = 4168; // video's block is 4160–4169 (hubnx-apps docs/registry.md)
@@ -62,7 +63,7 @@ async function weekOldCopy(): Promise<void> {
 async function openApp() {
   const running = await electron.launch({ executablePath: electronProgram(), args: [appFolder], env: electronEnvironment({ VIDEO_FEEDBACK_URL: standIn }) as Record<string, string> });
   const page = await running.firstWindow();
-  await page.getByRole("heading", { name: "Drop a video here" }).waitFor();
+  await page.getByRole("heading", { name: words.start.heading }).waitFor();
   return { running, page };
 }
 
@@ -78,13 +79,13 @@ try {
     expect(JSON.stringify(checkIn.counts) === JSON.stringify({ videosExported: 2, minutesToFirstExport: 14, setupFailures: 1 }), "its counts are the three numbers kept on this computer");
 
     // A problem report, the log ticked, sent from the form.
-    await first.page.locator(".top-actions").getByRole("button", { name: "Feedback" }).click();
+    await first.page.locator(".top-actions").getByRole("button", { name: words.topBar.feedback }).click();
     const form = first.page.locator("dialog.feedback[open]");
-    await form.getByRole("radio", { name: "A problem" }).click();
+    await form.getByRole("radio", { name: words.feedback.kinds.problem }).click();
     await form.locator("textarea").fill("Captions stopped halfway through a long video.");
     await form.getByRole("checkbox").check();
-    await form.getByRole("button", { name: "Send" }).click();
-    await form.getByText("Thanks. We read every report.").waitFor();
+    await form.getByRole("button", { name: words.feedback.send }).click();
+    await form.getByText(words.feedback.results.sent).waitFor();
     const report = received.find((body) => body.kind === "problem")!;
     expect(report.message === "Captions stopped halfway through a long video.", "the report carries the person's words");
     expect((report.app as { name: string }).name === "video" && report.source === "app", "it names the app as hubnx.com knows it");

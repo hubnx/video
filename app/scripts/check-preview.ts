@@ -14,6 +14,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { _electron as electron, type Page } from "playwright-core";
+import { words } from "../src/words.ts";
 import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "./start.ts";
 
 const stillBehind = watchFrontmost();
@@ -91,11 +92,11 @@ async function withClip(file: string, check: (page: Page) => Promise<void>): Pro
     page.on("pageerror", (error) => console.error(`window error: ${error.message}`));
     page.on("console", (message) => message.type() === "error" && console.error(`window console: ${message.text()}`));
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 900));
-    await page.getByRole("heading", { name: "Drop a video here" }).waitFor();
+    await page.getByRole("heading", { name: words.start.heading }).waitFor();
     await app.evaluate(({ dialog }, chosen) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [chosen] });
     }, file);
-    await page.getByRole("button", { name: "Choose a video" }).click();
+    await page.getByRole("button", { name: words.start.choose }).click();
     await page.locator(".preview-canvas[data-drawn]").waitFor({ timeout: 60_000 });
     await check(page);
   } finally {
@@ -123,7 +124,7 @@ try {
 
     // Picture against sound while playing.
     await seekTo(page, 4);
-    await page.getByRole("button", { name: "Play" }).click();
+    await page.getByRole("button", { name: words.preview.play }).click();
     const offsets = await page.evaluate(({ rate }) => new Promise<number[]>((resolve) => {
       const canvas = document.querySelector<HTMLCanvasElement>(".preview-canvas")!;
       const found: number[] = [];
@@ -142,7 +143,7 @@ try {
     console.log(`playing: ${offsets.length} refreshes, the drawn frame at most ${worst} frame(s) from the sound's`);
     if (!offsets.length) failures.push("playing showed no frames");
     if (worst > 1) failures.push(`the picture drifted ${worst} frames from the sound`);
-    await page.getByRole("button", { name: "Pause" }).click();
+    await page.getByRole("button", { name: words.preview.pause }).click();
   });
 
   // A phone held upright: stored landscape, shown upright.

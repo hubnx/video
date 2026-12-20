@@ -21,6 +21,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:f
 import path from "node:path";
 import { _electron as electron, type ElectronApplication, type Locator, type Page } from "playwright-core";
 import { programName, targetOf } from "../electron/targets.ts";
+import { words } from "../src/words.ts";
+import { cleanUpWithOrWithoutPauses } from "./cleanup-labels.ts";
 import { appFolder, electronEnvironment, electronProgram, oursRunning, watchFrontmost } from "./start.ts";
 
 const stillBehind = watchFrontmost();
@@ -62,12 +64,12 @@ async function openTalk(clip: string, work: (app: ElectronApplication, page: Pag
     const page = await app.firstWindow();
     page.on("pageerror", (error) => failures.push(`window error: ${error.message}`));
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
-    await page.getByRole("heading", { name: "Drop a video here" }).waitFor();
+    await page.getByRole("heading", { name: words.start.heading }).waitFor();
     await app.evaluate(({ dialog }, chosen) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [chosen] });
     }, clip);
-    await page.getByRole("button", { name: "Choose a video" }).click();
-    const cleanUp = page.getByRole("button", { name: /^Clean up: / });
+    await page.getByRole("button", { name: words.start.choose }).click();
+    const cleanUp = page.getByRole("button", { name: cleanUpWithOrWithoutPauses });
     await cleanUp.or(page.locator(".clip-problem:not([hidden])")).first().waitFor({ timeout: 60 * 60_000 });
     if (await page.locator(".clip-problem").isVisible()) throw new Error(`the app said: ${await page.locator(".clip-problem").innerText()}`);
     await page.locator(".preview-canvas[data-drawn]").waitFor();
@@ -78,14 +80,14 @@ async function openTalk(clip: string, work: (app: ElectronApplication, page: Pag
   }
 }
 
-const words = (page: Page) => page.getByRole("listbox", { name: "Words" }).locator(".word");
+const transcriptWords = (page: Page) => page.getByRole("listbox", { name: words.transcript.words }).locator(".word");
 const struck = (page: Page) => page.locator(".transcript .word.removed").count();
 const selected = (page: Page) => page.locator(".transcript .word[aria-selected=true]").count();
 /** The first word from `index` that's neither cut nor a possible "um", which a click would cut. */
 const plainWord = async (page: Page, index: number) =>
-  words(page).nth(await words(page).evaluateAll((spans, from) => spans.findIndex((span, at) => at >= from && !span.matches(".filler, .removed")), index));
+  transcriptWords(page).nth(await transcriptWords(page).evaluateAll((spans, from) => spans.findIndex((span, at) => at >= from && !span.matches(".filler, .removed")), index));
 const editSeconds = async (page: Page) => Number(await page.locator(".timeline-canvas").getAttribute("data-length"));
-const bar = (page: Page) => page.getByRole("toolbar", { name: "Selected words" });
+const bar = (page: Page) => page.getByRole("toolbar", { name: words.transcript.bar });
 
 /** Waits until the screen reader's live region says something starting with `start`; returns what it said. */
 async function heard(page: Page, start: string): Promise<string> {
@@ -117,46 +119,46 @@ async function axeFindings(page: Page): Promise<string[]> {
 }
 
 async function exportTo(app: ElectronApplication, page: Page, file: string): Promise<void> {
-  await page.getByRole("button", { name: "Export", exact: true }).first().click();
+  await page.getByRole("button", { name: words.export.open, exact: true }).first().click();
   const dialog = page.locator("dialog.export");
   await app.evaluate(({ dialog: dialogs }, chosen) => {
     dialogs.showSaveDialog = async () => ({ canceled: false, filePath: chosen });
   }, file);
-  await dialog.getByRole("button", { name: "Change…" }).click();
+  await dialog.getByRole("button", { name: words.export.change }).click();
   await dialog.locator(".export-place-name").filter({ hasText: path.basename(file) }).waitFor({ timeout: 10_000 });
-  await dialog.getByRole("radio", { name: "None" }).click();
-  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await dialog.getByRole("radio", { name: words.export.captionOutputs.none }).click();
+  await dialog.getByRole("button", { name: words.export.start, exact: true }).click();
   await dialog.locator(".dialog-status").filter({ hasText: /Saved as|didn't finish|Stopped/ }).waitFor({ timeout: 20 * 60_000 });
   expect((await dialog.locator(".dialog-status").innerText()).startsWith("Saved as"), "the edit exported");
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await dialog.getByRole("button", { name: words.export.close }).click();
 }
 
 try {
   await openTalk(talk, async (app, page) => {
-    const list = page.getByRole("listbox", { name: "Words" });
-    const all = await words(page).count();
+    const list = page.getByRole("listbox", { name: words.transcript.words });
+    const all = await transcriptWords(page).count();
     expect(all > 80 && (await list.getAttribute("aria-multiselectable")) === "true", `the talk's ${all} words, in one multi-select listbox`);
     const lengthBefore = await editSeconds(page);
 
     // By dragging: five words, the bar over them, Delete cutting just those.
-    await drag(page, await plainWord(page, 10), words(page).nth(14));
-    expect((await selected(page)) === 5 && (await bar(page).getByRole("button", { name: "Cut" }).isVisible()), "a drag selected five words, the bar offering Cut");
+    await drag(page, await plainWord(page, 10), transcriptWords(page).nth(14));
+    expect((await selected(page)) === 5 && (await bar(page).getByRole("button", { name: words.transcript.cutWords }).isVisible()), "a drag selected five words, the bar offering Cut");
     expect((await heard(page, "5 words")).endsWith("selected"), "the selection was said");
     await page.screenshot({ path: path.join(local, "screens", "12-word-cuts-selected-laptop-light.png") });
     await page.keyboard.press("Delete");
     expect((await struck(page)) === 5, `Delete struck the five words through (${await struck(page)})`);
     // Heard at once, a second either side, then stopped by itself: in 1.2.0 it played on to the clip's end.
-    await page.getByRole("button", { name: "Pause", exact: true }).waitFor({ timeout: 5000 });
-    await page.getByRole("button", { name: "Play", exact: true }).waitFor({ timeout: 60_000 });
+    await page.getByRole("button", { name: words.preview.pause, exact: true }).waitFor({ timeout: 5000 });
+    await page.getByRole("button", { name: words.preview.play, exact: true }).waitFor({ timeout: 60_000 });
     const stoppedAt = Number(await page.locator(".preview-bar").inputValue());
-    const nextWord = Number(await words(page).nth(15).getAttribute("data-start"));
+    const nextWord = Number(await transcriptWords(page).nth(15).getAttribute("data-start"));
     expect(stoppedAt > nextWord - 0.5 && stoppedAt < nextWord + 1.5, `the cut was heard round and stopped at ${stoppedAt.toFixed(2)} s, about a second past it (the next word at ${nextWord.toFixed(2)} s)`);
     const cutSeconds = lengthBefore - (await editSeconds(page));
     expect(cutSeconds > 0.3 && cutSeconds < 6, `the edit is ${cutSeconds.toFixed(2)} s shorter: the words, never a timeline piece`);
     expect((await heard(page, "Cut 5 words")).startsWith("Cut 5 words"), "the cut was said");
-    expect(await bar(page).getByRole("button", { name: "Put back" }).isVisible(), "the bar now offers Put back");
+    expect(await bar(page).getByRole("button", { name: words.transcript.putBackWords }).isVisible(), "the bar now offers Put back");
     await page.screenshot({ path: path.join(local, "screens", "12-word-cuts-cut-laptop-light.png") });
-    await bar(page).getByRole("button", { name: "Put back" }).click();
+    await bar(page).getByRole("button", { name: words.transcript.putBackWords }).click();
     expect((await struck(page)) === 0 && Math.abs((await editSeconds(page)) - lengthBefore) < 0.001, "Put back brought them back, the edit as long as before");
 
     // By the keys: a caret, Shift+arrow word by word, ⌥⇧ to the sentence's end; Delete, then Enter puts back.
@@ -196,9 +198,9 @@ try {
     await page.keyboard.press("Escape");
 
     // Find: a phrase, Enter selects it, Esc then Delete cuts it.
-    const phrase = `${await words(page).nth(40).innerText()} ${await words(page).nth(41).innerText()}`;
+    const phrase = `${await transcriptWords(page).nth(40).innerText()} ${await transcriptWords(page).nth(41).innerText()}`;
     await page.keyboard.press("ControlOrMeta+f");
-    await page.getByRole("textbox", { name: "Find in the transcript" }).fill(phrase);
+    await page.getByRole("textbox", { name: words.transcript.find.label }).fill(phrase);
     const count = await page.locator(".find-count").innerText();
     expect(/^\d+ of \d+$/.test(count), `find counted "${phrase}": ${count}`);
     await page.screenshot({ path: path.join(local, "screens", "12-word-cuts-find-laptop-light.png") });
@@ -215,7 +217,7 @@ try {
     expect((await struck(page)) === found, "redo cut it again");
 
     // axe-core, light and dark, with a selection and the find bar open.
-    await drag(page, words(page).nth(50), words(page).nth(53));
+    await drag(page, transcriptWords(page).nth(50), transcriptWords(page).nth(53));
     await page.keyboard.press("ControlOrMeta+f");
     for (const theme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: theme });
@@ -251,8 +253,8 @@ async function timeTheHour(file: string): Promise<void> {
     execFileSync(process.env.TEST_FFMPEG ?? "ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-stream_loop", "2", "-i", twenty, "-c", "copy", file]);
   }
   await openTalk(file, async (_app, page) => {
-    await page.getByRole("button", { name: /^Clean up: / }).click(); // hundreds of cuts, as an hour's edit has
-    const total = await words(page).count();
+    await page.getByRole("button", { name: cleanUpWithOrWithoutPauses }).click(); // hundreds of cuts, as an hour's edit has
+    const total = await transcriptWords(page).count();
     await (await plainWord(page, Math.floor(total / 2))).click();
     for (let presses = 0; presses < 10; presses++) await page.keyboard.press("Shift+ArrowRight");
     const timings = await page.evaluate(async () => {

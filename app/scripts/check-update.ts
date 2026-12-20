@@ -20,6 +20,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium, type Page } from "playwright-core";
 import { APP_ID, APP_NAME } from "../src/shared/app-api.ts";
+import { words } from "../src/words.ts";
 import { packageApp } from "./package.ts";
 import { RELEASE_FILES } from "./release-files.ts";
 import { appFolder, electronEnvironment, watchFrontmost } from "./start.ts";
@@ -126,8 +127,8 @@ try {
   const olderCopy = openCopy();
   const page = await appWindow();
   const notice = page.locator(".notice");
-  const restart = notice.getByRole("button", { name: "Restart now" });
-  await restart.or(notice.getByRole("button", { name: "Download it" })).waitFor({ timeout: 5 * 60_000 });
+  const restart = notice.getByRole("button", { name: words.update.restart });
+  await restart.or(notice.getByRole("button", { name: words.update.download })).waitFor({ timeout: 5 * 60_000 });
   const said = (await notice.innerText()).replace(/\s+/g, " ");
   if (!(await restart.isVisible()) || !said.includes(NEWER)) throw new Error(`UPDATE_NOTICE_WRONG: "${said}"`);
   await report(`the notice, after ${seconds()} s: ${said}`);

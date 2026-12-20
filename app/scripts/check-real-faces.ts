@@ -22,6 +22,7 @@ import path from "node:path";
 import { _electron as electron, type Page } from "playwright-core";
 import { FACE_STEP_SECONDS } from "../src/shared/faces.ts";
 import { speakerTrack } from "../src/shorts/track.ts";
+import { words } from "../src/words.ts";
 import { appFolder, electronEnvironment, electronProgram, oursRunning, watchFrontmost } from "./start.ts";
 
 const stillBehind = watchFrontmost();
@@ -73,14 +74,14 @@ for (const name of clips) {
   try {
     const page = await app.firstWindow();
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
-    await page.getByRole("heading", { name: "Drop a video here" }).waitFor();
+    await page.getByRole("heading", { name: words.start.heading }).waitFor();
     await app.evaluate(({ dialog }, chosen) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [chosen] });
     }, file);
-    await page.getByRole("button", { name: "Choose a video" }).click();
+    await page.getByRole("button", { name: words.start.choose }).click();
     await page.locator(".preview-canvas[data-drawn]").waitFor({ timeout: 5 * 60_000 });
     const started = Date.now();
-    await page.getByLabel("Short (9:16)").check();
+    await page.getByLabel(words.shorts.switch).check();
     await page.locator('.shorts-status[data-search="found"], .shorts-status[data-search="failed"]').waitFor({ state: "attached", timeout: 15 * 60_000 });
     const search = await page.locator(".shorts-status").getAttribute("data-search");
     const status = (await page.locator(".shorts-status").textContent()) ?? "";

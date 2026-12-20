@@ -21,6 +21,8 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { _electron as electron } from "playwright-core";
 import { programName } from "../electron/targets.ts";
+import { words } from "../src/words.ts";
+import { cleanUpWithPauses } from "./cleanup-labels.ts";
 import { appFolder, electronEnvironment, oursRunning, watchFrontmost } from "./start.ts";
 import { flashAndBeep, makeTalkClip, SYNC_RATE, unevenSoundPackets } from "./sync-clip.ts";
 
@@ -57,13 +59,13 @@ try {
   const page = await app.firstWindow();
   page.on("pageerror", (error) => failures.push(`window error: ${error.message}`));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
-  await page.getByRole("heading", { name: "Drop a video here" }).waitFor({ timeout: 120_000 });
+  await page.getByRole("heading", { name: words.start.heading }).waitFor({ timeout: 120_000 });
   seconds.startScreen = since();
 
   await app.evaluate(({ dialog }, chosen) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [chosen] });
   }, clip);
-  await page.getByRole("button", { name: "Choose a video" }).click();
+  await page.getByRole("button", { name: words.start.choose }).click();
   // The model downloads (about 670 MB), then the captions are written; every job done when the status line goes.
   await page.locator(".transcript-paragraph").or(page.locator(".clip-problem:not([hidden])")).first().waitFor({ timeout: 30 * 60_000 });
   if (await page.locator(".clip-problem").isVisible()) throw new Error(`the app said: ${await page.locator(".clip-problem").innerText()}`);
@@ -75,22 +77,22 @@ try {
   expect(found.length / wanted.length >= 0.6, `the captions heard ${found.length} of the sentence's ${wanted.length} longer words ("${heard.slice(0, 120)}")`);
 
   // Clean up: one press cuts every proposed silence (the quiet after the sentence, at least).
-  const cleanUp = page.getByRole("button", { name: /^Clean up: \d+ silences?$/ });
+  const cleanUp = page.getByRole("button", { name: cleanUpWithPauses });
   if (await cleanUp.isVisible()) {
     await cleanUp.click();
     seconds.cleanedUp = since();
   }
-  expect(await page.getByRole("button", { name: "Put all the silences back" }).isVisible(), "Clean up proposed and cut the silences");
+  expect(await page.getByRole("button", { name: words.cleanup.putBackAll }).isVisible(), "Clean up proposed and cut the silences");
 
-  await page.getByRole("button", { name: "Export", exact: true }).first().click();
+  await page.getByRole("button", { name: words.export.open, exact: true }).first().click();
   const dialog = page.locator("dialog.export");
   await app.evaluate(({ dialog: dialogs }, chosen) => {
     dialogs.showSaveDialog = async () => ({ canceled: false, filePath: chosen });
   }, exported);
-  await dialog.getByRole("button", { name: "Change…" }).click();
+  await dialog.getByRole("button", { name: words.export.change }).click();
   await dialog.locator(".export-place-name").filter({ hasText: path.basename(exported) }).waitFor({ timeout: 10_000 });
-  await dialog.getByRole("radio", { name: "In the video" }).click();
-  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await dialog.getByRole("radio", { name: words.export.captionOutputs.burnedIn }).click();
+  await dialog.getByRole("button", { name: words.export.start, exact: true }).click();
   await dialog.locator(".dialog-status").filter({ hasText: /Saved as|didn't finish|Stopped/ }).waitFor({ timeout: 20 * 60_000 });
   const said = await dialog.locator(".dialog-status").innerText();
   expect(said.startsWith(`Saved as ${path.basename(exported)}.`), `the export said "${said.split("\n")[0]}"`);

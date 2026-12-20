@@ -23,6 +23,8 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { _electron as electron, type ElectronApplication, type Page } from "playwright-core";
+import { words } from "../src/words.ts";
+import { cleanUpWithOrWithoutPauses } from "./cleanup-labels.ts";
 import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "./start.ts";
 import { flashAndBeep, SYNC_RATE } from "./sync-clip.ts";
 
@@ -104,7 +106,7 @@ async function openClip(app: ElectronApplication, page: Page, file: string): Pro
   await app.evaluate(({ dialog }, chosen) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [chosen] });
   }, file);
-  await page.getByRole("button", { name: "Choose a video" }).click();
+  await page.getByRole("button", { name: words.start.choose }).click();
   await page.locator(".preview-canvas[data-drawn]").waitFor({ timeout: 120_000 });
 }
 
@@ -141,10 +143,10 @@ for (const clip of TEST_CLIPS) {
     const page = await app.firstWindow();
     page.on("pageerror", (error) => failures.push(`${clip.name}: window error: ${error.message}`));
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
-    await page.getByRole("heading", { name: "Drop a video here" }).waitFor();
+    await page.getByRole("heading", { name: words.start.heading }).waitFor();
     const started = Date.now();
     await openClip(app, page, path.join(clips, `${clip.name}.mp4`));
-    await page.getByLabel("Short (9:16)").check();
+    await page.getByLabel(words.shorts.switch).check();
     // Attached, not visible: once the speaker's found, the status says nothing, so it's empty.
     await page.locator('.shorts-status[data-search="found"], .shorts-status[data-search="failed"]').waitFor({ state: "attached", timeout: 5 * 60_000 });
     const search = await page.locator(".shorts-status").getAttribute("data-search");
@@ -190,15 +192,15 @@ for (const clip of TEST_CLIPS) {
 
 /** Exports the clip open now as a short to `file`, through the export dialog as a person does. */
 async function exportShort(app: ElectronApplication, page: Page, file: string): Promise<void> {
-  await page.getByRole("button", { name: "Export", exact: true }).first().click();
-  await page.getByRole("radio", { name: "Short (9:16)" }).click();
+  await page.getByRole("button", { name: words.export.open, exact: true }).first().click();
+  await page.getByRole("radio", { name: words.export.destinations.shorts }).click();
   await app.evaluate(({ dialog }, chosen) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: chosen });
   }, file);
-  await page.getByRole("button", { name: "Change…" }).click();
+  await page.getByRole("button", { name: words.export.change }).click();
   await page.locator("dialog.export .export-place-name").filter({ hasText: path.basename(file, ".mp4") }).waitFor();
-  await page.locator("dialog.export").getByRole("button", { name: "Export", exact: true }).click();
-  await page.getByText(/^Saved as /).or(page.getByText("The export didn't finish")).first().waitFor({ timeout: 10 * 60_000 });
+  await page.locator("dialog.export").getByRole("button", { name: words.export.start, exact: true }).click();
+  await page.getByText(words.export.done(path.basename(file))).or(page.getByText(words.export.failed)).first().waitFor({ timeout: 10 * 60_000 });
 }
 
 // A frame placed by hand: the frame follows the larger of the two faces, and the person wants the smaller one.
@@ -211,9 +213,9 @@ async function exportShort(app: ElectronApplication, page: Page, file: string): 
     const page = await app.firstWindow();
     page.on("pageerror", (error) => failures.push(`placed: window error: ${error.message}`));
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
-    await page.getByRole("heading", { name: "Drop a video here" }).waitFor();
+    await page.getByRole("heading", { name: words.start.heading }).waitFor();
     await openClip(app, page, path.join(clips, "two-people.mp4"));
-    await page.getByLabel("Short (9:16)").check();
+    await page.getByLabel(words.shorts.switch).check();
     await page.locator('.shorts-status[data-search="found"]').waitFor({ state: "attached", timeout: 5 * 60_000 });
     followedLeft = (await viewAt(page, 6))!.left;
     // The smaller face's centre across the picture: its left edge plus half its width (0.6 of the crop's).
@@ -237,7 +239,7 @@ async function exportShort(app: ElectronApplication, page: Page, file: string): 
     const centre = placed.left + placed.width / 2;
     expect(Math.abs(centre - target) < 0.02, `placed: the window's centre at ${centre.toFixed(3)} of the picture, the smaller face's at ${target.toFixed(3)}`);
     expect(Math.abs((await viewAt(page, 10))!.left - placed.left) < 0.001, "placed: the frame stays where it was put through the piece");
-    expect(await page.getByRole("button", { name: "Reset frame" }).isVisible(), "placed: Reset frame shows on a placed piece");
+    expect(await page.getByRole("button", { name: words.timeline.resetFrame }).isVisible(), "placed: Reset frame shows on a placed piece");
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); // the switch, an input, keeps keys
     await page.keyboard.press("ControlOrMeta+z");
     expect(Math.abs((await viewAt(page, 6))!.left - followedLeft) < 0.002, "placed: undo gives the following back");
@@ -271,9 +273,9 @@ async function exportShort(app: ElectronApplication, page: Page, file: string): 
     const page = await app.firstWindow();
     page.on("pageerror", (error) => failures.push(`export: window error: ${error.message}`));
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
-    await page.getByRole("heading", { name: "Drop a video here" }).waitFor();
+    await page.getByRole("heading", { name: words.start.heading }).waitFor();
     await openClip(app, page, talk);
-    await page.getByRole("button", { name: /^Clean up/ }).waitFor({ timeout: 10 * 60_000 }); // the captions are made
+    await page.getByRole("button", { name: cleanUpWithOrWithoutPauses }).waitFor({ timeout: 10 * 60_000 }); // the captions are made
     await exportShort(app, page, exported);
     expect(existsSync(exported), "the short was saved");
     await page.screenshot({ path: path.join(folder, "export.png") }).catch(() => undefined);

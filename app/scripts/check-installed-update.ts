@@ -19,6 +19,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { _electron as electron } from "playwright-core";
+import { words } from "../src/words.ts";
 import { INSTALLED_NAME, RELEASE_FILES, UPDATE_FILES } from "./release-files.ts";
 import { appFolder, electronEnvironment } from "./start.ts";
 
@@ -152,8 +153,8 @@ try {
   const page = await older.firstWindow();
   olderVersion = await older.evaluate(({ app }) => app.getVersion());
   const notice = page.locator(".notice");
-  const restart = notice.getByRole("button", { name: "Restart now" });
-  await restart.or(notice.getByRole("button", { name: "Download it" })).waitFor({ timeout: 10 * 60_000 });
+  const restart = notice.getByRole("button", { name: words.update.restart });
+  await restart.or(notice.getByRole("button", { name: words.update.download })).waitFor({ timeout: 10 * 60_000 });
   const said = (await notice.innerText()).replace(/\s+/g, " ");
   if (!(await restart.isVisible()) || !said.includes(newer)) throw new Error(`UPDATE_NOTICE_WRONG: "${said}"`);
   const noticeAfter = seconds();

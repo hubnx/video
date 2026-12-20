@@ -15,6 +15,8 @@
 import { existsSync, rmSync } from "node:fs";
 import path from "node:path";
 import { _electron as electron, type Page } from "playwright-core";
+import { words } from "../src/words.ts";
+import { cleanUpWithPauses } from "./cleanup-labels.ts";
 import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "./start.ts";
 
 const stillBehind = watchFrontmost();
@@ -38,7 +40,7 @@ async function seekTo(page: Page, seconds: number): Promise<void> {
  * on the clock's time, never on wall time: at background priority, as the checks run on the shared Mac, the sound
  * clock runs at a third to half its pace (2026-11-24), while a person's copy plays in real time. */
 async function playAndWatch(page: Page, untilSeconds: number): Promise<number[]> {
-  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: words.preview.play, exact: true }).click();
   const times = await page.evaluate((until) => new Promise<number[]>((resolve) => {
     const canvas = document.querySelector<HTMLCanvasElement>(".preview-canvas")!;
     const seen: number[] = [];
@@ -51,7 +53,7 @@ async function playAndWatch(page: Page, untilSeconds: number): Promise<number[]>
     };
     requestAnimationFrame(sample);
   }), untilSeconds);
-  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByRole("button", { name: words.preview.pause, exact: true }).click();
   return times;
 }
 
@@ -61,12 +63,12 @@ try {
   const page = await app.firstWindow();
   page.on("pageerror", (error) => failures.push(`window error: ${error.message}`));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
-  await page.getByRole("heading", { name: "Drop a video here" }).waitFor();
+  await page.getByRole("heading", { name: words.start.heading }).waitFor();
   await app.evaluate(({ dialog }, chosen) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [chosen] });
   }, clip);
-  await page.getByRole("button", { name: "Choose a video" }).click();
-  const cleanUp = page.getByRole("button", { name: /^Clean up: \d+ silences?$/ });
+  await page.getByRole("button", { name: words.start.choose }).click();
+  const cleanUp = page.getByRole("button", { name: cleanUpWithPauses });
   await cleanUp.or(page.locator(".clip-problem:not([hidden])")).first().waitFor({ timeout: 10 * 60_000 });
   if (await page.locator(".clip-problem").isVisible()) throw new Error(`the app said: ${await page.locator(".clip-problem").innerText()}`);
   await page.locator(".preview-canvas[data-drawn]").waitFor();
@@ -79,7 +81,7 @@ try {
   // One press cuts them all; playing then jumps each.
   await cleanUp.click();
   expect((await page.locator(".pause.cut").count()) === proposed, "Clean up cut every proposed silence");
-  expect(await page.getByRole("button", { name: "Put all the silences back" }).isVisible(), "the button now offers to put them all back");
+  expect(await page.getByRole("button", { name: words.cleanup.putBackAll }).isVisible(), "the button now offers to put them all back");
   const first = { from: Number(await pauses.first().getAttribute("data-from")), to: Number(await pauses.first().getAttribute("data-to")) };
   await seekTo(page, Math.max(0, first.from - 1));
   const played = await playAndWatch(page, first.to + 0.5);
@@ -99,13 +101,13 @@ try {
     // Waits on what the app shows, never on wall time: under background priority the clock runs slow.
     await page.locator(".word.filler.removed").first().waitFor({ timeout: 10_000 }).catch(() => {});
     expect((await filler.getAttribute("class"))!.includes("removed"), "one press cut a possible um");
-    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await page.getByRole("button", { name: words.cleanup.undo, exact: true }).click();
     expect(!(await filler.getAttribute("class"))!.includes("removed"), "Undo put the um back");
   } else expect(false, "the minute of English talk showed no possible um to cut");
 
   // A new spacing cuts the silences again at it.
   const savedNatural = await page.locator(".cleanup-saved").innerText();
-  await page.getByRole("radio", { name: "Relaxed" }).click();
+  await page.getByRole("radio", { name: words.cleanup.spacings.relaxed }).click();
   const savedRelaxed = await page.locator(".cleanup-saved").innerText();
   expect(savedRelaxed !== savedNatural, `Relaxed leaves more of each pause (${savedNatural} → ${savedRelaxed})`);
 
@@ -137,10 +139,10 @@ try {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
   // Before it's on, the switch says how long it would take (a minute of talk here: under a minute).
   // The estimate beside Clean voice; Smooth jump cuts has its own span of the same look (1.1).
-  const voiceTime = page.locator("label.switch").filter({ has: page.getByRole("checkbox", { name: "Clean voice" }) }).locator(".cleanup-voice-time");
+  const voiceTime = page.locator("label.switch").filter({ has: page.getByRole("checkbox", { name: words.cleanup.cleanVoice }) }).locator(".cleanup-voice-time");
   const estimate = await voiceTime.innerText();
   expect(/^\((under a minute|about \d+ min) for this video\)$/.test(estimate), `the switch says how long it would take ("${estimate}")`);
-  await page.getByRole("checkbox", { name: "Clean voice" }).check();
+  await page.getByRole("checkbox", { name: words.cleanup.cleanVoice }).check();
   const ready = page.locator(".cleanup [role=status]").filter({ hasText: /Background noise removed|couldn't be cleaned/ });
   await ready.waitFor({ timeout: 10 * 60_000 });
   const voiceSaid = await ready.innerText();
@@ -150,7 +152,7 @@ try {
   expect((await voiceTime.innerText()) === "", "the estimate goes once the voice is made");
 
   // Undo until there's nothing left: nothing taken out.
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const undo = page.getByRole("button", { name: words.cleanup.undo, exact: true });
   for (let presses = 0; presses < 50 && (await undo.isEnabled()); presses++) await undo.click();
   expect((await page.locator(".pause.cut, .word.removed").count()) === 0, "undo, pressed to the start, restored the edit to nothing taken out");
 } catch (error) {

@@ -17,6 +17,7 @@ import { parseArgs } from "node:util";
 import { _electron as electron } from "playwright-core";
 import { APP_NAME, type FfmpegFound } from "../src/shared/app-api.ts";
 import { TARGETS, type Target } from "../electron/targets.ts";
+import { words } from "../src/words.ts";
 import { INSTALLED_NAME } from "./release-files.ts";
 import { appFolder, electronEnvironment, OUR_APPS, oursRunning, watchFrontmost } from "./start.ts";
 
@@ -45,7 +46,7 @@ const app = await electron.launch({ executablePath: program, args: launchArgumen
 let failure: string | null = null;
 try {
   const page = await app.firstWindow();
-  await page.getByRole("heading", { name: "Drop a video here" }).waitFor({ timeout: 60_000 });
+  await page.getByRole("heading", { name: words.start.heading }).waitFor({ timeout: 60_000 });
   const ffmpeg = await page.evaluate(() => window.video.ffmpeg()) as FfmpegFound | null;
   if (!ffmpeg) throw new Error("FFMPEG_NOT_RUNNING: the app's FFmpeg didn't run (its app.log says why)");
   console.log(`FFmpeg inside the package: ${ffmpeg.version}`);
