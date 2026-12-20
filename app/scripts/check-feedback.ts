@@ -18,6 +18,7 @@ import path from "node:path";
 import { _electron as electron } from "playwright-core";
 import { FEEDBACK_URL } from "../src/shared/app-api.ts";
 import { words } from "../src/words.ts";
+import { holdFor, until } from "./check-waits.ts";
 import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "./start.ts";
 
 const PORT = 4168; // video's block is 4160–4169 (hubnx-apps docs/registry.md)
@@ -39,13 +40,6 @@ const standIn = `http://127.0.0.1:${PORT}/api/feedback`;
 const expect = (condition: boolean, what: string) => {
   if (!condition) throw new Error(`FEEDBACK_CHECK_FAILED: ${what}\n${JSON.stringify(received, null, 1).slice(0, 3000)}`);
   console.log(`ok: ${what}`);
-};
-const waitFor = async (what: () => boolean, label: string, ms = 15_000) => {
-  const until = Date.now() + ms;
-  while (!what()) {
-    if (Date.now() > until) expect(false, label);
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
 };
 
 /** A copy opened eight days ago that said yes to the check-in after two exports, with a home folder in its log. */
@@ -73,7 +67,8 @@ try {
   const first = await openApp();
   try {
     // The check-in goes by itself on opening: a week has passed and the person said yes.
-    await waitFor(() => received.some((body) => body.kind === "checkin"), "the check-in is sent on opening, a week after a yes");
+    await until(() => received.some((body) => body.kind === "checkin"), { timeoutMs: 15_000, what: "the check-in arriving a week after a yes" })
+      .catch((error: unknown) => expect(false, String(error)));
     const checkIn = received.find((body) => body.kind === "checkin")!;
     expect(JSON.stringify(Object.keys(checkIn).sort()) === JSON.stringify(["app", "counts", "kind", "os", "version"]), "the check-in carries only app, version, system and counts");
     expect(JSON.stringify(checkIn.counts) === JSON.stringify({ videosExported: 2, minutesToFirstExport: 14, setupFailures: 1 }), "its counts are the three numbers kept on this computer");
@@ -99,7 +94,7 @@ try {
   // Sent once: opening again sends nothing more.
   const sentBefore = received.filter((body) => body.kind === "checkin").length;
   const second = await openApp();
-  await second.page.waitForTimeout(3000);
+  await holdFor(3000, "Check that reopening sends no second check-in.");
   await second.running.close();
   expect(received.filter((body) => body.kind === "checkin").length === sentBefore, "the check-in isn't sent again");
 

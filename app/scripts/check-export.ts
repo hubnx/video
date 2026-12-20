@@ -22,7 +22,8 @@ import { _electron as electron, type ElectronApplication, type Page } from "play
 import { programName, targetOf } from "../electron/targets.ts";
 import type { CaptionOutput } from "../src/export/presets.ts";
 import { words } from "../src/words.ts";
-import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "./start.ts";
+import { settle } from "./check-waits.ts";
+import { appFolder, electronEnvironment, electronProgram, seekTo, watchFrontmost } from "./start.ts";
 import { flashAndBeep, unevenSoundPackets } from "./sync-clip.ts";
 
 const stillBehind = watchFrontmost();
@@ -62,14 +63,6 @@ async function withClip(file: string, work: (app: ElectronApplication, page: Pag
   } finally {
     await app.close();
   }
-}
-
-async function seekTo(page: Page, seconds: number): Promise<void> {
-  await page.locator(".preview-bar").evaluate((bar: HTMLInputElement, value) => {
-    bar.value = String(value);
-    bar.dispatchEvent(new Event("input"));
-  }, seconds);
-  await page.waitForTimeout(250);
 }
 
 /** Opens the export dialog, checks where it offers to save (beside the clip, as its name plus "edited"), and changes
@@ -208,7 +201,7 @@ try {
     await dialog.locator(".dialog-status").filter({ hasText: /left/ }).waitFor({ timeout: 5 * 60_000 });
     // Esc mid-export: the dialog stays, with the run, since only Cancel stops it.
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(300);
+    await settle(); // Let the browser finish handling Esc and repaint before inspecting the dialog.
     expect(await dialog.evaluate((element: HTMLDialogElement) => element.open), "Esc mid-export leaves the dialog and its run in place");
     await dialog.getByRole("button", { name: words.export.cancel }).click();
     await dialog.locator(".dialog-status").filter({ hasText: /Stopped/ }).waitFor({ timeout: 60_000 });

@@ -10,6 +10,7 @@ import { rmSync } from "node:fs";
 import path from "node:path";
 import { _electron as electron } from "playwright-core";
 import { words } from "../src/words.ts";
+import { settle, until } from "./check-waits.ts";
 import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "./start.ts";
 
 const stillBehind = watchFrontmost();
@@ -64,15 +65,17 @@ try {
     }
     return { white, lit };
   });
-  let captionPixels = await measureCaption();
-  for (const until = Date.now() + 30_000; (captionPixels.white < 200 || captionPixels.lit < 50) && Date.now() < until; ) {
-    await page.waitForTimeout(250);
+  const minimumWhite = 200;
+  const minimumLit = 50;
+  let captionPixels = { white: 0, lit: 0 };
+  await until(async () => {
     captionPixels = await measureCaption();
-  }
+    return captionPixels.white >= minimumWhite && captionPixels.lit >= minimumLit;
+  }, { timeoutMs: 30_000, what: "the caption and its lit word appearing" }).catch((error: unknown) => failures.push(String(error)));
   console.log(`caption pixels in the picture's lower band: ${captionPixels.white} white, ${captionPixels.lit} lit`);
-  if (captionPixels.white < 200) failures.push("no caption drawn on the picture after a word was clicked");
+  if (captionPixels.white < minimumWhite) failures.push("no caption drawn on the picture after a word was clicked");
   // Paused on a clicked word, the caption lights a word as the transcript does (gate on day 4: export equals preview).
-  if (captionPixels.lit < 50) failures.push("paused on a clicked word, the caption lit no word while the transcript lit one");
+  if (captionPixels.lit < minimumLit) failures.push("paused on a clicked word, the caption lit no word while the transcript lit one");
   if ((await page.locator(".word.said").count()) !== 1) failures.push("the transcript didn't light the clicked word");
   for (const theme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: theme });
@@ -81,7 +84,7 @@ try {
     }, theme);
     for (const [name, width, height] of [["small", 400, 640], ["laptop", 1280, 800], ["wide", 1920, 1080]] as const) {
       await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setSize(size.width, size.height), { width, height });
-      await page.waitForTimeout(400);
+      await settle(); // Let the resized window repaint in this theme before the screenshot.
       await page.screenshot({ path: path.join(local, "screens", `4-transcript-${name}-${theme}.png`) });
     }
   }

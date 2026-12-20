@@ -12,7 +12,8 @@ import path from "node:path";
 import { _electron as electron, type ElectronApplication, type Page } from "playwright-core";
 import { words } from "../src/words.ts";
 import { cleanUpWithPauses } from "./cleanup-labels.ts";
-import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "./start.ts";
+import { holdFor, until } from "./check-waits.ts";
+import { appFolder, electronEnvironment, electronProgram, seekTo, watchFrontmost } from "./start.ts";
 
 const stillBehind = watchFrontmost();
 const local = path.resolve(appFolder, "..", "local");
@@ -48,21 +49,18 @@ let before = "";
 const first = await openClip();
 try {
   await first.page.getByRole("button", { name: cleanUpWithPauses }).click();
-  await first.page.locator(".preview-bar").evaluate((bar: HTMLInputElement) => {
-    bar.value = "20";
-    bar.dispatchEvent(new Event("input"));
-  });
-  await first.page.waitForTimeout(300);
+  await seekTo(first.page, 20);
   await first.page.locator(".timeline-canvas").focus();
   await first.page.keyboard.press("s");
   await first.page.keyboard.press("Delete");
   await first.page.getByRole("radio", { name: words.captions.styles.subtitles }).click();
   before = await editSeen(first.page);
-  await first.page.waitForTimeout(1500); // the autosave's second, and a half for the disk
+  await holdFor(1500, "Give autosave its second and the disk half a second before the crash.");
 } finally {
-  first.app.process().kill("SIGKILL"); // a crash, not a quit: nothing gets to save on the way out
+  const child = first.app.process();
+  child.kill("SIGKILL"); // a crash, not a quit: nothing gets to save on the way out
+  await until(() => child.signalCode !== null || child.exitCode !== null, { timeoutMs: 10_000, what: "the first app exiting" });
 }
-await new Promise((resolve) => setTimeout(resolve, 1000));
 const second = await openClip();
 try {
   const after = await editSeen(second.page);

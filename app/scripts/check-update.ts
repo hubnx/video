@@ -17,10 +17,10 @@ import { appendFile, mkdir, readdir, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import path from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
-import { chromium, type Page } from "playwright-core";
+import { chromium, type Browser, type Page } from "playwright-core";
 import { APP_ID, APP_NAME } from "../src/shared/app-api.ts";
 import { words } from "../src/words.ts";
+import { until } from "./check-waits.ts";
 import { packageApp } from "./package.ts";
 import { RELEASE_FILES } from "./release-files.ts";
 import { appFolder, electronEnvironment, watchFrontmost } from "./start.ts";
@@ -45,12 +45,6 @@ async function report(line: string): Promise<void> {
   await appendFile(log, `${line}\n`);
 }
 
-async function waitFor(what: string, seconds: number, done: () => boolean): Promise<void> {
-  for (const started = Date.now(); !done(); await sleep(1000)) {
-    if (Date.now() - started > seconds * 1000) throw new Error(`UPDATE_CHECK_TIMED_OUT: ${what}, after ${seconds} s`);
-  }
-}
-
 /** While Squirrel swaps the bundle, its Info.plist is briefly missing: no version yet. */
 function installedVersion(): string {
   try {
@@ -71,16 +65,23 @@ function openCopy(): number | null {
 
 /** The older copy's window, through its DevTools port, once it listens. */
 async function appWindow(): Promise<Page> {
-  let lastError: unknown = null;
-  for (const started = Date.now(); Date.now() - started < 60_000; await sleep(1000)) {
+  let browser: Browser | undefined;
+  let page: Page | undefined;
+  let lastError: unknown;
+  await until(async () => {
     try {
-      const page = (await chromium.connectOverCDP(`http://127.0.0.1:${WINDOW_PORT}`)).contexts()[0]?.pages()[0];
-      if (page) return page;
+      browser ??= await chromium.connectOverCDP(`http://127.0.0.1:${WINDOW_PORT}`);
     } catch (error) {
       lastError = error; // not listening yet
+      return false;
     }
-  }
-  throw new Error(`UPDATE_CHECK_TIMED_OUT: the older copy's window, after 60 s (${String(lastError)})`);
+    page = browser.contexts()[0]?.pages()[0];
+    return page !== undefined;
+  }, { timeoutMs: 60_000, what: "the older copy's window opening" }).catch((error: unknown) => {
+    if (!browser && lastError) console.log(`Last connection error: ${String(lastError)}`);
+    throw error;
+  });
+  return page!;
 }
 
 for (const entry of await readdir(folder).catch(() => [])) {
@@ -123,7 +124,7 @@ try {
   // server here for updates; the newer copy, opened by the older the same way, gets them too.
   execFileSync("open", ["-n", "-g", "-j", "--stdout", appOutput, "--stderr", appOutput, installed, "--args", `--remote-debugging-port=${WINDOW_PORT}`],
     { env: electronEnvironment({ VIDEO_UPDATE_FEED: `http://127.0.0.1:${PORT}/`, VIDEO_CHECK_DATA: path.join(folder, "data") }) });
-  await waitFor("the older copy open", 60, () => openCopy() !== null);
+  await until(() => openCopy() !== null, { timeoutMs: 60_000, what: "the older copy open" });
   const olderCopy = openCopy();
   const page = await appWindow();
   const notice = page.locator(".notice");
@@ -137,10 +138,10 @@ try {
   await restart.click().catch((error: unknown) => {
     if (!/closed/i.test(String(error))) throw error;
   });
-  await waitFor("the older copy to quit", 60, () => openCopy() !== olderCopy);
+  await until(() => openCopy() !== olderCopy, { timeoutMs: 60_000, what: "the older copy quitting" });
   // Squirrel puts the newer copy in place once the app has quit; the older's script then opens it.
-  await waitFor(`version ${NEWER} in place`, 180, () => installedVersion() === NEWER);
-  await waitFor("the newer copy open", 60, () => ![null, olderCopy].includes(openCopy()));
+  await until(() => installedVersion() === NEWER, { timeoutMs: 180_000, what: `version ${NEWER} in place` });
+  await until(() => ![null, olderCopy].includes(openCopy()), { timeoutMs: 60_000, what: "the newer copy open" });
   if (statSync(installed).uid !== process.getuid?.()) throw new Error("UPDATE_INSTALLED_AS_ROOT: Squirrel needed an administrator's password");
   execFileSync("codesign", ["--verify", "--deep", "--strict", installed]);
   await report(`updated ${OLDER} → ${NEWER} in ${seconds()} s: the newer copy is open, still this user's, and validly signed`);
@@ -156,7 +157,7 @@ try {
     // none open
   }
   server.close();
-  await waitFor("the app to close", 30, () => openCopy() === null).catch((error: unknown) => report(String(error)));
+  await until(() => openCopy() === null, { timeoutMs: 30_000, what: "the app closing" }).catch((error: unknown) => report(String(error)));
   for (const cache of CACHES) await rm(cache, { recursive: true, force: true });
 }
 

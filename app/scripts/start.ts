@@ -8,6 +8,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Page } from "playwright-core";
 import { APP_ID } from "../src/shared/app-api.ts";
 
 /** The environment the app is started with. Behind by default: every check runs the app unseen, with no focus, Dock
@@ -93,6 +94,18 @@ export function runningApps(listing: string): FrontApp[] {
     const bundle = /bundle path="([^"]+)"/.exec(entry)?.[1];
     return id && bundle ? [{ id, bundle }] : [];
   });
+}
+
+/** Wait for the preview to report the seek to the timeline. The bar itself changes before the frame loads. */
+export async function seekTo(page: Page, seconds: number): Promise<void> {
+  await page.locator(".preview-bar").evaluate((bar: HTMLInputElement, value) => {
+    bar.value = String(value);
+    bar.dispatchEvent(new Event("input"));
+  }, seconds);
+  await page.waitForFunction((wanted) => {
+    const clock = document.querySelector<HTMLCanvasElement>(".preview-canvas")?.dataset.clock;
+    return Math.abs(Number(clock) - wanted) < 1e-6;
+  }, seconds, { timeout: 10_000 });
 }
 
 /** Electron's program in node_modules: looked up when asked, so scripts that don't need it run where it isn't

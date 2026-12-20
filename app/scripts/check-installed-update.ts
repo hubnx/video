@@ -16,10 +16,10 @@ import { createHash } from "node:crypto";
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { _electron as electron } from "playwright-core";
 import { words } from "../src/words.ts";
+import { holdFor, until } from "./check-waits.ts";
 import { INSTALLED_NAME, RELEASE_FILES, UPDATE_FILES } from "./release-files.ts";
 import { appFolder, electronEnvironment } from "./start.ts";
 
@@ -32,12 +32,6 @@ const newer = values.version;
 const target = process.platform === "win32" ? "win-x64" : "linux-x64";
 const PORT = 4167; // video's block (hubnx-apps docs/registry.md), as check-update.ts
 const data = path.resolve(appFolder, "..", "local", "update-check", "data");
-
-async function waitFor(what: string, seconds: number, done: () => boolean): Promise<void> {
-  for (const started = Date.now(); !done(); await sleep(1000)) {
-    if (Date.now() - started > seconds * 1000) throw new Error(`UPDATE_CHECK_TIMED_OUT: ${what}, after ${seconds} s`);
-  }
-}
 
 function powershell(command: string): string {
   return execFileSync("powershell", ["-NoProfile", "-Command", command], { encoding: "utf8" }).trim();
@@ -162,17 +156,17 @@ try {
   await restart.click().catch((error: unknown) => {
     if (!/closed|Target/i.test(String(error))) throw error;
   });
-  await waitFor("the older copy to quit", 120, olderQuit);
+  await until(olderQuit, { timeoutMs: 120_000, what: "the older copy quitting" });
 
   let placed: string;
   if (process.platform === "win32") {
     // The installer runs with --updated --force-run, puts the newer in the older's folder, then opens it.
     placed = program;
-    await waitFor(`${newer} installed`, 300, () => windowsVersion(program) === newer);
+    await until(() => windowsVersion(program) === newer, { timeoutMs: 300_000, what: `${newer} installed` });
   } else {
     // The newer AppImage takes the older's folder under its own release name (it carries a version), the older gone.
     placed = path.join(path.dirname(program), RELEASE_FILES[target](newer));
-    await waitFor(`${path.basename(placed)} in place`, 120, () => existsSync(placed));
+    await until(() => existsSync(placed), { timeoutMs: 120_000, what: `${path.basename(placed)} in place` });
     if (existsSync(program)) throw new Error(`UPDATE_LEFT_OLDER: ${program} is still there`);
     const sha512 = createHash("sha512").update(readFileSync(placed)).digest("base64");
     if (sha512 !== value("sha512")) throw new Error(`UPDATE_FILE_WRONG: ${placed} isn't the feed's ${value("path")}`);
@@ -184,8 +178,8 @@ try {
   const newerOpen = () => process.platform === "win32"
     ? appsOpen().some((app) => app.version === newer && app.pid !== olderPid && samePath(app.program, placed))
     : imageRunning(placed) && appsOpen().some((app) => app.version === newer);
-  await waitFor(`${newer} open`, 120, newerOpen);
-  await sleep(10_000); // still open: a second copy that loses the single-instance lock quits at once
+  await until(newerOpen, { timeoutMs: 120_000, what: `${newer} open` });
+  await holdFor(10_000, "A second copy that loses the single-instance lock quits at once.");
   if (!newerOpen()) throw new Error(`UPDATE_CLOSED_AFTER_RESTART: ${newer} opened, then quit`);
   result = { system: target, from: olderVersion, to: newer, noticeAfter, updatedIn: seconds(), rangeRequests: requests.filter((line) => line.endsWith(" 206")).length, passed: true };
 } catch (error) {
@@ -197,7 +191,10 @@ try {
   console.log(`UPDATE_CHECK_RESULT ${JSON.stringify(result)}`);
   // The older only while it's still the app: closing it later could end the installer it started (Windows ends a
   // program's whole tree), and on Linux would wait on its runtime until the newer quits.
-  if (!olderQuit()) await Promise.race([older.close().catch(() => undefined), sleep(15_000)]);
+  if (!olderQuit()) {
+    await Promise.race([older.waitForEvent("close", { timeout: 15_000 }), older.close()])
+      .catch((error: unknown) => console.log(`Closing the older copy: ${String(error)}`));
+  }
   for (const app of appsOpen()) {
     try {
       process.kill(app.pid);

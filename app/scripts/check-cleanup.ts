@@ -17,7 +17,8 @@ import path from "node:path";
 import { _electron as electron, type Page } from "playwright-core";
 import { words } from "../src/words.ts";
 import { cleanUpWithPauses } from "./cleanup-labels.ts";
-import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "./start.ts";
+import { settle } from "./check-waits.ts";
+import { appFolder, electronEnvironment, electronProgram, seekTo, watchFrontmost } from "./start.ts";
 
 const stillBehind = watchFrontmost();
 const local = path.resolve(appFolder, "..", "local");
@@ -28,19 +29,10 @@ const expect = (ok: boolean, what: string) => {
   if (!ok) failures.push(what);
 };
 
-async function seekTo(page: Page, seconds: number): Promise<void> {
-  await page.locator(".preview-bar").evaluate((bar: HTMLInputElement, value) => {
-    bar.value = String(value);
-    bar.dispatchEvent(new Event("input"));
-  }, seconds);
-  await page.waitForTimeout(300);
-}
-
 /** The clip's times the clock shows while playing until it passes `untilSeconds`, sampled at each screen refresh. Waits
  * on the clock's time, never on wall time: at background priority, as the checks run on the shared Mac, the sound
  * clock runs at a third to half its pace (2026-11-24), while a person's copy plays in real time. */
-async function playAndWatch(page: Page, untilSeconds: number): Promise<number[]> {
-  await page.getByRole("button", { name: words.preview.play, exact: true }).click();
+async function watchPlayback(page: Page, untilSeconds: number): Promise<number[]> {
   const times = await page.evaluate((until) => new Promise<number[]>((resolve) => {
     const canvas = document.querySelector<HTMLCanvasElement>(".preview-canvas")!;
     const seen: number[] = [];
@@ -84,7 +76,9 @@ try {
   expect(await page.getByRole("button", { name: words.cleanup.putBackAll }).isVisible(), "the button now offers to put them all back");
   const first = { from: Number(await pauses.first().getAttribute("data-from")), to: Number(await pauses.first().getAttribute("data-to")) };
   await seekTo(page, Math.max(0, first.from - 1));
-  const played = await playAndWatch(page, first.to + 0.5);
+  const play = page.getByRole("button", { name: words.preview.play, exact: true });
+  await play.click();
+  const played = await watchPlayback(page, first.to + 0.5);
   const inside = played.filter((time) => time > first.from + 0.05 && time < first.to - 0.05);
   expect(inside.length === 0 && played.some((time) => time >= first.to),
     `playing jumped the cut ${first.from.toFixed(2)}–${first.to.toFixed(2)} s (${inside.length} of ${played.length} refreshes inside it; played ${Math.min(...played).toFixed(2)}–${Math.max(...played).toFixed(2)} s)`);
@@ -112,6 +106,7 @@ try {
   expect(savedRelaxed !== savedNatural, `Relaxed leaves more of each pause (${savedNatural} → ${savedRelaxed})`);
 
   // S splits at the playhead, Delete takes out the piece under it.
+  await play.waitFor(); // Let the preview of the filler cut stop before seeking to a split.
   await seekTo(page, 20);
   await page.locator(".timeline-canvas").focus();
   await page.keyboard.press("s");
@@ -130,7 +125,7 @@ try {
     }, theme);
     for (const [name, width, height] of [["small", 400, 640], ["laptop", 1280, 800], ["wide", 1920, 1080]] as const) {
       await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setSize(size.width, size.height), { width, height });
-      await page.waitForTimeout(400);
+      await settle(); // Let the resized window repaint in this theme before the screenshot.
       await page.screenshot({ path: path.join(local, "screens", `5-cleanup-${name}-${theme}.png`) });
     }
   }
