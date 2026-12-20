@@ -69,6 +69,7 @@ export const words = {
     pause: (seconds: string) => `${seconds} s pause`,
     cutPause: "Cut this pause",
     putBack: "Cut. Click to put it back",
+    cutInDeletedPiece: "Part of a deleted piece. Undo or select words around it to put it back.",
     // Possible, not certain: the filler check found 70% of these are real (gate on day 1's numbers).
     cutFiller: "Possible um: click to cut it",
     cut: "Cut",

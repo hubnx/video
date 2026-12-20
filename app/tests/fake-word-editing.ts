@@ -3,6 +3,7 @@
  * runs from its first word's start to its last word's end, and every call is recorded. The real edges, merging and
  * refusals are the edit's own, tested with it (tests/word-cuts.test.ts).
  */
+import { canRestoreMark, restorableMarkPlaces } from "../src/edit/timeline.ts";
 import type { WordCutRefusal, WordEditing, WordState } from "../src/edit/word-editing.ts";
 import type { Stretch } from "../src/shared/cuts.ts";
 import type { Removed } from "../src/shared/project.ts";
@@ -47,7 +48,7 @@ export class FakeWordEditing implements WordEditing {
     if (!this.canCutWords) return "transcript-not-done";
     const [first, last] = [this.words[firstIndex], this.words[lastIndex]];
     if (!first || !last || lastIndex < firstIndex) return "nothing-selected";
-    this.removed.push({ start: first.start, end: last.end, reason: "deleted" });
+    this.removed.push({ start: first.start, end: last.end, reason: "words" });
     return null;
   }
 
@@ -63,13 +64,14 @@ export class FakeWordEditing implements WordEditing {
     this.removed = this.removed.filter((each) => !covering.includes(each));
   }
 
+  canPutBackStretch(stretch: Stretch): boolean {
+    return canRestoreMark(this.removed, stretch);
+  }
+
   putBackStretch(stretch: Stretch): void {
     this.calls.push("putBackStretch");
-    this.removed = this.removed.filter((each) => {
-      const overlaps = each.start < stretch.end && each.end > stretch.start;
-      if (!overlaps) return true;
-      return each.reason === "deleted" && (each.start < stretch.start || each.end > stretch.end);
-    });
+    const places = restorableMarkPlaces(this.removed, stretch);
+    this.removed = this.removed.filter((_, place) => !places.has(place));
   }
 
   private covers(time: number): boolean {

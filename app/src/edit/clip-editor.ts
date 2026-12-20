@@ -14,7 +14,7 @@ import { onPieces, placementAt, withPlacement, withoutStretch } from "../shorts/
 import { punchIns, type PunchIn } from "../shorts/smooth-cuts.ts";
 import { speakerTrack, type SpeakerPoint } from "../shorts/track.ts";
 import { History } from "./history.ts";
-import { deleteSegment, emptyEdit, joinedSegments, overlapping, remove, restore, segments, split } from "./timeline.ts";
+import { canRestoreMark, deleteSegment, emptyEdit, joinedSegments, overlapping, remove, restorableMarkPlaces, restore, segments, split } from "./timeline.ts";
 import type { WordCutRefusal, WordEditing, WordState } from "./word-editing.ts";
 
 /** The shortest piece a drag places: under it, a frame placed would snap back before anyone saw it held. */
@@ -182,14 +182,12 @@ export class ClipEditor implements WordEditing {
     this.changed();
   }
 
+  canPutBackStretch(stretch: Stretch): boolean {
+    return canRestoreMark(this.edit.removed, stretch);
+  }
+
   putBackStretch(stretch: Stretch): void {
-    const places = new Set<number>();
-    for (const place of overlapping(this.edit.removed, stretch)) {
-      const each = this.edit.removed[place]!;
-      // Clicking a struck pill or "um" never restores a whole timeline-deleted piece that happens to extend past it.
-      if (each.reason === "deleted" && (each.start < stretch.start || each.end > stretch.end)) continue;
-      places.add(place);
-    }
+    const places = restorableMarkPlaces(this.edit.removed, stretch);
     if (!places.size) return; // nothing put back: no empty undo step
     this.changeSegments((edit) => restore(edit, places));
     this.changed();

@@ -108,21 +108,32 @@ export function sentenceStep(cursor: WordCursor, layout: CursorLayout, direction
   return moveTo(cursor, to, { extend });
 }
 
+/** Where a Shift-extension starts when moving toward `towards`: the existing anchor, or the caret's word (from a pause
+ * pill moving backwards, the word just before the pill). */
+function extendAnchor(cursor: WordCursor, towards: number): number {
+  return cursor.anchor ?? (cursor.pause && towards < cursor.caret ? Math.max(0, cursor.caret - 1) : cursor.caret);
+}
+
 /** The caret to word `index` (a click, Home, End, a line up or down); with Shift, the selection reaches it. */
 export function moveTo(cursor: WordCursor, index: number, { extend }: Extend): WordCursor {
   if (!extend) return { caret: index, anchor: null, pause: null };
-  const anchor = cursor.anchor ?? (cursor.pause && index < cursor.caret ? Math.max(0, cursor.caret - 1) : cursor.caret);
-  return { caret: index, anchor, pause: null };
+  return { caret: index, anchor: extendAnchor(cursor, index), pause: null };
 }
 
 /** Shift-click on a pause pill drawn before word `pauseBefore`: extends the selection to the word on the far side of
  * the pill, so the pill itself lies inside the selected word range instead of toggling. */
 export function extendToPause(cursor: WordCursor, pauseBefore: number, wordCount: number): WordCursor {
   if (wordCount <= 0) return START;
-  const rawAnchor = cursor.anchor ?? (cursor.pause && pauseBefore < cursor.caret ? Math.max(0, cursor.caret - 1) : cursor.caret);
-  const anchor = Math.min(Math.max(0, rawAnchor), wordCount - 1);
+  const anchor = Math.min(Math.max(0, extendAnchor(cursor, pauseBefore)), wordCount - 1);
   const target = anchor >= pauseBefore ? Math.max(0, pauseBefore - 1) : Math.min(wordCount - 1, pauseBefore);
   return { caret: target, anchor, pause: null };
+}
+
+/** Whether a pause pill drawn before word `pauseBefore` lies inside `range`: between two selected words, or before
+ * word 0 when word 0 is selected (there's no word before it, and cutting word 0 takes the quiet before it). */
+export function pauseSelected(pauseBefore: number, range: WordRange | null): boolean {
+  if (!range) return false;
+  return pauseBefore === 0 ? range.first === 0 : pauseBefore > range.first && pauseBefore <= range.last;
 }
 
 /** Whether a click on a pause pill or possible "um" should toggle it: the first click does; the second of a

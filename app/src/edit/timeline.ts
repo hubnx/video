@@ -6,7 +6,7 @@
  * Time inside a segment is the clip's own; time on the timeline is the sum of the segments before. Pure: the tests
  * check every edit without a window. Several clips and tracks come with release 1.3.
  */
-import type { Stretch } from "../shared/cuts.ts";
+import { isCoveredBy, mergedStretches, type Stretch } from "../shared/cuts.ts";
 import { segmentsOf, type Edit, type Removed, type Segment } from "../shared/project.ts";
 import type { Flicks } from "../shared/time.ts";
 
@@ -81,6 +81,27 @@ export function restore(edit: Edit, places: ReadonlySet<number>): void {
   // Spliced in place, last first so the places still hold, and only those: a new list, even an equal one, would count
   // as a change to undo.
   for (let place = edit.removed.length - 1; place >= 0; place--) if (places.has(place)) edit.removed.splice(place, 1);
+}
+
+/** Places in `removed` that clicking a struck pause pill or "um" may put back: every overlapping cut except a
+ * timeline-deleted piece whose bounds aren't the mark's own. */
+export function restorableMarkPlaces(removed: readonly Removed[], stretch: Stretch): Set<number> {
+  const places = new Set<number>();
+  for (const place of overlapping(removed, stretch)) {
+    const each = removed[place]!;
+    if (each.reason === "deleted" && (each.start !== stretch.start || each.end !== stretch.end)) continue;
+    places.add(place);
+  }
+  return places;
+}
+
+/** Whether clicking a struck mark at `stretch` can actually put it back, without a protected timeline deletion still
+ * covering it. */
+export function canRestoreMark(removed: readonly Removed[], stretch: Stretch): boolean {
+  const places = restorableMarkPlaces(removed, stretch);
+  if (!places.size) return false;
+  const keptDeleted = removed.filter((each, place) => !places.has(place) && each.reason === "deleted");
+  return !isCoveredBy(mergedStretches(keptDeleted), stretch);
 }
 
 /** Splits at a moment of the clip; a split where one already is changes nothing. */

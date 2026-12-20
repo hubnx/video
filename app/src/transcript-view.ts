@@ -19,7 +19,7 @@ import { flicksOf, secondsOf, type Flicks } from "./shared/time.ts";
 import type { Word } from "./shared/transcript.ts";
 import { findPhrase, matchFrom, phraseIndex, type Match, type PhraseIndex } from "./transcript-find.ts";
 import { changedIndexes, endsSentence, pausesByWord, sameStretches, sharedWords, startsParagraph, wordStartingAt } from "./transcript-layout.ts";
-import { clearSelection, countStates, extendToPause, holdingOf, moveTo, rebase, samePlace, select, selectAll, selectedRange, sentenceStep, shouldToggleMark, START, step, withPauseDrawn,
+import { clearSelection, countStates, extendToPause, holdingOf, moveTo, pauseSelected, rebase, samePlace, select, selectAll, selectedRange, sentenceStep, shouldToggleMark, START, step, withPauseDrawn,
   type CursorLayout, type Direction, type WordCursor, type WordRange } from "./transcript-selection.ts";
 import { words as wordsShown } from "./words.ts";
 
@@ -63,6 +63,7 @@ interface Pill {
   space: Text;
   before: number;
   covered: boolean;
+  canPutBack: boolean;
   selected: boolean;
 }
 
@@ -112,6 +113,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   let pillsBefore = new Map<number, Pill[]>();
   let drawnFillers: readonly FillerCut[] | null = null;
   let fillerAt = new Map<number, FillerCut>();
+  let fillerCanPutBack = new Map<number, boolean>();
   let drawnCuts: readonly Stretch[] = [];
   let cursor: WordCursor = START;
   let caretElement: HTMLElement | null = null;
@@ -165,7 +167,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     if (kept < drawnWords.length) {
       cursor = rebase(cursor, drawnWords, words);
       list.replaceChildren();
-      [spans, states, pills, pillsBefore, fillerAt] = [[], [], [], new Map(), new Map()];
+      [spans, states, pills, pillsBefore, fillerAt, fillerCanPutBack] = [[], [], [], new Map(), new Map(), new Map()];
       [lastParagraph, caretElement, drawnRange, sentRange, lit] = [null, null, null, null, null];
       appendWords(words, 0);
     } else appendWords(words, kept);
@@ -192,7 +194,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
           dataset: { from: String(secondsOf(cut.start)), to: String(secondsOf(cut.end)) }, attributes: { role: "option", "aria-selected": "false" } });
         const space = document.createTextNode(" ");
         spans[index]!.before(pill, space);
-        placed.push({ cut, element: pill, space, before: index, covered: false, selected: false });
+        placed.push({ cut, element: pill, space, before: index, covered: false, canPutBack: false, selected: false });
       }
       pills.push(...placed);
       pillsBefore.set(index, placed);
@@ -203,6 +205,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   const drawFillers = () => {
     const before = [...fillerAt.keys()];
     fillerAt = new Map();
+    fillerCanPutBack = new Map();
     drawnFillers = marks.fillers;
     for (const filler of marks.fillers) {
       const index = wordStartingAt(drawnWords, filler.word.start);
@@ -211,16 +214,22 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     for (const index of [...before, ...fillerAt.keys()]) decorateWord(index);
   };
 
+  /** The stretch a struck "um" puts back: its own proposed cut when covered, else the word's own span so a timeline
+   * deletion covering the word's midpoint still goes through the deletion guard. */
+  const fillerStretch = (filler: FillerCut): Stretch => (editing.isCovered(filler.cut) ? filler.cut : filler.word);
+
   /** A word's look from its state: struck through when cut; a possible "um" says what a click does. */
   const decorateWord = (index: number) => {
     const span = spans[index];
     if (!span) return;
     const cut = states[index] === "cut";
-    const filler = fillerAt.has(index);
+    const filler = fillerAt.get(index);
     span.classList.toggle("removed", cut);
-    span.classList.toggle("filler", filler);
-    if (filler) span.title = cut ? shown.putBack : shown.cutFiller;
-    else span.removeAttribute("title");
+    span.classList.toggle("filler", filler !== undefined);
+    if (filler) {
+      const canPutBack = cut && (fillerCanPutBack.get(index) ?? editing.canPutBackStretch(fillerStretch(filler)));
+      span.title = !cut ? shown.cutFiller : canPutBack ? shown.putBack : shown.cutInDeletedPiece;
+    } else span.removeAttribute("title");
     // Its "Cut" tag on hover (styles.css › .word.filler), while there's something to cut.
     if (filler && !cut) span.dataset.action = shown.cut;
     else delete span.dataset.action;
@@ -229,7 +238,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
 
   const decoratePill = (pill: Pill) => {
     pill.element.classList.toggle("cut", pill.covered);
-    pill.element.title = pill.covered ? shown.putBack : shown.cutPause;
+    pill.element.title = !pill.covered ? shown.cutPause : pill.canPutBack ? shown.putBack : shown.cutInDeletedPiece;
     if (pill.element === caretElement) pill.element.setAttribute("aria-label", shown.option(pill.element.textContent ?? "", pill.covered ? "cut" : "kept"));
   };
 
@@ -238,13 +247,22 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     drawnCuts = editing.cuts;
     const next = [...editing.wordStates()];
     for (const [index, filler] of fillerAt) if (next[index] === "kept" && editing.isCovered(filler.cut)) next[index] = "cut";
-    const changed = changedIndexes(states, next);
+    const changed = new Set(changedIndexes(states, next));
     states = next;
+    for (const [index, filler] of fillerAt) {
+      const canPutBack = states[index] === "cut" && editing.canPutBackStretch(fillerStretch(filler));
+      if (canPutBack !== fillerCanPutBack.get(index)) {
+        fillerCanPutBack.set(index, canPutBack);
+        changed.add(index);
+      }
+    }
     for (const index of changed) decorateWord(index);
     for (const pill of pills) {
       const covered = editing.isCovered(pill.cut);
-      if (covered === pill.covered) continue;
+      const canPutBack = covered && editing.canPutBackStretch(pill.cut);
+      if (covered === pill.covered && canPutBack === pill.canPutBack) continue;
       pill.covered = covered;
+      pill.canPutBack = canPutBack;
       decoratePill(pill);
     }
   };
@@ -296,7 +314,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     if (range) for (let index = range.first; index <= range.last; index++) if (!drawnRange || index < drawnRange.first || index > drawnRange.last) spans[index]?.setAttribute("aria-selected", "true");
     drawnRange = range;
     for (const pill of pills) {
-      const selected = range !== null && pill.before > range.first && pill.before <= range.last;
+      const selected = pauseSelected(pill.before, range);
       if (selected === pill.selected) continue;
       pill.selected = selected;
       pill.element.setAttribute("aria-selected", String(selected));
@@ -384,12 +402,14 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   const toggleMark = (mark: Mark) => {
     editAndSay(() => {
       if (mark.kind === "pause") {
-        if (mark.pill.covered) editing.putBackStretch(mark.pill.cut);
-        else host.cutMark(mark.pill.cut);
+        if (mark.pill.covered) {
+          if (mark.pill.canPutBack) editing.putBackStretch(mark.pill.cut);
+        } else host.cutMark(mark.pill.cut);
       } else if (states[mark.index] === "kept") host.cutMark(mark.filler.cut);
-      // An "um" cut with the words around it, not by its own cut: those words' cut comes back.
-      else if (editing.isCovered(mark.filler.cut)) editing.putBackStretch(mark.filler.cut);
-      else editing.putBack(mark.index, mark.index);
+      else {
+        const stretch = fillerStretch(mark.filler);
+        if (editing.canPutBackStretch(stretch)) editing.putBackStretch(stretch);
+      }
     });
   };
 

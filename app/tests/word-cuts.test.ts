@@ -15,22 +15,11 @@ import { secondsSaved, type Stretch } from "../src/shared/cuts.ts";
 import { FACE_STEP_SECONDS, SPEAKER_FINDERS, type Box, type ClipFaces } from "../src/shared/faces.ts";
 import { DEFAULT_CHOICES, migrate, PROJECT_FORMAT, PROJECT_VERSION, tracksFromSegments, type Edit, type Project, type Removed } from "../src/shared/project.ts";
 import { flicksOf, secondsOf, type Flicks } from "../src/shared/time.ts";
-import type { SoundMap, Word } from "../src/shared/transcript.ts";
+import type { Word } from "../src/shared/transcript.ts";
+import { soundOf, word } from "./helpers/sound.ts";
 
-const word = (text: string, start: number, end: number): Word => ({ text, start: flicksOf(start), end: flicksOf(end) });
 const stretch = (start: number, end: number): Stretch => ({ start: flicksOf(start), end: flicksOf(end) });
 const seconds = (each: Stretch) => [secondsOf(each.start), secondsOf(each.end)];
-
-/** A sound map `length` seconds long: speech (-20 dB) in every 20 ms window whose middle is inside a word, quiet (-50 dB)
- * between, and a quieter dip (-80 dB) in the window holding each of `dips`. The voice detector hears the words. */
-function soundOf(words: readonly Word[], length: number, dips: number[] = []): SoundMap {
-  const levels = Float32Array.from({ length: Math.round(length * 50) }, (_, index) => {
-    const middle = flicksOf((index + 0.5) / 50);
-    return words.some((each) => each.start <= middle && middle < each.end) ? -20 : -50;
-  });
-  for (const dip of dips) levels[Math.floor(dip * 50)] = -80;
-  return { levels, voice: words.map(({ start, end }) => ({ start, end })) };
-}
 
 function editorOf(words: Word[], length: number, dips: number[] = []): ClipEditor {
   const made = new ClipEditor("c", flicksOf(length), null);
