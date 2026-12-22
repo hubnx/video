@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { captionLines, captionText, SHORTS_CAPTIONS, SUBTITLES, type Word } from "../src/shared/transcript.ts";
-import { flicksOf } from "../src/shared/time.ts";
+import { flicksOf, secondsOf, type Flicks } from "../src/shared/time.ts";
 
 /** Words said one after another, `gap` seconds apart, each lasting `length`. */
 function said(text: string, from = 0, length = 0.3, gap = 0.05): Word[] {
@@ -32,12 +32,14 @@ describe("cutting words into captions", () => {
     expect(captionLines(words).map((caption) => caption.words.length)).toEqual([3, 2]);
   });
 
-  it("shows a word that starts at the same moment as the next one with it, whatever would part them: alone it has no time", () => {
-    const [yes, ...rest] = said("Yes. That's the first idea.");
-    const words = [{ ...yes!, start: rest[0]!.start, end: rest[0]!.start }, ...rest];
+  it("shows words said at the same moment as the next one with it, whatever would part them: alone they have no time", () => {
+    const [that, ...rest] = said("That's the first idea.", 1);
+    // Each with a start of its own, a flick after the last, as the editor gives them.
+    const at = (flicks: number) => (that!.start + flicks) as Flicks;
+    const words = [{ text: "Yes.", start: at(0), end: at(0) }, { text: "No.", start: at(1), end: at(1) }, { ...that!, start: at(2) }, ...rest];
     for (const shape of [SUBTITLES, SHORTS_CAPTIONS, { ...SHORTS_CAPTIONS, wordsPerCaption: 1 }, { ...SHORTS_CAPTIONS, charactersPerLine: 3 }]) {
       const captions = captionLines(words, shape);
-      expect(captions.every((caption) => caption.end > caption.start)).toBe(true);
+      expect(captions.every((caption) => secondsOf((caption.end - caption.start) as Flicks) > 0.1)).toBe(true);
       expect(captions.flatMap((caption) => caption.words)).toEqual(words);
     }
   });

@@ -56,12 +56,17 @@ export const SUBTITLES: CaptionShape = { charactersPerLine: 42, lines: 2, longes
  * people come to CapCut and Opus Clip for (docs/design/1.1-shorts.md). */
 export const SHORTS_CAPTIONS: CaptionShape = { charactersPerLine: 18, lines: 1, longestSeconds: 2.5, pauseSeconds: 0.35, wordsPerCaption: 3 };
 
+/** A caption shorter than this can fall between two frames and never show. Words said at the same moment as the next one
+ * have no time of their own (clip-editor.ts › withOwnStarts), so they share that one's caption. */
+const SHORTEST_SECONDS = 0.05;
+
 /** The words cut into captions, in order, each word in exactly one. */
 export function captionLines(words: readonly Word[], shape: CaptionShape = SUBTITLES): CaptionLine[] {
   const captions: CaptionLine[] = [];
   const room = shape.charactersPerLine * shape.lines;
   let current: Word[] = [];
   let characters = 0;
+  const lasts = () => current.length > 0 && (current.at(-1)!.end - current[0]!.start) / FLICKS_PER_SECOND >= SHORTEST_SECONDS;
   const close = () => {
     if (!current.length) return;
     captions.push({ words: current, start: current[0]!.start, end: current.at(-1)!.end });
@@ -74,12 +79,10 @@ export function captionLines(words: readonly Word[], shape: CaptionShape = SUBTI
     const tooLong = current.length > 0 && (word.end - current[0]!.start) / FLICKS_PER_SECOND > shape.longestSeconds;
     const paused = last !== undefined && (word.start - last.end) / FLICKS_PER_SECOND >= shape.pauseSeconds;
     const full = shape.wordsPerCaption !== undefined && current.length >= shape.wordsPerCaption;
-    if (last && last.end > current[0]!.start && (characters + added > room || tooLong || paused || full)) close();
+    if (lasts() && (characters + added > room || tooLong || paused || full)) close();
     current.push(word);
     characters += (characters ? 1 : 0) + word.text.length;
-    // A sentence's end ends its caption, unless its words have no time of their own, the next one starting at the same
-    // moment: alone they'd never show.
-    if (/[.!?…]["”’)]?$/.test(word.text) && word.end > current[0]!.start) close();
+    if (/[.!?…]["”’)]?$/.test(word.text) && lasts()) close(); // a sentence's end ends its caption
   }
   close();
   return captions;
