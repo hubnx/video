@@ -6,7 +6,7 @@
  * clip by timestamp, so a phone's varying frame rate lands on the steady one without drift.
  */
 import { ALL_FORMATS, canEncodeVideo, CanvasSource, Input, Mp4OutputFormat, Output, Quality, StreamTarget, UrlSource, VideoSampleSink, type VideoSample } from "mediabunny";
-import { EXPORT_CODECS, exportBitrate, type ExportCodec, type ExportSize } from "./presets.ts";
+import { EXPORT_CODECS, RECOMMENDED_BITRATE, exportBitrate, segmentsInRange, type BitrateChoice, type ExportCodec, type ExportSize } from "./presets.ts";
 import { captionAt, drawCaption, type CaptionLook, type CaptionStyle } from "../preview/captions.ts";
 import { Compositor, type QuarterTurns } from "../preview/compositor.ts";
 import type { ViewAt } from "../preview/player.ts";
@@ -14,7 +14,6 @@ import type { Stretch } from "../shared/cuts.ts";
 import type { Segment } from "../shared/project.ts";
 import { flicksOf, secondsOf } from "../shared/time.ts";
 import type { CaptionLine } from "../shared/transcript.ts";
-import { segmentsInRange } from "./presets.ts";
 
 export interface ExportPicture {
   address: string; // media:// of the file the picture comes from: the original, or its edit copy
@@ -175,6 +174,7 @@ export interface VideoProbeTarget {
   height: number;
   frameRate: number;
   size: ExportSize;
+  bitrateChoice?: BitrateChoice;
 }
 
 /** The video codecs this computer can export at these settings: the first codec in EXPORT_CODECS (H.264) always, plus
@@ -186,7 +186,7 @@ export async function availableVideoCodecs(
   const [fallback, ...optional] = EXPORT_CODECS;
   const available: ExportCodec[] = [fallback];
   for (const codec of optional) {
-    const bitrate = exportBitrate(options.size, options.frameRate, codec);
+    const bitrate = exportBitrate(options.size, options.frameRate, codec, options.bitrateChoice);
     if (await canExportCodec(codec, { width: options.width, height: options.height, frameRate: options.frameRate, bitrate }, check)) {
       available.push(codec);
     }
@@ -199,8 +199,9 @@ export function shouldShowCodecChoice(codecs: readonly ExportCodec[]): boolean {
   return codecs.length > 1;
 }
 
-/** The export dialog's file type through its size changes. The person's choice is kept, and H.264 stands in at a size that
- * can't take it. While a new size is asked about, `probing` holds Export; an older question's answer is dropped. */
+/** The export dialog's file type through its changes of size and bitrate. The person's choice is kept, and H.264 stands in
+ * at settings that can't take it. While new ones are asked about, `probing` holds Export; an older question's answer is
+ * dropped. */
 export function codecChoice(
   onChange: () => void,
   probe: (target: VideoProbeTarget) => Promise<readonly ExportCodec[]> = availableVideoCodecs,
@@ -238,7 +239,9 @@ export function codecChoice(
       probing = false;
     },
     update(target: VideoProbeTarget) {
-      const key = `${target.width}x${target.height}@${target.size}@${target.frameRate}`;
+      const bitrate = target.bitrateChoice ?? RECOMMENDED_BITRATE;
+      const bitrateKey = bitrate.kind === "custom" ? `custom-${bitrate.kbps}` : bitrate.kind;
+      const key = `${target.width}x${target.height}@${target.size}@${target.frameRate}@${bitrateKey}`;
       if (key === targetKey) return;
       targetKey = key;
       const check = ++probeId;

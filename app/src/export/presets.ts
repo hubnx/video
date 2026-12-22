@@ -17,6 +17,9 @@ export type ExportCodec = (typeof EXPORT_CODECS)[number];
 const MEGABITS: Record<ExportSize, number> = { "720p": 5, "1080p": 8, "4K": 40 };
 /** HEVC holds roughly the same quality at 60% of H.264's bitrate, so its files are actually smaller. */
 const CODEC_BITRATE_SHARE: Record<ExportCodec, number> = { avc: 1, hevc: 0.6 };
+const BITRATE_SCALE = { recommended: 1, lower: 0.75, higher: 1.25 };
+export type BitrateChoice = { kind: keyof typeof BITRATE_SCALE } | { kind: "custom"; kbps: number };
+export const RECOMMENDED_BITRATE = { kind: "recommended" } as const;
 
 /** The sizes a clip can be exported at: those its shorter side reaches (720p always, for a smaller clip). */
 export function sizesFor(width: number, height: number): ExportSize[] {
@@ -33,8 +36,19 @@ export function exportDimensions(width: number, height: number, size: ExportSize
   return { width: even(width), height: even(height) };
 }
 
-export function exportBitrate(size: ExportSize, frameRate: number, codec: ExportCodec = "avc"): number {
-  return Math.round(MEGABITS[size] * (frameRate > 31 ? 1.5 : 1) * CODEC_BITRATE_SHARE[codec] * 1_000_000);
+/** Target bits per second. A custom rate already accounts for the chosen codec and frame rate. */
+export function exportBitrate(
+  size: ExportSize,
+  frameRate: number,
+  codec: ExportCodec = "avc",
+  choice: BitrateChoice = RECOMMENDED_BITRATE,
+): number {
+  if (choice.kind === "custom") {
+    if (!Number.isSafeInteger(choice.kbps) || choice.kbps <= 0) throw new Error("EXPORT_INVALID_BITRATE");
+    return choice.kbps * 1_000;
+  }
+  const recommended = MEGABITS[size] * (frameRate > 31 ? 1.5 : 1) * CODEC_BITRATE_SHARE[codec] * 1_000_000;
+  return Math.round(recommended * BITRATE_SCALE[choice.kind]);
 }
 
 /** A short's size: YouTube Shorts, TikTok and Reels all ask for 1080 × 1920. A smaller clip's window is enlarged to it,
@@ -126,6 +140,7 @@ export interface ExportSettingsOptions {
   size: ExportSize;
   shorts: boolean;
   codec?: ExportCodec;
+  bitrateChoice?: BitrateChoice;
 }
 
 /** Resolves the export choices into the stretches, file extension, and video and audio encoder settings. */
@@ -133,12 +148,14 @@ export function buildExportSettings(options: ExportSettingsOptions): ExportSetti
   const segments = options.scope === "range" && options.range !== null
     ? segmentsInRange(options.segments, options.range)
     : options.segments.map((segment) => ({ ...segment }));
-  const codec = options.codec ?? "avc";
-  const video: ExportVideoSettings | null = options.kind === "video"
-    ? options.shorts
-      ? { ...SHORTS_DIMENSIONS, frameRate: options.frameRate, bitrate: exportBitrate("1080p", options.frameRate, codec), codec }
-      : { ...exportDimensions(options.width, options.height, options.size), frameRate: options.frameRate, bitrate: exportBitrate(options.size, options.frameRate, codec), codec }
-    : null;
+  let video: ExportVideoSettings | null = null;
+  if (options.kind === "video") {
+    const { codec = "avc", frameRate, shorts } = options;
+    const size = shorts ? "1080p" : options.size;
+    const dimensions = shorts ? SHORTS_DIMENSIONS : exportDimensions(options.width, options.height, size);
+    const bitrate = exportBitrate(size, frameRate, codec, options.bitrateChoice);
+    video = { ...dimensions, frameRate, bitrate, codec };
+  }
   const audio: ExportAudioSettings = options.kind === "audio-wav"
     ? { codec: "pcm_s16le", sampleRate: AUDIO_EXPORT_SAMPLE_RATE, channels: AUDIO_EXPORT_CHANNELS }
     : { codec: "aac", bitrate: AUDIO_AAC_BITRATE, sampleRate: AUDIO_EXPORT_SAMPLE_RATE, channels: AUDIO_EXPORT_CHANNELS };
