@@ -397,7 +397,7 @@ describe("project version 4", () => {
     expect(opened.format).toBe(PROJECT_FORMAT);
     expect(opened.clips).toEqual(old.clips);
     expect(opened.choices).toEqual(old.choices);
-    expect(opened.edit).toEqual({ ...edit, tracks: tracksFromSegments([]), wordFixes: [] });
+    expect(opened.edit).toEqual({ ...edit, tracks: tracksFromSegments([]), wordFixes: [], markers: [], inOut: null });
   });
 
   it("saves a project with words cut and opens it again the same, and the save check accepts the new reason", async () => {

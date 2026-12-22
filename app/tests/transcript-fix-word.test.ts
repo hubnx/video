@@ -149,7 +149,7 @@ describe("saved word corrections", () => {
       const tracks = tracksFromSegments([]);
       if (version >= 5) tracks[0]!.locked = true;
       const edit = { removed: [], splits, ...(version >= 2 && { zoomChanges: [] }), ...(version >= 3 && { framePlacements: [] }),
-        ...(version >= 5 && { tracks }) };
+        ...(version >= 5 && { tracks }), ...(version >= 6 && { wordFixes: [] }) };
       const project = { format: PROJECT_FORMAT, version, clips: [], edit, choices: version === 1 ? originalChoices : DEFAULT_CHOICES };
       expect(migrate(project)).toEqual({ ...project, version: PROJECT_VERSION, edit: { ...emptyEdit(), splits, tracks, wordFixes: [] }, choices: DEFAULT_CHOICES });
     }

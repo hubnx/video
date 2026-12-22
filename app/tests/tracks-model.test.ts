@@ -109,7 +109,7 @@ describe("track helpers", () => {
 
 describe("migration from versions 1, 2, 3, and 4 to the current version", () => {
   it("opens versions 1–4 as the current version without losing clips, choices, or edit fields", () => {
-    expect(PROJECT_VERSION).toBe(6);
+    expect(PROJECT_VERSION).toBe(7);
     const clip = sampleClip(20);
     const removed: Removed[] = [{ start: s(2), end: s(4), reason: "silence" }];
     const splits: Flicks[] = [s(10)];
@@ -129,7 +129,7 @@ describe("migration from versions 1, 2, 3, and 4 to the current version", () => 
       format: PROJECT_FORMAT,
       version: PROJECT_VERSION,
       clips: [clip],
-      edit: { removed, splits, zoomChanges: [], framePlacements: [], tracks: expectedTracks, wordFixes: [] },
+      edit: { removed, splits, zoomChanges: [], framePlacements: [], tracks: expectedTracks, wordFixes: [], markers: [], inOut: null },
       choices: { spacing: "tight", captionStyle: "subtitles", hideFillersInCaptions: false, cleanVoice: true, shorts: false, smoothCuts: false },
     });
 
@@ -145,7 +145,7 @@ describe("migration from versions 1, 2, 3, and 4 to the current version", () => 
       format: PROJECT_FORMAT,
       version: PROJECT_VERSION,
       clips: [clip],
-      edit: { removed, splits, zoomChanges, framePlacements: [], tracks: expectedTracks, wordFixes: [] },
+      edit: { removed, splits, zoomChanges, framePlacements: [], tracks: expectedTracks, wordFixes: [], markers: [], inOut: null },
       choices: v2.choices,
     });
 
@@ -161,7 +161,7 @@ describe("migration from versions 1, 2, 3, and 4 to the current version", () => 
       format: PROJECT_FORMAT,
       version: PROJECT_VERSION,
       clips: [clip],
-      edit: { removed, splits, zoomChanges, framePlacements, tracks: expectedTracks, wordFixes: [] },
+      edit: { removed, splits, zoomChanges, framePlacements, tracks: expectedTracks, wordFixes: [], markers: [], inOut: null },
       choices: v3.choices,
     });
 
@@ -178,7 +178,8 @@ describe("migration from versions 1, 2, 3, and 4 to the current version", () => 
       format: PROJECT_FORMAT,
       version: PROJECT_VERSION,
       clips: [clip],
-      edit: { removed: v4Removed, splits, zoomChanges, framePlacements, wordFixes: [], tracks: tracksFromSegments(segments({ removed: v4Removed, splits }, clip.id, s(20))) },
+      edit: { removed: v4Removed, splits, zoomChanges, framePlacements, wordFixes: [], markers: [], inOut: null,
+        tracks: tracksFromSegments(segments({ removed: v4Removed, splits }, clip.id, s(20))) },
       choices: v4.choices,
     });
     expect(isEdit(fromV4.edit)).toBe(true);
@@ -447,7 +448,7 @@ describe("IPC save validation (isEdit)", () => {
   });
 
   it("rejects missing or non-array tracks and malformed track fields", () => {
-    const withoutTracks: Record<string, unknown> = { wordFixes: [], removed: [], splits: [], zoomChanges: [], framePlacements: [] };
+    const { tracks, ...withoutTracks } = emptyEdit();
     expect(isEdit(withoutTracks)).toBe(false);
     expect(isEdit(withTracks(null))).toBe(false);
     expect(isEdit(withTracks("v1"))).toBe(false);

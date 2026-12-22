@@ -2,7 +2,8 @@
  * What the window sends to be saved is checked before it's written: the window is never trusted to send a well-formed
  * project, and a malformed one saved would be a project that won't open.
  */
-import { clipEnd, REMOVED_REASONS, TRACK_KINDS, type Choices, type Edit, type Track, type TrackClip, type TrackKind, type WordFix } from "../src/shared/project.ts";
+import { clipEnd, REMOVED_REASONS, TRACK_KINDS, type Choices, type Edit, type Marker,
+  type Track, type TrackClip, type TrackKind, type WordFix } from "../src/shared/project.ts";
 
 const REASONS = new Set<string>(REMOVED_REASONS);
 const KINDS = new Set<string>(TRACK_KINDS);
@@ -47,6 +48,11 @@ function isWordFix(value: unknown): value is WordFix {
     && isNonEmptyString(fix.text) && fix.text === fix.text.trim();
 }
 
+function isMarker(value: unknown): value is Marker {
+  const marker = value as Partial<Marker> | null;
+  return typeof marker === "object" && marker !== null && isNonEmptyString(marker.id) && isTime(marker.at) && typeof marker.name === "string";
+}
+
 /** Loops every index rather than `.every`, which skips holes in a sparse array (kept by structured clone and saved as `null`). */
 function isListOf(value: unknown, valid: (item: unknown) => boolean): boolean {
   if (!Array.isArray(value)) return false;
@@ -54,6 +60,17 @@ function isListOf(value: unknown, valid: (item: unknown) => boolean): boolean {
     if (!Object.hasOwn(value, index) || !valid(value[index])) return false;
   }
   return true;
+}
+
+export function isMarkerList(value: unknown): value is Marker[] {
+  const ids = new Set<string>();
+  let previousTime = 0;
+  return isListOf(value, (marker) => {
+    if (!isMarker(marker) || marker.at < previousTime || ids.has(marker.id)) return false;
+    ids.add(marker.id);
+    previousTime = marker.at;
+    return true;
+  });
 }
 
 export function isEdit(value: unknown): value is Edit {
@@ -65,7 +82,9 @@ export function isEdit(value: unknown): value is Edit {
       && (change.kind === "removed" || (change.kind === "shortened" && isTime(change.start) && isTime(change.end) && change.start < change.end)))
     && Array.isArray(edit.framePlacements) && edit.framePlacements.every((placed) => isTime(placed?.from) && isTime(placed.to)
       && placed.from < placed.to && typeof placed.centre === "number" && placed.centre >= 0 && placed.centre <= 1)
-    && isListOf(edit.tracks, isTrack) && isListOf(edit.wordFixes, isWordFix);
+    && isListOf(edit.tracks, isTrack) && isListOf(edit.wordFixes, isWordFix)
+    && isMarkerList(edit.markers)
+    && (edit.inOut === null || (isTime(edit.inOut?.in) && isTime(edit.inOut.out) && edit.inOut.in < edit.inOut.out));
 }
 
 export function isChoices(value: unknown): value is Choices {

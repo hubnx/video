@@ -7,7 +7,7 @@ import type { ClipFacts } from "./media.ts";
 import { flicksOf, type Flicks } from "./time.ts";
 
 export const PROJECT_FORMAT = "hubnx-video-project";
-export const PROJECT_VERSION = 6;
+export const PROJECT_VERSION = 7;
 
 /** A stretch of a clip on the timeline: from `from` to `to` in the clip's own time (src/edit/timeline.ts edits them). */
 export interface Segment {
@@ -83,9 +83,21 @@ export interface WordFix {
   text: string;
 }
 
+export interface Marker {
+  id: string;
+  at: Flicks;
+  name: string;
+}
+
+export interface InOutRange {
+  in: Flicks;
+  out: Flicks;
+}
+
 /** The edit (src/edit/timeline.ts): what's taken out of the clip, where it was split, the person's changes to the
- * punch-ins (version 2), the frames they placed by hand (version 3), the timeline's tracks (version 5), and word corrections
- * (version 6). Taken-out stretches may overlap (a word cut over a silence cut): ClipEditor.cuts merges them. */
+ * punch-ins (version 2), the frames they placed by hand (version 3), the timeline's tracks (version 5), word corrections
+ * (version 6), and markers and an optional in–out range (version 7). Taken-out stretches may overlap (a word cut over
+ * a silence cut): ClipEditor.cuts merges them. */
 export interface Edit {
   removed: Removed[];
   splits: Flicks[];
@@ -93,6 +105,8 @@ export interface Edit {
   framePlacements: FramePlacement[];
   tracks: Track[];
   wordFixes: WordFix[];
+  markers: Marker[];
+  inOut: InOutRange | null;
 }
 
 export function clipDuration(clip: Pick<TrackClip, "sourceIn" | "sourceOut">): Flicks {
@@ -204,6 +218,7 @@ const STEPS: Record<number, (project: Record<string, unknown>) => Record<string,
     return { ...project, version: 5, edit: { ...(project.edit as object), tracks: tracksFromSegments(parts) } };
   },
   5: (project) => ({ ...project, version: 6, edit: { ...(project.edit as object), wordFixes: [] } }),
+  6: (project) => ({ ...project, version: 7, edit: { ...(project.edit as object), markers: [], inOut: null } }),
 };
 
 /** A saved project, any version, as the current version; refuses what isn't a project, or one from a newer release. */

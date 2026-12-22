@@ -8,6 +8,7 @@
 import { open, readFile, rename } from "node:fs/promises";
 import { migrate, type Project } from "../src/shared/project.ts";
 import { errorName, logError } from "./app-log.ts";
+import { isMarkerList } from "./project-check.ts";
 
 export async function saveProject(file: string, project: Project): Promise<void> {
   const writing = `${file}.writing`;
@@ -28,7 +29,9 @@ export async function saveProject(file: string, project: Project): Promise<void>
 export async function openProject(file: string): Promise<Project | null> {
   for (const candidate of [file, `${file}.previous`]) {
     try {
-      return migrate(JSON.parse(await readFile(candidate, "utf8")));
+      const project = migrate(JSON.parse(await readFile(candidate, "utf8")));
+      if (!isMarkerList(project.edit.markers)) throw new Error("PROJECT_INVALID_MARKERS");
+      return project;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
       // A newer release's project must not be overwritten by this one: refuse it loudly, never fall back.

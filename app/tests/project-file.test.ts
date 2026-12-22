@@ -7,6 +7,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { isEdit } from "../electron/project-check.ts";
 import { Autosave, openProject, saveProject } from "../electron/project-file.ts";
 import { DEFAULT_CHOICES, PROJECT_FORMAT, PROJECT_VERSION, type Project } from "../src/shared/project.ts";
 import { emptyEdit, split } from "../src/edit/timeline.ts";
@@ -33,6 +34,28 @@ it("saves and opens a project as it was", async () => {
   await saveProject(file, project(10));
   expect(await openProject(file)).toEqual(project(10));
   expect(existsSync(`${file}.writing`)).toBe(false);
+});
+
+const middle = { id: "b", at: flicksOf(3), name: "Verse" };
+const end = { id: "c", at: flicksOf(7), name: "Credits" };
+
+it.each([
+  { problem: "markers at 7 s then 3 s", markers: [end, middle] },
+  { problem: "a repeated marker id", markers: [{ ...end, at: flicksOf(0) }, middle, end] },
+])("refuses $problem on save and reopen", async ({ markers }) => {
+  const saved = project(10);
+  saved.edit.markers = markers;
+  await writeFile(file, JSON.stringify(saved));
+  expect(await openProject(file)).toBeNull();
+  expect(isEdit(saved.edit)).toBe(false);
+});
+
+it("preserves ordered markers with distinct ids, including ties", async () => {
+  const saved = project(10);
+  saved.edit.markers = [middle, { ...middle, id: "a", name: "Music" }, end];
+  expect(isEdit(saved.edit)).toBe(true);
+  await saveProject(file, saved);
+  expect(await openProject(file)).toEqual(saved);
 });
 
 it("keeps the last save, and opens it when the file is unreadable", async () => {
