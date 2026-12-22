@@ -71,11 +71,11 @@ Every source is linked, with its date or "read 2026-11-17". The session's web-se
 | `app/electron/paths.ts`, `linux-data-folder.ts`, `settings.ts`, `app-log.ts`, `feedback*.ts` | Data folders, settings saved one after another, logs with event names, failure reports | As is |
 | `app/src/lyric-video-encode.ts` | Canvas → WebCodecs H.264 → Mediabunny MP4, with AAC checked first | The export's first draft. Swap `BufferTarget` for `StreamTarget` (section 3) |
 | `app/src/waveform.ts`, `song-audio.ts`, `drawn-text.ts`, `words.ts` | Loudness bars, decoding, text drawn on a canvas, every visible word in one file | Peaks at several zoom levels; caption text |
-| `app/scripts/start.ts`, `check-app.ts`, `screens.ts`, `check-package.ts`, `check-update.ts` | Starting Electron without `ELECTRON_RUN_AS_NODE`; checks hidden from the owner's screen; Playwright driving the app; screenshots at four sizes in both themes | As is |
+| `app/scripts/start.ts`, `check-app.ts`, `screens.ts`, `check-package.ts`, `check-update.ts` | Starting Electron without `ELECTRON_RUN_AS_NODE`; checks that never take the screen; Playwright driving the app; screenshots at four sizes in both themes | As is |
 | `app/scripts/webcodecs-probe/`, `.github/workflows/webcodecs-probe.yml`, `linux-packages.yml`, `windows-store.yml` | The encoder probe on GitHub's Ubuntu and Windows; the Linux and Windows package checks | Extend the probe to 4K, HEVC and decoding |
 | `app/vite.config.ts` › `lameAsItsOwnFile` | A build that fails if a separately licensed file gets bundled | Same guard idea for anything LGPL |
 
-Songbrew's traps carry over (`music/CLAUDE.md` › Traps):
+Songbrew's traps carry over:
 - VS Code's terminal sets `ELECTRON_RUN_AS_NODE`.
 - pnpm needs `allowBuilds` for Electron's install script.
 - An app started from a script counts as part of the terminal, and Squirrel then asks for an admin password.
@@ -191,7 +191,7 @@ Songbrew's traps carry over (`music/CLAUDE.md` › Traps):
 - None of these publishes a patent statement that we found. Whether any holds pool licences: *unverified*.
 - Every Electron app already ships H.264 and AAC decoders, because Electron builds with `proprietary_codecs = true` ([all.gn](https://github.com/electron/electron/blob/main/build/args/all.gn)). Songbrew does too.
 
-**Decided** (the owner's rule: research the expert question and decide it; no money involved):
+**Decided:**
 - Mac and Windows export only through the system's encoders, whose maker carries the pool licence. That an app calling the OS encoder is covered this way is the common reading, *unverified*.
 - x264 and ffmpeg's AAC ship as fallbacks and for proxies and edit copies. That is the open-source norm.
 - No x265 and no fdk-aac.
@@ -312,7 +312,7 @@ Songbrew's traps carry over (`music/CLAUDE.md` › Traps):
 
 | Machine | What it can prove | Limits |
 |---|---|---|
-| This Mac: 2019 Mac Pro, Intel, Radeon Pro 580X, T2 chip ([Apple](https://support.apple.com/en-us/103265)) | Real GPU, VideoToolbox, WebGL2, 4K playback and export speed, the signed and notarized package | Intel only. HEVC 10-bit in hardware here: *unverified* (`chrome://media-internals` names the decoder). Run checks with `taskpolicy -b`, wait while the 1-minute load is over 32, keep the owner's screen untouched (Songbrew's hidden mode) |
+| An Intel Mac Pro of 2019: Radeon Pro 580X, T2 chip ([Apple](https://support.apple.com/en-us/103265)) | Real GPU, VideoToolbox, WebGL2, 4K playback and export speed, the signed and notarized package | Intel only. HEVC 10-bit in hardware here: *unverified* (`chrome://media-internals` names the decoder). Run checks with `taskpolicy -b`, never taking the screen (Songbrew's hidden mode) |
 | GitHub `ubuntu-24.04`, `windows-latest`, `macos-15` (arm64, 3 cores, 7 GB), `macos-15-intel` | Packages install and start; software decode and encode; every correctness check below | No GPU on any of them ([runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)). Pin `ubuntu-24.04`: `ubuntu-latest` moves to 26.04 ([#13518](https://github.com/actions/runner-images/issues/13518)). WebGL needs `--enable-unsafe-swiftshader` or `--use-angle=swiftshader` since Chrome 139 ([chromestatus](https://chromestatus.com/feature/5166674414927872)). Electron's own Intel macOS VMs have "no Metal-capable GPU" and pass `--disable-gpu` ([electron#53994](https://github.com/electron/electron/pull/53994)). VideoToolbox inside the Mac VMs: *unverified* |
 | Minutes | Public repos are free. Our repo stays private until launch: the Free plan includes $12 a month, and a macOS minute costs $0.062 ([billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)) | Start workflows by hand, as Songbrew does. Build ffmpeg once per version |
 | Modal's free monthly credit (Linux with an NVIDIA card) | NVENC export, Linux playback with a GPU (Songbrew already uses it) | Within the free credit only. NVENC on Modal's cards: *unverified* |

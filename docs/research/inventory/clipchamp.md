@@ -83,7 +83,7 @@ support.microsoft.com/en-us/clipchamp/feature-comparison-between-clipchamp-for-w
 
 | Clipchamp | Free? | Ours | Verdict |
 |---|---|---|---|
-| Core editing: trim, crop, combine, fade, speed control | yes | trim and split; the frame dragged in a short; no combine, fade or speed | missing: combine, fade, speed (ranked at the Monday pass) |
+| Core editing: trim, crop, combine, fade, speed control | yes | trim and split; the frame dragged in a short; no combine, fade or speed | missing: combine, fade, speed (ranked in `docs/plan.md` › *Direction*) |
 | Brand kit (colours, fonts, logos) | 365 | none | left out: not our first user's job |
 | Brand kit shared | no plan | none | left out |
 | Templates gallery | yes | none | missing: caption looks first (gaps › caption looks) |

@@ -1,7 +1,7 @@
 # Descript desktop editor (Mac and Windows): every control against ours
 
 Research for hubnx Video's first user (someone who talks to a camera: YouTubers, tutorial and course makers, podcasters
-who film; `docs/product.md`), read 2026-12-11. It builds on [ai-editors.md](../ai-editors.md) (Descript's prices, credits
+who film; `docs/plan.md` › *Who it's for*), read 2026-12-11. It builds on [ai-editors.md](../ai-editors.md) (Descript's prices, credits
 and Trustpilot counts of 2026-11-17) and doesn't repeat them. [edit-by-transcript.md](edit-by-transcript.md) holds
 Descript's transcript-editing rows beside six other rivals; **D1 to D14 mean the same pages there**, and §2.4 here adds
 only what that file lacks. Its "ours today" column is from commit `1598795`, **before 1.2 shipped (2026-12-03)**, so where
@@ -723,7 +723,7 @@ From our code and plan; none of these appears in any Descript source read.
 
 | What | Where |
 |---|---|
-| Nothing uploaded, no account, and the window can't reach the web (CSP; every web request refused and logged) | `words.ts › start.privacy`, `CLAUDE.md` › Traps |
+| Nothing uploaded, no account, and the window can't reach the web (CSP; every web request refused and logged) | `words.ts › start.privacy`, `electron/main.ts` |
 | Free 4K, no watermark, nothing metered, no prompt to upgrade | `plan.md` › The promise |
 | Works offline after the models are fetched once | `plan.md` › Private |
 | Silences found, shown and proposed on the strip with *Tight / Natural / Relaxed*; a one-press **Put all the silences back** | `cleanup-panel.ts` |
@@ -733,11 +733,11 @@ From our code and plan; none of these appears in any Descript source read.
 | A 9:16 short that keeps the speaker in frame on the computer, a frame you drag that holds until the next cut | `docs/design/1.1-shorts.md` |
 | Every export at YouTube's loudness (−14 LUFS), sound checked in step with the picture | 1.2.1 |
 | *See exactly what's sent* in the feedback dialog; a counts-once check-in whose body is shown | `feedback-view.ts`, `check-in.ts` |
-| Open source (AGPL-3.0) | `CLAUDE.md` |
+| Open source (AGPL-3.0) | `LICENSE` |
 
 ## 5. Own-voice features: Overdub, Regenerate, AI Speech, AI voices
 
-Facts only, read 2026-12-11. The owner's idea is in `docs/plan.md` › *Not ranked until the inventory*: a voice-over and a
+Facts only, read 2026-12-11. The idea is in `docs/plan.md` › *The major gaps, ranked*: a voice-over and a
 misspoken word fixed in the person's own voice, reusing the local own-voice engine built in January under three gates
 (code and weights both shippable, a likeness test, only the person's own voice recorded live and never uploaded; never
 anyone else's voice). **Nothing is built before then.** Terms (D30, D31): in 2023 Descript renamed things: *Overdub*
@@ -834,7 +834,7 @@ tables, not by hand.
 12; 1.8 (music, transitions) 6; 1.4 (two people) 5; 1.6 (translation) 5; 1.3 (long video to clips) 4; 1.7 (background
 removal) 3; 1.9 (online models) 3; **not ranked until the inventory** (recording, your own voice, eye contact, text to
 speech) 29; **not planned 122**. Most of the 122 are keys, effects, layer and project controls that don't serve the first
-user's four jobs (`docs/product.md`), or are search, sorting and options on features we have (find options, the action
+user's four jobs (`docs/plan.md`), or are search, sorting and options on features we have (find options, the action
 bar). The ranked list below picks the ones that do.
 
 **Plan column, 457 rows**: **All** 365 (no plan or credit mark in any source); **Credits** 54 (the help page says the
@@ -961,4 +961,4 @@ No sign-in, so nothing behind a login. I did not retry any refused site with a d
 |---|---|---|---|
 | **What it adds** | Opens in Chrome, Edge, Opera or Firefox with the same editor; **Open in desktop app** in the menu; YouTube publishing is web-only (D35, D23) | none for editing: "no editing on tablets or mobile browsers" (D35) | The **Screen Recorder** (menu bar or taskbar, ⌘⇧2, Launch at login) and **Quick Share**; **Reload** (⇧⌘R) (D24, D15) |
 | **What it lacks** | Descript says editing needs a fast connection (50 Mbps down, 10 up) (D35) | A phone app, if any, was not read | A window that works without the cloud: none, since the desktop app edits cloud projects ("Descript doesn't support offline editing") |
-| **For our user** | Our own web version is *not ranked* (`plan.md` › Not ranked until the inventory) | A phone app is G12 (`product.md`), later | Where our first user's four jobs sit; ours is a desktop app that needs no connection |
+| **For our user** | Our own web version is *not ranked* (`plan.md` › Not ranked until the inventory) | A phone app is G12 (`plan.md`), later | Where our first user's four jobs sit; ours is a desktop app that needs no connection |
