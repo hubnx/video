@@ -5,8 +5,8 @@
  * part is played through as the view plays it, against a stand-in for the edit.
  */
 import { describe, expect, it } from "vitest";
-import { controlKeeps, findCommand, onMac, timelineDeleteTarget, transcriptCommand, windowCommand, type KeyPress, type TranscriptCommand, type TranscriptState,
-  type WindowState } from "../src/key-routing.ts";
+import { controlKeeps, findCommand, onMac, timelineDeleteTarget, transcriptCommand, windowCommand, type Focused, type KeyPress, type TranscriptCommand,
+  type TranscriptState, type WindowState } from "../src/key-routing.ts";
 import { holdingOf, moveTo, selectAll, selectedRange, singleWord, START, type CursorLayout, type WordCursor } from "../src/transcript-selection.ts";
 import { FakeWordEditing, wordsOf } from "./fake-word-editing.ts";
 
@@ -157,6 +157,11 @@ describe("the transcript's other keys", () => {
     expect(windowCommand(press("z", { control: true, shift: true }), anywhere)).toBe("redo");
   });
 
+  it("lets full screen, a marker and the in and out marks go on too, ⌘F still finding", () => {
+    for (const key of ["f", "m", "i", "o", "F", "M", "I", "O"]) expect(transcriptCommand(press(key), { ...none, holding: "kept" }, true)).toBeNull();
+    expect(transcriptCommand(press("f", { meta: true }), none, true)).toEqual({ kind: "find" });
+  });
+
   it("does nothing when a letter is typed: typing never cuts, corrects or plays", () => {
     for (const key of ["a", "b", "1", "."]) expect(transcriptCommand(press(key), { ...none, holding: "kept" }, true)).toEqual({ kind: "nothing" });
   });
@@ -184,13 +189,34 @@ describe("the transcript's other keys", () => {
 });
 
 describe("a focused control's own keys", () => {
-  it("are all of a text box's, a checkbox's Space, and none on the position bar", () => {
-    for (const key of [" ", "s", "j", "k", "l", "Delete"]) {
-      expect(controlKeeps("text", key)).toBe(true);
-      expect(controlKeeps("textarea", key)).toBe(true);
-      expect(controlKeeps("checkbox", key)).toBe(key === " ");
-      expect(controlKeeps("range", key)).toBe(false);
-      expect(controlKeeps(null, key)).toBe(false);
+  const keys = [" ", "s", "j", "k", "l", "Delete", "Backspace"];
+  const on = (control: string | null, how: Partial<Focused> = {}): Focused => ({ control, byTab: false, apart: false, ...how });
+
+  it("are all of a text box's and a list's, a checkbox's Space, and none on the position bar", () => {
+    for (const byTab of [false, true]) {
+      for (const key of keys) {
+        for (const type of ["text", "textarea", "select-one"]) expect(controlKeeps(on(type, { byTab }), key)).toBe(true);
+        expect(controlKeeps(on("checkbox", { byTab }), key)).toBe(key === " ");
+        expect(controlKeeps(on("range", { byTab }), key)).toBe(false);
+        expect(controlKeeps(on(null, { byTab }), key)).toBe(false);
+      }
     }
+  });
+
+  it("are a button's Space when Tab reached it, and none after a click, so Space plays", () => {
+    for (const key of keys) {
+      expect(controlKeeps(on("button", { byTab: true }), key)).toBe(key === " ");
+      expect(controlKeeps(on("button"), key)).toBe(false);
+    }
+  });
+
+  it("keep Delete off the timeline among tabs, on a divider and in the settings, however they were reached", () => {
+    for (const control of ["button", "checkbox", "range", null]) {
+      for (const byTab of [false, true]) {
+        for (const key of ["Delete", "Backspace"]) expect(controlKeeps(on(control, { byTab, apart: true }), key)).toBe(true);
+        for (const key of ["s", "j", "k", "l"]) expect(controlKeeps(on(control, { byTab, apart: true }), key)).toBe(false);
+      }
+    }
+    expect(controlKeeps(on("button", { apart: true }), " ")).toBe(false);
   });
 });

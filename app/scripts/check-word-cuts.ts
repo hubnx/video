@@ -5,7 +5,8 @@
  *   - Delete cutting only those words, never a timeline piece, even held; Put back from the bar and with Enter;
  *   - a double-click selecting one word; Correct and C editing it, Find seeing the correction and undo restoring the
  *     heard word;
- *   - L and K playing and stopping from the words, and Space right after a click on the position bar;
+ *   - L and K playing and stopping from the words, and Space right after a click on the position bar or a button, which
+ *     Space presses instead once Tab has reached it;
  *   - ⌘F finding a phrase, Enter selecting it, Esc then Delete cutting it; undo and redo;
  *   - after each step, the transcript's states: the words struck, the bar's buttons, what a screen reader is told;
  *   - the export's length equal to the preview's (the timeline's `data-length`), within 0.1 s;
@@ -269,6 +270,20 @@ try {
     expect(Math.abs((await editSeconds(page)) - quarter) < 0.01, `S right after a move of the bar split there (${(await editSeconds(page)).toFixed(2)} s left, ${quarter.toFixed(2)} s expected)`);
     for (let undone = 0; undone < 2; undone++) await page.keyboard.press("ControlOrMeta+z");
     expect(Math.abs((await editSeconds(page)) - lengthBefore) < 0.001, "two undos bring it all back");
+    // After a click on a button Space plays, as anywhere; once Tab has reached it, Space presses it. Redo has the split and
+    // the deletion to bring back, one at a time.
+    const redo = page.getByRole("button", { name: words.cleanup.redo, exact: true });
+    await redo.click();
+    await page.keyboard.press("Space");
+    expect((await playButtonSays(page, words.preview.pause)) && Math.abs((await editSeconds(page)) - lengthBefore) < 0.001, "Space plays after a click on Redo, redoing no more");
+    await page.keyboard.press("Space");
+    expect(await playButtonSays(page, words.preview.play), "and Space stops it");
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Space");
+    expect(Math.abs((await editSeconds(page)) - quarter) < 0.01 && (await playButtonSays(page, words.preview.play)), "with Redo reached by Tab, Space pressed it and played nothing");
+    for (let undone = 0; undone < 2; undone++) await page.keyboard.press("ControlOrMeta+z");
+    expect(Math.abs((await editSeconds(page)) - lengthBefore) < 0.001, "and two undos take that back");
     await page.locator(".transcript-words").focus();
     await page.keyboard.press("Escape");
     // A press on the timeline drops the transcript's selection, so the next Delete is plainly the timeline's.

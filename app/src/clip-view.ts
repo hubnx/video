@@ -17,7 +17,7 @@ import { logProblem } from "./problems.ts";
 import { cleanupPanel } from "./cleanup-panel.ts";
 import { ClipEditor } from "./edit/clip-editor.ts";
 import { joinedSegments } from "./edit/timeline.ts";
-import { controlKeeps, keyPress, windowCommand, type WindowCommand } from "./key-routing.ts";
+import { controlKeeps, keyPress, windowCommand, type Focused, type WindowCommand } from "./key-routing.ts";
 import { CAPTION_STYLES, captionShape, type CaptionLook } from "./preview/captions.ts";
 import { frameDrag } from "./shorts/frame-drag.ts";
 import { framing, windowCentre, type FramingFacts } from "./shorts/framing.ts";
@@ -251,9 +251,13 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
     "shuttle-stop": () => preview?.shuttle("k"),
     "shuttle-forward": () => preview?.shuttle("l"),
   };
+  // Whether Tab or a press of the mouse was the last to say where the focus goes. `:focus-visible` can't tell: the key being
+  // handled has by then made it true of a button that was clicked as well (tried in Chromium 156, 2026-12-22).
+  let byTab = false;
+  window.addEventListener("pointerdown", () => { byTab = false; }, true);
+  window.addEventListener("keydown", (event) => { if (event.key === "Tab") byTab = true; }, true);
   window.addEventListener("keydown", (event) => {
-    const control = (event.target as Element).closest<HTMLInputElement | HTMLTextAreaElement>("input, textarea");
-    const command = windowCommand(keyPress(event), { handled: event.defaultPrevented, typing: controlKeeps(control?.type ?? null, event.key),
+    const command = windowCommand(keyPress(event), { handled: event.defaultPrevented, typing: controlKeeps(focused(event.target as Element, byTab), event.key),
       dialogOpen: document.querySelector("dialog[open]") !== null, previewReady: preview !== null });
     if (!command) return;
     event.preventDefault();
@@ -376,6 +380,13 @@ async function plan(clip: Clip): Promise<boolean> {
   }
   await window.video.planClip(clip.id, decodes);
   return decodes;
+}
+
+/** Where the focus is, as the key rules ask it (key-routing.ts › controlKeeps). */
+function focused(target: Element, byTab: boolean): Focused {
+  const typed = target.closest<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select");
+  const pressed = target.closest("button, summary, [role=tab], [role=separator]");
+  return { control: typed?.type ?? (pressed && "button"), byTab, apart: target.closest("[role=tablist], [role=separator], .inspector") !== null };
 }
 
 function stateWords(progress: JobProgress): string {

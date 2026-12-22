@@ -141,7 +141,7 @@ try {
   const estimate = await voiceTime.innerText();
   expect(seconds !== null && estimate === `(${words.cleanup.voiceTime(seconds)})`, `the switch says how long it would take ("${estimate}")`);
   await page.getByRole("checkbox", { name: words.cleanup.cleanVoice }).check();
-  const ready = page.locator(".cleanup [role=status]").filter({ hasText: /Background noise removed|couldn't be cleaned/ });
+  const ready = page.locator(".cleanup-voice-status").filter({ hasText: /Background noise removed|couldn't be cleaned/ });
   await ready.waitFor({ timeout: 10 * 60_000 });
   const voiceSaid = await ready.innerText();
   const made = existsSync(path.join(local, "app-data", "clips", clipId, "clean-voice.wav"));

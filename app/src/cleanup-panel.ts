@@ -25,7 +25,7 @@ export function cleanupPanel(editor: ClipEditor, search: () => SearchState): { e
   const redo = element("button", { type: "button", textContent: words.cleanup.redo, onclick: () => editor.redo() });
   // Voice clean-up as one switch (docs/plan.md › Release 1), off by default: it takes its time (Choices › cleanVoice).
   const cleanVoice = element("input", { type: "checkbox", onchange: () => editor.setCleanVoice(cleanVoice.checked) });
-  const voiceStatus = element("span", { className: "cleanup-voice", attributes: { role: "status" } });
+  const voiceStatus = element("span", { className: "cleanup-voice cleanup-voice-status", attributes: { role: "status" } });
   const voiceTime = element("span", { className: "cleanup-voice-time" });
   // Smooth jump cuts (docs/design/1.1-shorts.md), off by default: usable once the speaker's face has been looked for.
   const smoothCuts = element("input", { type: "checkbox", onchange: () => editor.setSmoothCuts(smoothCuts.checked) });
