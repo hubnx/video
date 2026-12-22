@@ -15,7 +15,7 @@ export interface Disk {
 /** The first "<base> edited<extension>", "<base> edited 2<extension>"… in `folder` whose export and captions file are both free. */
 export function freeName(folder: string, base: string, disk: Disk, extension = ".mp4"): string {
   for (let number = 1; ; number++) {
-    const file = path.join(folder, `${base} edited${number === 1 ? "" : ` ${number}`}${extension}`);
+    const file = numbered(path.join(folder, `${base} edited${extension}`), number);
     if (!disk.exists(file) && !disk.exists(captionsFileOf(file))) return file;
   }
 }
@@ -57,14 +57,8 @@ export function captionsFileOf(video: string): string {
   return video.replace(/\.[^./\\]+$/, "") + ".srt";
 }
 
-/** Where an export's captions file goes: beside the video, under its name. The save dialog asks before it replaces a
- * video, never about captions, so a file already there goes only with a video that's replaced; otherwise it could be the
- * person's own, and the new captions take " 2", " 3" and on. */
-export function captionsPlace(video: string, replacingVideo: boolean, disk: Pick<Disk, "exists">): string {
-  const beside = captionsFileOf(video);
-  if (replacingVideo) return beside;
-  for (let number = 1; ; number++) {
-    const file = number === 1 ? beside : `${beside.slice(0, -".srt".length)} ${number}.srt`;
-    if (!disk.exists(file)) return file;
-  }
+/** A name to try when `file`'s is taken: its own for 1, then "talk 2.mp4", "talk 3.mp4" and on. */
+export function numbered(file: string, number: number): string {
+  const extension = path.extname(file);
+  return number === 1 ? file : `${file.slice(0, file.length - extension.length)} ${number}${extension}`;
 }

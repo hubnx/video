@@ -1,7 +1,7 @@
 /** Where an export goes (electron/export-destination.ts): beside the original, never over it or an earlier export. */
 import path from "node:path";
 import { expect, it } from "vitest";
-import { captionsFileOf, captionsPlace, destinationFromChoice, suggestedDestination, type Disk } from "../electron/export-destination.ts";
+import { captionsFileOf, destinationFromChoice, numbered, suggestedDestination, type Disk } from "../electron/export-destination.ts";
 
 const disk = (existing: string[], readOnly: string[] = []): Disk => ({
   exists: (file) => existing.includes(file),
@@ -39,9 +39,7 @@ it("puts the captions file beside the video", () => {
   expect(captionsFileOf(path.join(clips, "talk edited.mp4"))).toBe(path.join(clips, "talk edited.srt"));
 });
 
-it("gives the captions file the video's name, or the next free one when a file there isn't the replaced video's", () => {
-  const [video, own, second] = ["talk.mp4", "talk.srt", "talk 2.srt"].map((name) => path.join(clips, name)) as [string, string, string];
-  expect(captionsPlace(video, false, disk([]))).toBe(own);
-  expect(captionsPlace(video, false, disk([own, second]))).toBe(path.join(clips, "talk 3.srt"));
-  expect(captionsPlace(video, true, disk([video, own]))).toBe(own);
+it("numbers a taken name before its extension", () => {
+  const names = [1, 2, 3].map((number) => numbered(path.join(clips, "talk v1.2.srt"), number));
+  expect(names).toEqual(["talk v1.2.srt", "talk v1.2 2.srt", "talk v1.2 3.srt"].map((name) => path.join(clips, name)));
 });

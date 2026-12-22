@@ -5,7 +5,7 @@ import { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, shell, type
 import { accessSync, constants, existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { APP_NAME, CHANNELS, draftRefusal, releaseNotesUrl, WEBSITE_PAGES, type AboutFacts, type ExportDestination, type ExportSound, type FeedbackDraft, type MenuCommand, type OpenResult, type WebsitePage } from "../src/shared/app-api.ts";
+import { APP_NAME, CHANNELS, draftRefusal, releaseNotesUrl, WEBSITE_PAGES, type AboutFacts, type ExportDestination, type Exported, type ExportSound, type FeedbackDraft, type MenuCommand, type OpenResult, type WebsitePage } from "../src/shared/app-api.ts";
 import { facesFrom } from "../src/shared/faces.ts";
 import type { Clip, ClipFacts, JobKind, VoiceProgress } from "../src/shared/media.ts";
 import { PROJECT_FORMAT, PROJECT_VERSION } from "../src/shared/project.ts";
@@ -274,8 +274,9 @@ async function start(): Promise<void> {
     void cleanVoiceOf(id);
   });
   // Exports: a destination comes only from here (the suggestion or the save dialog), never from the window (exports.ts).
+  // Each is kept with whether the save dialog asked about a file already there: the person's yes to replacing it.
   const exports = new Exports(paths.ffmpeg);
-  const destinations = new Set<string>();
+  const destinations = new Map<string, boolean>();
   const disk: Disk = {
     exists: existsSync,
     writable: (folder) => {
@@ -287,8 +288,8 @@ async function start(): Promise<void> {
       }
     },
   };
-  const destinationOf = (file: string): ExportDestination => {
-    destinations.add(file);
+  const destinationOf = (file: string, replacing = false): ExportDestination => {
+    destinations.set(file, replacing);
     return { path: file, folderName: path.basename(path.dirname(file)), fileName: path.basename(file) };
   };
   ipcMain.handle(CHANNELS.exportDestination, (_event, clipId: unknown) => {
@@ -303,11 +304,13 @@ async function start(): Promise<void> {
       filters: [{ name: "MP4 video", extensions: ["mp4"] }], properties: ["showOverwriteConfirmation"] };
     const choice = await (window ? dialog.showSaveDialog(window, options) : dialog.showSaveDialog(options));
     if (choice.canceled || !choice.filePath) return null;
-    return destinationOf(destinationFromChoice(choice.filePath, clips.original(clipId), disk, process.platform));
+    const file = destinationFromChoice(choice.filePath, clips.original(clipId), disk, process.platform);
+    return destinationOf(file, file === choice.filePath && existsSync(file)); // the dialog asked only about the name it gave
   });
   ipcMain.handle(CHANNELS.beginExport, (_event, destination: unknown) => {
-    if (typeof destination !== "string" || !destinations.has(destination)) throw new Error("not a destination this process gave");
-    return exports.begin(destination);
+    const replacing = typeof destination === "string" ? destinations.get(destination) : undefined;
+    if (typeof destination !== "string" || replacing === undefined) throw new Error("not a destination this process gave");
+    return exports.begin(destination, replacing);
   });
   ipcMain.handle(CHANNELS.writeExport, (_event, id: unknown, position: unknown, data: unknown) => {
     if (typeof id !== "number" || typeof position !== "number" || !(data instanceof Uint8Array)) throw new Error("not a piece of an export");
@@ -320,13 +323,13 @@ async function start(): Promise<void> {
       || typeof plan.cleanVoice !== "boolean" || (captions !== null && typeof captions !== "string")) throw new Error("not an export to finish");
     const cleanVoice = clips.stored(clipId, "clean-voice.wav");
     const source = facts.get(clipId)?.audio == null ? null : plan.cleanVoice && existsSync(cleanVoice) ? cleanVoice : clips.original(clipId);
-    const destination = await exports.finish(id, { stretches: plan.stretches, source }, durationSeconds, captions,
+    const { video, captionsUnsaved } = await exports.finish(id, { stretches: plan.stretches, source }, durationSeconds, captions,
       (fraction) => {
         if (!event.sender.isDestroyed()) event.sender.send(CHANNELS.exportProgress, [id, fraction]);
       });
     // Counted for the day-7 check-in, on this computer only until a yes sends it (check-in.ts).
     saveSettings(withExport(settings, new Date())).catch((error: unknown) => logError("settings_unsaved", errorName(error)));
-    return destination;
+    return { ...destinationOf(video), captionsUnsaved } satisfies Exported;
   });
   ipcMain.handle(CHANNELS.cancelExport, (_event, id: unknown) => {
     if (typeof id === "number") return exports.cancel(id);

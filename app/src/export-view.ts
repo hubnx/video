@@ -15,7 +15,7 @@ import { captionShape, type CaptionLook } from "./preview/captions.ts";
 import { clockTime } from "./preview-view.ts";
 import { framing } from "./shorts/framing.ts";
 import { srt } from "./export/srt.ts";
-import type { ExportDestination } from "./shared/app-api.ts";
+import type { ExportDestination, Exported } from "./shared/app-api.ts";
 import { uprightSize, type Clip } from "./shared/media.ts";
 import { steadyRate } from "./shared/frame-rate.ts";
 import { secondsOf } from "./shared/time.ts";
@@ -134,7 +134,7 @@ export function exportView(clip: Clip, editor: ClipEditor,
 
   // One export at a time, each with its own stop switch and number, so nothing of one run can reach another's.
   let running: AbortController | null = null;
-  let exported: ExportDestination | null = null; // the last finished export, for Show in folder
+  let exported: Exported | null = null; // the last finished export, for Show in folder
 
   cancel.addEventListener("click", () => {
     if (running) {
@@ -215,7 +215,7 @@ export function exportView(clip: Clip, editor: ClipEditor,
         if (progressId === id) say(words.export.sound, fraction, [0.9, 1]);
       });
       try {
-        await window.video.finishExport(id, clip.id, {
+        exported = await window.video.finishExport(id, clip.id, {
           stretches: segments.map((segment) => ({ from: secondsOf(segment.from), to: secondsOf(segment.to) })),
           cleanVoice,
         }, segments.reduce((sum, segment) => sum + secondsOf(segment.to) - secondsOf(segment.from), 0),
@@ -224,8 +224,7 @@ export function exportView(clip: Clip, editor: ClipEditor,
         stopListening();
       }
       // Done: the one thing left is to find the file, so Show in folder is the main button and the choices stay away.
-      exported = target;
-      status.textContent = words.export.done(target.fileName);
+      status.textContent = [words.export.done(exported.fileName), ...(exported.captionsUnsaved ? [words.export.captionsUnsaved] : [])].join(" ");
       cancel.textContent = words.export.close;
       show.hidden = false;
       void offerCheckIn(checkIn);

@@ -124,6 +124,8 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   /** A press on an option, until it's let go: a drag once it reaches another word. `detail` holds the click count so
    * the second click of a double-click on a pill or possible "um" doesn't toggle it back. */
   let press: { option: Option; dragged: boolean; detail: number } | null = null;
+  /** The word the input corrects, as shown when it opened: the caret can be on another by the time it's saved. */
+  let correcting: Word | null = null;
   /** Why the last cut was refused, said in the bar until the selection changes. */
   let refusal: string | null = null;
   // Find's: the words as plain text (built once per transcript), what's typed, its matches and the one shown.
@@ -165,8 +167,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
    * again, the caret and selection carried over by time. */
   const drawWords = (words: readonly Word[]) => {
     const kept = sharedWords(drawnWords, words);
-    // A finished transcript can replace the word under an open input.
-    if (!correction.hidden && kept <= cursor.caret) list.focus({ preventScroll: true });
+    if (!correction.hidden && placeOfCorrected(words) < 0) closeCorrection(); // a finished transcript can replace its word
     // Keep the spans (including the playing word) for corrections that leave paragraph breaks in place.
     const sameTimes = kept < drawnWords.length && sameStretches(drawnWords, words);
     const changed = sameTimes ? changedIndexes(drawnWords, words) : [];
@@ -366,9 +367,13 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     if (speak) announceSelection();
   };
 
+  const placeOfCorrected = (words: readonly Word[]) => words.findIndex((word) => word.start === correcting?.start && word.text === correcting.text);
+  const fixWord = () => editing.fixWord(placeOfCorrected(drawnWords), correction.value);
+
   // The input sits over the word, outside the listbox so typing keeps its own keys and focus.
   const correct = () => {
-    correction.value = drawnWords[cursor.caret]!.text;
+    correcting = drawnWords[cursor.caret]!;
+    correction.value = correcting.text;
     correction.setCustomValidity("");
     correction.hidden = false;
     correction.scrollIntoView({ block: "nearest" });
@@ -376,13 +381,25 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     correction.select();
   };
 
-  correction.addEventListener("blur", () => (correction.hidden = true));
+  const closeCorrection = () => {
+    correction.hidden = true;
+    list.focus({ preventScroll: true });
+  };
+
+  // Left for something else in the window, it keeps what was typed, as Enter does. When it's the window that's left, to
+  // look up how a name is spelled, it stays as it is.
+  correction.addEventListener("blur", () => {
+    if (correction.hidden || document.activeElement === correction) return;
+    correction.hidden = true;
+    fixWord(); // one left empty changes nothing
+    render();
+  });
   correction.addEventListener("input", () => correction.setCustomValidity(""));
   correction.addEventListener("keydown", (event) => {
     if (event.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
     event.preventDefault();
     if (event.key === "Enter") {
-      const refused = editing.fixWord(cursor.caret, correction.value);
+      const refused = fixWord();
       if (refused) {
         correction.setCustomValidity(shown.fixRefusals[refused]);
         correction.reportValidity();
@@ -390,7 +407,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
       }
       render();
     }
-    list.focus({ preventScroll: true });
+    closeCorrection();
   });
 
   // Cutting and putting back, each said to a screen reader.

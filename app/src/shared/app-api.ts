@@ -171,6 +171,12 @@ export interface ExportDestination {
   fileName: string;
 }
 
+/** A finished export: where its video is, under the next free name if a file had taken the chosen one, and whether the
+ * captions file it was to have couldn't be saved beside it. */
+export interface Exported extends ExportDestination {
+  captionsUnsaved: boolean;
+}
+
 export interface VideoApi {
   appVersion(): Promise<string>;
   ffmpeg(): Promise<FfmpegFound | null>;
@@ -205,9 +211,9 @@ export interface VideoApi {
   beginExport(destination: string): Promise<number>;
   /** A piece of the encoded MP4 (the picture), at its place in the file. */
   writeExport(exportId: number, position: number, data: Uint8Array): Promise<void>;
-  /** Adds the sound (`sound`: the kept stretches of the clip, and whether the clean voice plays) and writes the
-   * destination, with the captions file beside it when given; progress comes to onExportProgress. */
-  finishExport(exportId: number, clipId: string, sound: ExportSound, durationSeconds: number, captions: string | null): Promise<void>;
+  /** Adds the sound (`sound`: the kept stretches of the clip, and whether the clean voice plays) and saves the video,
+   * with the captions file beside it when given; progress comes to onExportProgress. */
+  finishExport(exportId: number, clipId: string, sound: ExportSound, durationSeconds: number, captions: string | null): Promise<Exported>;
   cancelExport(exportId: number): Promise<void>;
   onExportProgress(listener: (exportId: number, fraction: number) => void): () => void;
   /** Shows an exported file in the system's file manager. */

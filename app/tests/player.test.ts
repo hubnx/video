@@ -85,6 +85,25 @@ describe("the preview's player", () => {
     expect(player.time).toBeLessThan(8);
   });
 
+  it("tells where it is as soon as it jumps a cut or seeks, before the frame there is decoded", async () => {
+    const { promise: decoded, resolve } = Promise.withResolvers<void>();
+    const slow = { ...frames, at: async (seconds: number) => {
+      if (seconds >= 5) await decoded;
+      return sample(seconds);
+    } } as unknown as Frames;
+    const told: number[] = [];
+    const player: Player = new Player(slow, new FastClock(), compositor, 60, () => told.push(player.time));
+    player.setSkips([{ start: 3, end: 5 }]);
+    await player.seek(2);
+    player.play();
+    for (let waited = 0; !told.includes(5) && waited < 3000; waited += 10) await new Promise((next) => setTimeout(next, 10));
+    expect(told.at(-1)).toBe(5);
+    void player.seek(9);
+    expect(told.at(-1)).toBe(9);
+    player.pause();
+    resolve();
+  });
+
   it("ends the stretch when the person seeks while it plays", async () => {
     const player = new Player(frames, new FastClock(), compositor, 60, () => {});
     await player.playStretch(1, 3);

@@ -144,6 +144,7 @@ export class Player {
     this.stopPlaying();
     const playGeneration = this.playGeneration;
     this.clock.moveTo(at);
+    this.changed(); // told at once, before the frame there is decoded: S pressed meanwhile splits at the new place
     let shown: boolean;
     try {
       shown = await this.decodeFrame(at);

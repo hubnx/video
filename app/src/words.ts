@@ -220,6 +220,7 @@ export const words = {
     picture: "Exporting…",
     sound: "Adding the sound…",
     done: (file: string) => `Saved as ${file}.`,
+    captionsUnsaved: "Its captions file couldn't be saved.",
     cancelled: "Stopped. Nothing was saved.",
     failed: "The export didn't finish. Nothing was saved.",
     nothingLeft: "Everything is cut, so there's nothing to export. Undo to bring some back.",

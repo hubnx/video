@@ -10,6 +10,7 @@ import { Compositor } from "./preview/compositor.ts";
 import { Frames } from "./preview/frames.ts";
 import { Player, type ViewAt } from "./preview/player.ts";
 import type { ShuttleKey, ShuttleSpeed } from "./preview/shuttle.ts";
+import { logProblem } from "./problems.ts";
 import type { CaptionLine } from "./shared/transcript.ts";
 import { flicksOf } from "./shared/time.ts";
 import { words } from "./words.ts";
@@ -79,14 +80,11 @@ export async function previewView(address: string, duration: number): Promise<Pr
     showTime();
   };
   const player = new Player(frames, clock, compositor, duration, update);
-  /** The time is told as soon as the player moves, before the frame there is decoded: S pressed meanwhile splits at the
-   * new place. */
-  const moving = (move: Promise<void>) => {
-    void move;
-    showTime();
-  };
+  const moving = (move: Promise<void>) => void move.catch((error: unknown) => logProblem("frame_undecoded", error));
   playButton.addEventListener("click", () => (player.playing ? player.pause() : player.play()));
   bar.addEventListener("input", () => moving(player.seek(Number(bar.value))));
+  // Let go, it goes back to where the player is, which may have stopped meanwhile (:active is gone by the next frame).
+  bar.addEventListener("pointerup", () => requestAnimationFrame(showTime));
 
   // The captions' own canvas, the picture's size, laid over each frame (compositor.ts › drawOverlay).
   const overlay = new OffscreenCanvas(1, 1);

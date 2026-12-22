@@ -192,6 +192,15 @@ try {
     await doubled.dblclick();
     expect((await selected(page)) === 1 && (await doubled.getAttribute("aria-selected")) === "true" && (await bar(page).getByRole("button", { name: words.transcript.correct }).isVisible()),
       "a double-click selected its word, the bar offering Correct");
+    // What's typed is kept when another word is clicked, as it is with Enter.
+    const heardAs = await doubled.innerText();
+    const typing = page.getByRole("textbox", { name: words.transcript.correctionLabel });
+    await bar(page).getByRole("button", { name: words.transcript.correct }).click();
+    await typing.fill("hubnx");
+    await (await plainWord(page, 33)).click();
+    expect((await doubled.innerText()) === "hubnx" && (await typing.isHidden()), "a click on another word kept the correction being typed");
+    await page.keyboard.press("ControlOrMeta+z");
+    expect((await doubled.innerText()) === heardAs, "and undo took it back");
     // L and K go on to the player from the words, where a click leaves the focus. K first: the cut heard above may still
     // be playing.
     await page.keyboard.press("k");

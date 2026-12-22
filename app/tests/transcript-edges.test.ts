@@ -140,6 +140,8 @@ class FakeElement extends FakeNode {
 
   focus(): void {}
   select(): void {}
+  setCustomValidity(): void {}
+  reportValidity(): void {}
   setPointerCapture(): void {}
   scrollIntoView(): void {}
 }
@@ -196,6 +198,7 @@ function mountView(editor: ClipEditor) {
     cutMarks,
     bar: findElements(root, (each) => each.classList.contains("selection-bar"))[0]!,
     findInput: findElements(root, (each) => each.classList.contains("find-input"))[0]!,
+    correction: findElements(root, (each) => each.classList.contains("word-correction"))[0]!,
     pills: () => findElements(root, (each) => each.classList.contains("pause")),
     words: () => findElements(root, (each) => each.classList.contains("word")),
   };
@@ -244,6 +247,68 @@ describe("correcting words in the transcript", () => {
     findElements(bar, (each) => each.textContent === wordsShown.transcript.putBackWords)[0]!.onclick!();
     expect(editor.edit.removed).toEqual([]);
     expect(editor.captionWords[UM]!.text).toBe("hum");
+  });
+
+  it("keeps what was typed when another word is clicked, stays open while only the window is left, and forgets it on Esc", () => {
+    const editor = editorOf(englishTalk(), TALK_SECONDS);
+    const { view, words, bar, correction } = mountView(editor);
+    editor.onChange(view.render);
+    const heard = editor.words.map((each) => each.text);
+    const shown = () => words().map((each) => each.textContent);
+    const type = (index: number, text: string) => {
+      mouseClick(words()[index]!, { detail: 2 });
+      findElements(bar, (each) => each.textContent === wordsShown.transcript.correct)[0]!.onclick!();
+      expect(correction.value).toBe(heard[index]);
+      correction.value = text;
+    };
+
+    type(3, "our");
+    vi.stubGlobal("document", { ...document, activeElement: correction });
+    dispatch(correction, "blur");
+    expect(correction.hidden).toBe(false);
+    vi.stubGlobal("document", { ...document, activeElement: null });
+    mouseClick(words()[5]!); // moves the caret, then the focus
+    dispatch(correction, "blur");
+    expect(correction.hidden).toBe(true);
+    expect(shown()).toEqual(heard.with(3, "our"));
+    editor.undo();
+    expect(shown()).toEqual(heard);
+
+    type(3, "our");
+    dispatch(correction, "keydown", { key: "Escape" });
+    dispatch(correction, "blur");
+    expect(correction.hidden).toBe(true);
+    expect(shown()).toEqual(heard);
+    expect(editor.canUndo).toBe(false);
+  });
+
+  it("corrects the same word when the finished transcript arrives while it's being typed, and closes if that word is gone", () => {
+    const editor = new ClipEditor("c", flicksOf(5), null);
+    editor.setHeard(wordsOf("go", "nao"), null);
+    const { view, words, bar, correction } = mountView(editor);
+    editor.onChange(view.render);
+    const correct = (index: number) => {
+      mouseClick(words()[index]!, { detail: 2 });
+      findElements(bar, (each) => each.textContent === wordsShown.transcript.correct)[0]!.onclick!();
+    };
+    correct(1);
+    correction.value = "now";
+    editor.setHeard([word("oh", 0, 0), ...wordsOf("go", "nao", "again")], null);
+    expect(correction.hidden).toBe(false);
+    dispatch(correction, "keydown", { key: "Enter" });
+    expect(editor.words.map((each) => each.text)).toEqual(["oh", "go", "now", "again"]);
+
+    correct(3);
+    editor.setHeard(wordsOf("go", "nao", "a", "gain"), null);
+    expect(correction.hidden).toBe(true);
+    expect(editor.words.map((each) => each.text)).toEqual(["go", "now", "a", "gain"]);
+  });
+
+  it("marks the um itself when the word before it starts at the same moment", () => {
+    const talk = englishTalk();
+    talk[UM - 1] = { ...talk[UM - 1]!, start: talk[UM]!.start };
+    const { words } = mountView(editorOf(talk, TALK_SECONDS));
+    expect(words().flatMap((each, index) => (each.classList.contains("filler") ? [index] : []))).toEqual([UM]);
   });
 
   it("keeps the second Find match selected through corrections and new words until it stops matching", () => {

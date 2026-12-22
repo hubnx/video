@@ -100,6 +100,18 @@ describe("correcting a misheard word", () => {
     expect(editor.words).toEqual([{ ...again, text: "hubnx" }]);
   });
 
+  it("corrects only the one meant of two same words that came with one start, and again when the project is opened", () => {
+    const words = wordsOf("the", "the", "end");
+    words[1] = { ...words[0]! };
+    const editor = talk(words);
+    editor.fixWord(1, "then");
+    const texts = (from: ClipEditor) => from.words.map((each) => each.text);
+    expect(texts(editor)).toEqual(["the", "then", "end"]);
+    const reopened = new ClipEditor("talk", flicksOf(30), { edit: editor.edit, choices: editor.choices });
+    reopened.setHeard(words, null);
+    expect(texts(reopened)).toEqual(["the", "then", "end"]);
+  });
+
   it("takes the um mark off a word corrected to another, and shows it in the captions, through undo and redo", () => {
     const words = wordsOf("um", ...Array(30).fill("the"));
     const editor = talk(words);
