@@ -25,17 +25,25 @@ export const disk: Disk = {
       return false;
     }
   },
-  // By the file itself, never by its name: letter case counts or not depending on the disk (a memory card ignores it on
-  // Linux too), and a link can lead to the same file. When that can't be told, they count as one.
-  same: (one, other) => {
-    try {
-      const [first, second] = [statSync(one, { bigint: true }), statSync(other, { bigint: true })];
-      return first.dev === second.dev && first.ino === second.ino && first.size === second.size && first.mtimeNs === second.mtimeNs;
-    } catch (error) {
-      return (error as NodeJS.ErrnoException).code !== "ENOENT";
-    }
-  },
+  same: (one, other) => isFile(one, () => identity(other)),
 };
+
+/** What tells the file at `file` from any other, whatever it's called. */
+export function identity(file: string): string {
+  const { dev, ino, size, mtimeNs } = statSync(file, { bigint: true });
+  return `${dev} ${ino} ${size} ${mtimeNs}`;
+}
+
+/** Whether the file at `file` is the one of that `identity`: by the file itself, never by its name, since letter case counts
+ * or not depending on the disk (a memory card ignores it on Linux too), and a link can lead to the same file. When that can't
+ * be told, it counts as that one. */
+export function isFile(file: string, known: () => string): boolean {
+  try {
+    return identity(file) === known();
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== "ENOENT";
+  }
+}
 
 /** `file`, or the first of its " 2", " 3" and on, whose own name and captions file's are both free. */
 export function freeName(file: string, disk: Disk): string {

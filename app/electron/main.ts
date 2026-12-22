@@ -295,8 +295,9 @@ async function start(): Promise<void> {
     const opened = Date.now();
     const choice = await (window ? dialog.showSaveDialog(window, options) : dialog.showSaveDialog(options));
     if (choice.canceled || !choice.filePath) return null;
-    const file = destinationFromChoice(choice.filePath, clips.original(clipId), disk);
-    return destinationOf(file, file === choice.filePath ? await agreedAt(file, opened) : null); // the dialog asked only about the name it gave
+    const isOriginal = (file: string) => clips.isOriginal(clipId, file);
+    const file = destinationFromChoice(choice.filePath, clips.original(clipId), { ...disk, same: isOriginal });
+    return destinationOf(file, file === choice.filePath ? await agreedAt(file, opened, isOriginal) : null); // the dialog asked only about the name it gave
   });
   ipcMain.handle(CHANNELS.beginExport, (_event, destination: unknown) => {
     const agreed = typeof destination === "string" ? destinations.get(destination) : undefined;

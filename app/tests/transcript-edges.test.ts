@@ -7,6 +7,7 @@
  * 4. Cutting a zero-length word between touching neighbours returns "no-time-to-cut" with its own clear message.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanupPanel } from "../src/cleanup-panel.ts";
 import { ClipEditor } from "../src/edit/clip-editor.ts";
 import { emptyEdit } from "../src/edit/timeline.ts";
 import type { Cut, Stretch } from "../src/shared/cuts.ts";
@@ -35,6 +36,9 @@ class FakeNode {
     this.parent = null;
   }
 }
+
+/** What was brought into view, in order. */
+const scrolledTo: FakeElement[] = [];
 
 class FakeElement extends FakeNode {
   readonly tagName: string;
@@ -143,7 +147,12 @@ class FakeElement extends FakeNode {
   setCustomValidity(): void {}
   reportValidity(): void {}
   setPointerCapture(): void {}
-  scrollIntoView(): void {}
+  scrollIntoView(): void {
+    scrolledTo.push(this);
+  }
+  querySelectorAll(tagName: string): FakeElement[] {
+    return findElements(this, (each) => each.tagName === tagName);
+  }
 }
 
 function dispatch(target: FakeElement, type: string, init: Record<string, unknown> = {}): void {
@@ -327,6 +336,7 @@ describe("correcting words in the transcript", () => {
     dispatch(findInput, "keydown", { key: "Enter" });
     checkMatch(2);
 
+    scrolledTo.length = 0;
     editor.fixWord(1, "soon");
     checkMatch(2);
     editor.setHeard(wordsOf("go", "now", "go", "again", "go"), null);
@@ -337,8 +347,25 @@ describe("correcting words in the transcript", () => {
     checkMatch(3);
     editor.fixWord(3, "stop");
     checkMatch(5, 3);
+    expect(scrolledTo).toEqual([]);
     dispatch(findInput, "keydown", { key: "Enter" });
     checkMatch(5);
+    expect(scrolledTo).not.toEqual([]);
+  });
+
+  it("keeps the panel's line about the ums once the last is corrected, so a button under it isn't moved as it's pressed", () => {
+    vi.stubGlobal("document", { createElement: (tag: string) => new FakeElement(tag) });
+    const lineOf = (editor: ClipEditor) => {
+      const panel = cleanupPanel(editor, () => ({ state: "waiting" }));
+      editor.onChange(panel.render);
+      return findElements(panel.element as unknown as FakeElement, (each) => each.classList.contains("cleanup-fillers"))[0]!;
+    };
+    const editor = editorOf(englishTalk(), TALK_SECONDS);
+    const line = lineOf(editor);
+    expect([line.hidden, line.textContent]).toEqual([false, wordsShown.cleanup.possibleFillers(1)]);
+    editor.fixWord(UM, "hum");
+    expect([line.hidden, line.textContent]).toEqual([false, "No possible ums left"]);
+    expect(lineOf(editorOf(wordsOf("go", "now"), 5)).hidden).toBe(true); // never one to count
   });
 
   it("cuts the word that was corrected when Cut is pressed while it's being typed, though Find has gone on to its next match", () => {

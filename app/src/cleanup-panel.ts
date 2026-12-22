@@ -20,7 +20,7 @@ export function cleanupPanel(editor: ClipEditor, search: () => SearchState): { e
   const spacing = element("div", { className: "segmented", attributes: { role: "radiogroup", "aria-label": words.cleanup.spacing } },
     ...(Object.keys(SPACINGS) as Spacing[]).map((each) => element("button", { type: "button", textContent: words.cleanup.spacings[each],
       dataset: { spacing: each }, attributes: { role: "radio" }, onclick: () => editor.setSpacing(each) })));
-  const fillers = element("p", { className: "cleanup-fillers" });
+  const fillers = element("p", { className: "cleanup-fillers", hidden: true });
   const undo = element("button", { type: "button", textContent: words.cleanup.undo, onclick: () => editor.undo() });
   const redo = element("button", { type: "button", textContent: words.cleanup.redo, onclick: () => editor.redo() });
   // Voice clean-up as one switch (docs/plan.md › Release 1), off by default: it takes its time (Choices › cleanVoice).
@@ -64,7 +64,8 @@ export function cleanupPanel(editor: ClipEditor, search: () => SearchState): { e
     saved.textContent = !silences.length ? "" : allCut ? words.cleanup.shorter(shorter)
       : someCut ? words.cleanup.someCut(cutCount, silences.length, shorter) : words.cleanup.wouldSave(secondsSaved(silences));
     for (const button of spacing.querySelectorAll<HTMLElement>("button")) button.setAttribute("aria-checked", String(button.dataset.spacing === editor.spacing));
-    fillers.hidden = editor.fillers.length === 0;
+    // Shown once, its line stays: correcting the last "um" is saved as a button under the panel is pressed, and mustn't move it.
+    if (editor.fillers.length) fillers.hidden = false;
     fillers.textContent = words.cleanup.possibleFillers(editor.fillers.length);
     undo.disabled = !editor.canUndo;
     redo.disabled = !editor.canRedo;

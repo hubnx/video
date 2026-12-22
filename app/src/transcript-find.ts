@@ -40,13 +40,15 @@ export function phraseIndex(words: readonly Word[]): PhraseIndex {
   return { text, offsets, wordAt };
 }
 
-/** Every match of `query` in reading order, each as the words it touches; none for an empty query. */
+/** Every match of `query` in reading order, each as the words it touches: one word counts once, however often it's in it
+ * ("an" in "banana"). None for an empty query. */
 export function findPhrase(index: PhraseIndex, query: string): Match[] {
   const wanted = plain(query);
   if (!wanted) return [];
   const matches: Match[] = [];
   for (let at = index.text.indexOf(wanted); at >= 0; at = index.text.indexOf(wanted, at + wanted.length)) {
-    matches.push({ first: wordContaining(index, at), last: wordContaining(index, at + wanted.length - 1) });
+    const first = wordContaining(index, at);
+    if (matches.at(-1)?.first !== first) matches.push({ first, last: wordContaining(index, at + wanted.length - 1) });
   }
   return matches;
 }

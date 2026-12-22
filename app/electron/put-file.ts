@@ -5,6 +5,7 @@
  * moved out of the way and looked at again there. If it isn't the one they agreed to, it goes back.
  */
 import { link, lstat, open, rename, rm } from "node:fs/promises";
+import path from "node:path";
 import { numbered } from "./export-destination.ts";
 
 /** A file as it was when it was looked at, to know it again later, under another name too. */
@@ -29,13 +30,23 @@ export async function seen(file: string, since = Infinity): Promise<FileSeen | n
 const same = (one: FileSeen | null, other: FileSeen, keepsNumbers: boolean) => one !== null && one.size === other.size
   && one.made === other.made && one.changed === other.changed && (one.number === other.number || !keepsNumbers);
 
+/** What systems answer where files can't have two names at all: a memory card's exFAT, some network folders. */
+const NO_SECOND_NAMES = ["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EINVAL", "EISDIR"];
+/** The second name an export's own file is given for a moment, in the export's folder (`numbersKept`). */
+export const SECOND_NAME = "second-name";
+
 /** Whether files keep their numbers here: they do on a disk that lets a file have two names, which the export's own file is
- * tried with. A memory card's change with the file's name, so there a file is known by its size and times alone. */
+ * tried with. A memory card's change with the file's name, so there a file is known by its size and times alone. A disk that
+ * only fails at it just then isn't one of those: the number counts. */
 async function numbersKept(file: string): Promise<boolean> {
-  const second = `${file}.2`;
-  const given = await link(file, second).then(() => true, () => false);
-  if (given) await removeSoon(second);
-  return given;
+  const second = path.join(path.dirname(file), SECOND_NAME);
+  try {
+    await link(file, second);
+  } catch (error) {
+    return !NO_SECOND_NAMES.includes(codeOf(error) ?? "");
+  }
+  await removeSoon(second);
+  return true;
 }
 
 /** What `put` may replace, and when it must stop. */
@@ -95,7 +106,8 @@ async function moveIfFree(file: string, place: string, stopped: () => boolean): 
 }
 
 /** The same on a disk whose files can't have two names (a memory card's exFAT, some network folders): an empty file holds
- * the name, made only if nothing has it, and the rename goes over that file while it's still empty. */
+ * the name, made only if nothing has it, and the rename goes over that file while it's still empty. A disk that can't say
+ * what's in it ends the export: the next name would only leave another empty file. */
 async function renameIfFree(file: string, place: string, stopped: () => boolean): Promise<boolean> {
   try {
     await (await open(place, "wx")).close();
@@ -103,34 +115,41 @@ async function renameIfFree(file: string, place: string, stopped: () => boolean)
     if (codeOf(error) === "EEXIST") return false;
     throw error;
   }
-  const stillHeld = () => lstat(place).then((found) => found.isFile() && found.size === 0, () => false); // unseen isn't empty
+  const stillHeld = () => lstat(place).then((found) => found.isFile() && found.size === 0, (error: unknown) => {
+    if (codeOf(error) === "ENOENT") return false;
+    throw error;
+  });
   let moved = false;
   try {
     moved = await renameSoon(file, place, stopped, stillHeld);
     return moved;
   } finally {
-    if (!moved && await stillHeld()) await rm(place, { force: true }).catch(() => undefined);
+    if (!moved && await stillHeld().catch(() => false)) await rm(place, { force: true }).catch(() => undefined);
   }
 }
 
-/** Renames, waiting out a brief lock: on Windows an antivirus or the search indexer may hold a file that has just been
- * written, and the export would otherwise fail at its last step. Before each try it looks whether that's still `safe`, then
- * asks whether it's been `stopped`: a slow disk can take its time over the look. False when either says no. */
-async function renameSoon(from: string, to: string, stopped: () => boolean, safe: () => Promise<boolean>): Promise<boolean> {
-  for (let attempt = 1; await safe() && !stopped(); attempt++) {
+/** Renames, waiting out a brief lock. Before each try it looks whether that's still `safe`, then asks whether it's been
+ * `stopped`: a slow disk can take its time over the look. False when either says no. */
+const renameSoon = (from: string, to: string, stopped: () => boolean, safe: () => Promise<boolean>): Promise<boolean> => patiently(async () => {
+  if (!await safe() || stopped()) return false;
+  await rename(from, to);
+  return true;
+});
+
+/** Removes a file, waiting out a brief lock; one that stays is left where it is. */
+export const removeSoon = (file: string) => patiently(() => rm(file, { force: true })).catch(() => undefined);
+
+/** Does `work` again while a file is briefly locked: on Windows an antivirus or the search indexer may hold one that has just
+ * been written, and the export would otherwise fail at its last step. */
+export async function patiently<Result>(work: () => Promise<Result>): Promise<Result> {
+  for (let attempt = 1; ; attempt++) {
     try {
-      await rename(from, to);
-      return true;
+      return await work();
     } catch (error) {
       if (attempt >= 10 || !["EPERM", "EBUSY", "EACCES"].includes(codeOf(error) ?? "")) throw error;
       await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
     }
   }
-  return false;
 }
-
-/** Removes a file, waiting out the same locks, which Node does only for a removal it's told may be of a folder. One that
- * stays goes with the export's folder. */
-const removeSoon = (file: string) => rm(file, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => undefined);
 
 const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code;

@@ -6,14 +6,14 @@
  * (put-file.ts): a cancelled or failed export leaves nothing behind.
  */
 import { spawn } from "node:child_process";
-import { mkdtemp, open, readdir, rm, writeFile, type FileHandle } from "node:fs/promises";
+import { mkdtemp, open, rmdir, writeFile, type FileHandle } from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
 import { APP_NAME } from "../src/shared/app-api.ts";
 import { errorName, logError } from "./app-log.ts";
 import { captionsFileOf } from "./export-destination.ts";
 import { muxArguments, soundFilter, type SoundPlan } from "./export-sound.ts";
-import { put, seen, type FileSeen } from "./put-file.ts";
+import { patiently, put, removeSoon, SECOND_NAME, seen, type FileSeen } from "./put-file.ts";
 
 /** A finished export: where its video is and its captions file, null when it has none or it couldn't be saved. */
 export interface Finished {
@@ -28,10 +28,11 @@ export interface Agreed {
 }
 
 /** What the save dialog, opened at `opened` (milliseconds), asked about when it gave `file`: null when nothing was there
- * then. It says nothing of captions, so the export window names a captions file that would go too (export-view.ts). */
-export async function agreedAt(file: string, opened: number): Promise<Agreed | null> {
-  const video = await seen(file, opened);
-  return video && { video, captions: await seen(captionsFileOf(file)) };
+ * then. It says nothing of captions, so the export window names a captions file that would go too (export-view.ts); never
+ * the video being exported, whatever that one is called. */
+export async function agreedAt(file: string, opened: number, isOriginal: (file: string) => boolean): Promise<Agreed | null> {
+  const [video, captions] = [await seen(file, opened), captionsFileOf(file)];
+  return video && { video, captions: isOriginal(captions) ? null : await seen(captions, opened) };
 }
 
 /** An export's own folder, beside the destination, and the file in it that takes the window's MP4: picture only. */
@@ -50,6 +51,8 @@ interface Session {
   ending: Promise<unknown> | null; // finish() or cancel(), until the folder is gone
 }
 
+/** An export's own files, in its folder. */
+const OWN = { picture: "picture.mp4", filter: "sound-filter.txt", video: "video.mp4", captions: "captions.srt" } as const;
 /** Where the files an export replaces wait inside its folder until the new ones have their places. */
 const [ASIDE_VIDEO, ASIDE_CAPTIONS] = ["replaced.mp4", "replaced.srt"];
 
@@ -113,7 +116,7 @@ export class Exports {
 
   /** Adds the sound to the picture, in the export's own folder; returns the whole video. */
   private async mux(session: Session, made: Made, plan: SoundPlan, durationSeconds: number, progress: (fraction: number) => void): Promise<string> {
-    const [filter, video] = [path.join(made.folder, "sound-filter.txt"), path.join(made.folder, "video.mp4")];
+    const [filter, video] = [path.join(made.folder, OWN.filter), path.join(made.folder, OWN.video)];
     await made.handle.close();
     if (plan.source !== null) await writeFile(filter, soundFilter(plan));
     if (session.cancelled) throw new Error("EXPORT_CANCELLED");
@@ -187,7 +190,7 @@ export class Exports {
 /** A new folder beside `destination` for an export, with the picture's file open in it. */
 async function makeFolder(destination: string): Promise<Made> {
   const folder = await mkdtemp(path.join(path.dirname(destination), `${APP_NAME} export `));
-  const picture = path.join(folder, "picture.mp4");
+  const picture = path.join(folder, OWN.picture);
   try {
     return { folder, picture, handle: await open(picture, "w") };
   } catch (error) {
@@ -200,7 +203,7 @@ async function makeFolder(destination: string): Promise<Made> {
  * replaced; any other already there could be the person's own, and is kept. Returns where they went, or null when they
  * can't be saved, which the export window says. */
 async function saveCaptions(captions: string, video: string, agreed: FileSeen | null, folder: string): Promise<string | null> {
-  const file = path.join(folder, "captions.srt");
+  const file = path.join(folder, OWN.captions);
   try {
     await writeFile(file, captions);
     return (await put(file, captionsFileOf(video), { agreed, aside: path.join(folder, ASIDE_CAPTIONS), stopped: () => false })).place;
@@ -210,16 +213,14 @@ async function saveCaptions(captions: string, video: string, agreed: FileSeen | 
   }
 }
 
-/** Removes an export's own folder with all that's in it, waiting out a brief lock on a file. One that can't be removed is
- * only logged: the export itself is done, or has failed for its own reason. A folder still holding a file of the person's
- * that couldn't be put back is left, so the file is there to find, and so is one that can't be looked into. */
+/** Removes an export's own folder: the files the export made, with what Finder and Explorer leave in a folder they show, then
+ * the folder itself, which goes only when it's empty. So a file of the person's that couldn't be put back is there to find,
+ * and so is anything someone put in it meanwhile. A folder left is only logged: the export itself is done, or has failed for
+ * its own reason. */
 async function removeFolder(folder: string): Promise<void> {
-  const holds = await readdir(folder).catch(() => null);
-  if (!holds || holds.includes(ASIDE_VIDEO) || holds.includes(ASIDE_CAPTIONS)) {
-    logError("export_folder_left", holds ? "it still holds a file that was to be replaced" : "it can't be looked into");
-    return;
-  }
-  await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch((error: unknown) => logError("export_folder_left", errorName(error)));
+  const names = [...Object.values(OWN), SECOND_NAME, ".DS_Store", "Thumbs.db"];
+  await Promise.all(names.map((name) => removeSoon(path.join(folder, name)))); // together: each may have to wait for a lock
+  await patiently(() => rmdir(folder)).catch((error: unknown) => logError("export_folder_left", errorName(error)));
 }
 
 /** Does part of an export, telling a file error by its code alone: its message names the video, and what the window
