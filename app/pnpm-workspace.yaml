@@ -6,3 +6,6 @@ allowBuilds:
 supportedArchitectures:
   os: [current, darwin, win32, linux]
   cpu: [current, x64, arm64]
+# A new version of any package waits a week: a stolen one is usually found and pulled within days. A security fix
+# that can't wait goes in minimumReleaseAgeExclude, with its reason.
+minimumReleaseAge: 10080
