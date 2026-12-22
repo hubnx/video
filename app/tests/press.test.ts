@@ -4,11 +4,16 @@ import { afterPress } from "../src/press.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
-/** A page with the mouse down on something, or not. */
-function pageWith(pressed: boolean): EventTarget {
-  const page = new EventTarget();
-  vi.stubGlobal("document", { addEventListener: page.addEventListener.bind(page), querySelector: () => (pressed ? {} : null) });
-  return page;
+/** A page with the mouse down on something, or not. As in a browser, its capture listeners hear an event first, then what the
+ * event is on, then its other listeners. */
+function pageWith(pressed: boolean) {
+  const [capture, target, bubble] = [new EventTarget(), new EventTarget(), new EventTarget()];
+  vi.stubGlobal("document", {
+    addEventListener: (name: string, heard: EventListener, options?: AddEventListenerOptions) =>
+      (options?.capture ? capture : bubble).addEventListener(name, heard, options),
+    querySelector: () => (pressed ? {} : null),
+  });
+  return { target, send: (name: string) => [capture, target, bubble].forEach((each) => each.dispatchEvent(new Event(name))) };
 }
 
 describe("afterPress", () => {
@@ -20,14 +25,14 @@ describe("afterPress", () => {
   });
 
   it.each(["pointerup", "pointercancel"])("does it once, at the first %s, before what was pressed hears of it", (end) => {
-    const page = pageWith(true);
+    const { target, send } = pageWith(true);
     const done: string[] = [];
+    target.addEventListener(end, () => done.push("click"));
     afterPress(() => done.push("work"));
-    page.addEventListener(end, () => done.push("click"));
     expect(done).toEqual([]);
-    page.dispatchEvent(new Event(end));
+    send(end);
     expect(done).toEqual(["work", "click"]);
-    for (const later of ["pointerup", "pointercancel"]) page.dispatchEvent(new Event(later));
+    for (const later of ["pointerup", "pointercancel"]) send(later);
     expect(done.filter((each) => each === "work")).toHaveLength(1);
   });
 });

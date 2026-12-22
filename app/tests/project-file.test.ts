@@ -42,6 +42,12 @@ it("keeps the last save, and opens it when the file is unreadable", async () => 
   expect(await openProject(file)).toEqual(project(10));
 });
 
+it("makes the folder a project goes in, for a clip that needed no jobs", async () => {
+  const inside = path.join(folder, "clip", "talk.hubnxvideo");
+  await saveProject(inside, project(10));
+  expect(await openProject(inside)).toEqual(project(10));
+});
+
 it("opens nothing where nothing was saved", async () => {
   expect(await openProject(file)).toBeNull();
 });
@@ -59,4 +65,27 @@ it("saves about a second after the last of many quick changes, once, with the la
   await autosave.flush();
   expect(JSON.parse(await readFile(file, "utf8"))).toEqual(project(20));
   expect(existsSync(`${file}.previous`)).toBe(false); // one save, not twenty
+});
+
+it("keeps what couldn't be saved, and saves it on quitting once it can be", async () => {
+  const clip = path.join(folder, "clip");
+  await writeFile(clip, ""); // in the way of the clip's folder: nothing can be saved, as on a full disk
+  const autosave = new Autosave(path.join(clip, "talk.hubnxvideo"), 10);
+  autosave.changed(project(10));
+  await expect(autosave.flush()).rejects.toThrow();
+  await rm(clip);
+  await autosave.flush();
+  expect(await openProject(path.join(clip, "talk.hubnxvideo"))).toEqual(project(10));
+});
+
+it("never saves an older state over a newer one, though the older couldn't be saved", async () => {
+  const autosave = new Autosave(file, 1000);
+  const older = { ...project(10), toJSON() {
+    autosave.changed(project(20)); // while the older one is being saved
+    throw new Error("can't be saved");
+  } };
+  autosave.changed(older);
+  await expect(autosave.flush()).rejects.toThrow("can't be saved");
+  await autosave.flush();
+  expect(await openProject(file)).toEqual(project(20));
 });

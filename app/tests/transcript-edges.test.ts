@@ -230,6 +230,37 @@ describe("correcting words in the transcript", () => {
     expect(went).toEqual([[2, 3], [0, 1], [2, 3], [1, 2]]);
   });
 
+  it("goes on from where the person clicks while Find is open, not back to the match it last showed", () => {
+    const editor = editorOf(wordsOf("go", "now", "go", "then", "go"), 6);
+    const { view, words, findInput } = mountView(editor);
+    const indexesOf = (what: (span: FakeElement) => boolean) => words().flatMap((span, at) => (what(span) ? [at] : []));
+    const selected = () => indexesOf((span) => span.getAttribute("aria-selected") === "true");
+    const outlined = () => indexesOf((span) => span.classList.contains("found-current"));
+    const next = findElements(view.element as unknown as FakeElement, (each) => each.textContent === wordsShown.transcript.find.next)[0]!;
+    view.openFind();
+    findInput.value = "go";
+    dispatch(findInput, "input");
+    dispatch(findInput, "keydown", { key: "Enter" });
+    expect(selected()).toEqual([0]);
+    mouseClick(words()[2]!, { detail: 2 });
+    next.onclick!();
+    expect(selected()).toEqual([4]);
+    mouseClick(words()[1]!); // the caret alone
+    next.onclick!();
+    expect(selected()).toEqual([2]);
+    mouseClick(words()[3]!);
+    view.openFind(); // ⌘F again
+    expect(outlined()).toEqual([4]);
+    dispatch(findInput, "keydown", { key: "Enter" });
+    expect(selected()).toEqual([4]);
+    mouseClick(words()[3]!);
+    mouseClick(words()[1]!, { shiftKey: true });
+    view.openFind();
+    expect(outlined()).toEqual([2]); // inside what's selected
+    dispatch(findInput, "keydown", { key: "Enter" });
+    expect(selected()).toEqual([2]);
+  });
+
   it("goes on from the match that's selected, though the words have changed since Find was closed", () => {
     const editor = editorOf(wordsOf("no", "go", "go", "go"), 6);
     const { view, words, findInput, list } = mountView(editor);

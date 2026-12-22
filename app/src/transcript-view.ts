@@ -137,9 +137,11 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   let query = "";
   let matches: Match[] = [];
   let current = -1;
+  /** Whether typing has just found the match shown, nothing having been selected or clicked since: Enter then selects it. */
+  let justFound = false;
   let litMatches: HTMLElement[] = [];
   let currentMatchSpans: HTMLElement[] = [];
-  /** The start of the word the caret was on when the find bar opened: typing finds the first match from there. */
+  /** The start of the word the caret was on when Find was last asked for: typing finds the first match from there. */
   let findFrom = 0;
 
   const layout: CursorLayout = {
@@ -377,6 +379,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   const setCursor = (next: WordCursor, { scroll = false, speak = false } = {}) => {
     cursor = next;
     refusal = null;
+    justFound = false;
     showCursor();
     showSelection();
     if (scroll) caretElement?.scrollIntoView({ block: "nearest" });
@@ -679,6 +682,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     search();
     current = matchAt(matches, drawnWords, findFrom);
     showMatch("in view");
+    justFound = true;
   };
 
   /** The same once the words have changed, on the match whose first word was said at `shown`, or on the next one if that's
@@ -691,13 +695,14 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   };
 
   /** The next or previous match, selected. In the find bar, the first Enter selects the match typing found
-   * (`selectShown`); ⌘G from the words moves on from the selection. */
+   * (`selectShown`); after that, and with ⌘G from the words, it moves on from the selection or the caret, wherever the person
+   * has put them. */
   const goToMatch = (direction: Direction, { selectShown }: { selectShown: boolean } = { selectShown: true }) => {
     if (!query) return;
     if (!phrases) search();
     const range = selectedRange(cursor);
     const shownMatch = matches[current];
-    if (direction === "forward" && shownMatch && !matchSelected(shownMatch, range) && selectShown) return showMatch("selected");
+    if (direction === "forward" && justFound && selectShown && !matchSelected(shownMatch, range)) return showMatch("selected");
     // From the selection, the words having changed perhaps since `current` was shown. The next one after a match can start
     // inside it.
     const onMatch = matches.some((match) => matchSelected(match, range));
@@ -722,7 +727,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   });
 
   function openFind(): void {
-    if (findBar.hidden) findFrom = drawnWords[cursor.caret]?.start ?? 0;
+    findFrom = drawnWords[cursor.caret]?.start ?? 0;
     findBar.hidden = false;
     findInput.focus();
     findInput.select();

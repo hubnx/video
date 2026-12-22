@@ -5,11 +5,14 @@
  * (`Autosave`), so a crash loses at most that second: the guarantee docs/plan.md's recovery journal was for, without a
  * second file to replay.
  */
-import { open, readFile, rename } from "node:fs/promises";
+import { mkdir, open, readFile, rename } from "node:fs/promises";
+import path from "node:path";
 import { migrate, type Project } from "../src/shared/project.ts";
 import { errorName, logError } from "./app-log.ts";
 
 export async function saveProject(file: string, project: Project): Promise<void> {
+  // A clip with no jobs (a screen recording with no sound, decoded as it is) has no folder yet.
+  await mkdir(path.dirname(file), { recursive: true });
   const writing = `${file}.writing`;
   const handle = await open(writing, "w");
   try {
@@ -39,7 +42,8 @@ export async function openProject(file: string): Promise<Project | null> {
   return null;
 }
 
-/** Saves the latest state about a second after the last change, one save at a time, and at once on `flush` (quitting). */
+/** Saves the latest state about a second after the last change, one save at a time, and at once on `flush` (quitting). What
+ * can't be saved, as on a full disk, waits for the next change or for quitting. */
 export class Autosave {
   private pending: Project | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -55,20 +59,26 @@ export class Autosave {
   changed(project: Project): void {
     this.pending = project;
     if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.flush(), this.delayMilliseconds);
+    this.timer = setTimeout(() => void this.flush().catch(() => undefined), this.delayMilliseconds); // logged where it failed
   }
 
   /** Saves what's pending now, after any save already under way. */
   flush(): Promise<void> {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.saving = this.saving.catch(() => undefined).then(() => this.savePending());
+    return this.saving;
+  }
+
+  private async savePending(): Promise<void> {
     const project = this.pending;
-    this.pending = null;
-    if (!project) return this.saving;
-    this.saving = this.saving.catch(() => undefined).then(() => saveProject(this.file, project)).catch((error: unknown) => {
+    if (!project) return;
+    try {
+      await saveProject(this.file, project);
+    } catch (error) {
       logError("project_unsaved", errorName(error));
       throw error;
-    });
-    return this.saving;
+    }
+    if (this.pending === project) this.pending = null; // else a change came while it was being saved
   }
 }
