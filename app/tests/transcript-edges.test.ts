@@ -11,7 +11,7 @@ import { ClipEditor } from "../src/edit/clip-editor.ts";
 import { emptyEdit } from "../src/edit/timeline.ts";
 import type { Cut, Stretch } from "../src/shared/cuts.ts";
 import { DEFAULT_CHOICES } from "../src/shared/project.ts";
-import { flicksOf, type Flicks } from "../src/shared/time.ts";
+import { flicksOf, secondsOf, type Flicks } from "../src/shared/time.ts";
 import type { Word } from "../src/shared/transcript.ts";
 import { extendToPause, pauseSelected, select, selectedRange, shouldToggleMark, START, type WordCursor } from "../src/transcript-selection.ts";
 import { transcriptView } from "../src/transcript-view.ts";
@@ -230,45 +230,114 @@ describe("correcting words in the transcript", () => {
     expect(went).toEqual([[2, 3], [0, 1], [2, 3], [1, 2]]);
   });
 
-  it.each(["pointerup", "pointercancel"])("saves what was typed only at the %s of the press that left the field, so nothing moves from under the mouse", (end) => {
+  it("goes on from the match that's selected, though the words have changed since Find was closed", () => {
+    const editor = editorOf(wordsOf("no", "go", "go", "go"), 6);
+    const { view, words, findInput, list } = mountView(editor);
+    editor.onChange(view.render);
+    const selected = () => words().flatMap((span, at) => (span.getAttribute("aria-selected") === "true" ? [at] : []));
+    view.openFind();
+    findInput.value = "go go";
+    dispatch(findInput, "input");
+    dispatch(findInput, "keydown", { key: "Enter" });
+    dispatch(findInput, "keydown", { key: "Escape" });
+    expect(selected()).toEqual([1, 2]);
+    editor.fixWord(0, "go"); // now the second match
+    dispatch(list, "keydown", { key: "g", ctrlKey: true });
+    expect(selected()).toEqual([2, 3]);
+  });
+
+  /** The view with a word being corrected, in a page where the mouse can be held down: what's pressed takes the focus from
+   * the field, and the page hears the button let go before the list does. */
+  function correctingWithTheMouse() {
     const editor = editorOf(englishTalk(), TALK_SECONDS);
-    const { view, words, bar, correction, list } = mountView(editor);
+    const mounted = mountView(editor);
+    const { view, words, bar, correction, list } = mounted;
     editor.onChange(view.render);
     const page = new EventTarget();
     let pressed = false;
     vi.stubGlobal("document", { ...document, activeElement: null, addEventListener: page.addEventListener.bind(page),
       querySelector: (selector: string) => (selector === ":active" && pressed ? {} : null) });
-    const shown = () => [correction.hidden, words()[3]!.textContent];
-    const type = (text: string) => {
-      mouseClick(words()[3]!, { detail: 2 });
-      findElements(bar, (each) => each.textContent === wordsShown.transcript.correct)[0]!.onclick!();
-      correction.value = text;
+    list.focus = () => dispatch(correction, "blur");
+    return {
+      ...mounted, editor, page,
+      /** Whether the field is closed, and what the word it was opened on reads. */
+      shown: () => [correction.hidden, words()[3]!.textContent],
+      type: (text: string) => {
+        mouseClick(words()[3]!, { detail: 2 });
+        findElements(bar, (each) => each.textContent === wordsShown.transcript.correct)[0]!.onclick!();
+        correction.value = text;
+      },
+      hold: (target: FakeElement) => {
+        pressed = true;
+        dispatch(target, "pointerdown", { button: 0, detail: 0, shiftKey: false, pointerId: 1 });
+        dispatch(target, "mousedown", { button: 0, detail: 1, shiftKey: false });
+      },
+      letGo: (end = "pointerup") => {
+        pressed = false;
+        page.dispatchEvent(new Event(end));
+        dispatch(list, end, { button: 0, pointerId: 1 });
+      },
     };
+  }
 
+  it.each(["pointerup", "pointercancel"])("saves what was typed only at the %s of the press that left the field, so nothing moves from under the mouse", (end) => {
+    const { editor, words, correction, shown, type, hold, letGo } = correctingWithTheMouse();
+    const heard = editor.words[3]!.text;
     type("our");
-    pressed = true;
-    dispatch(correction, "blur");
-    expect(shown()).toEqual([false, editor.words[3]!.text]);
-    page.dispatchEvent(new Event(end));
+    hold(words()[5]!);
+    expect(shown()).toEqual([true, heard]);
+    letGo(end);
     expect(shown()).toEqual([true, "our"]);
 
-    pressed = false;
     type("their");
-    for (const later of ["pointerup", "pointercancel"]) page.dispatchEvent(new Event(later)); // another press, which left nothing
+    letGo(end); // another press, which left nothing
     expect(shown()).toEqual([false, "our"]);
     dispatch(correction, "blur"); // left by a key
     expect(shown()).toEqual([true, "their"]);
+  });
 
+  it("corrects the word it's opened on when C is pressed while the mouse is down on another, and that press is over", () => {
+    const { words, correction, list, sought, shown, type, hold, letGo } = correctingWithTheMouse();
     type("his");
-    pressed = true;
-    dispatch(correction, "blur");
-    dispatch(list, "keydown", { key: "c" }); // while the mouse is still down on another word
+    sought.length = 0;
+    hold(words()[5]!);
+    dispatch(list, "keydown", { key: "c" });
     expect([...shown(), correction.value]).toEqual([false, "his", "his"]);
     correction.value = "hers";
-    page.dispatchEvent(new Event(end));
+    dispatch(list, "pointermove", { clientX: 0, clientY: 0 });
+    letGo();
     expect([...shown(), correction.value]).toEqual([false, "his", "hers"]); // the field just opened isn't the one that was left
+    expect(words().findIndex((each) => each.classList.contains("caret"))).toBe(3); // which the field sits over
+    expect(sought).toEqual([]);
     dispatch(correction, "keydown", { key: "Enter" });
     expect(shown()).toEqual([true, "hers"]);
+  });
+
+  // "our." ends a sentence, so the paragraphs are drawn again as it's saved.
+  it.each(["our", "our."])("saves “%s” and does what a click does, when a word, a pause or a possible um is clicked while it's being typed", (text) => {
+    const { editor, words, pills, sought, cutMarks, shown, type, hold, letGo } = correctingWithTheMouse();
+    type(text);
+    sought.length = 0;
+    hold(words()[5]!);
+    letGo();
+    expect(shown()).toEqual([true, text]);
+    expect(sought).toEqual([secondsOf(editor.words[5]!.start)]);
+    editor.undo();
+
+    const pause = pills().length - 1; // the one after word 30
+    type(text);
+    hold(pills()[pause]!);
+    letGo();
+    expect(shown()).toEqual([true, text]);
+    expect(pills().map((each) => each.classList.contains("cut"))).toEqual(pills().map((_each, index) => index === pause));
+    for (let undone = 0; undone < 2; undone++) editor.undo();
+
+    type(text);
+    hold(words()[UM]!);
+    letGo();
+    expect(shown()).toEqual([true, text]);
+    expect(editor.wordStates()[UM]).toBe("cut");
+    expect(cutMarks).toHaveLength(2);
   });
 
   it("cuts the word that was corrected when Cut is pressed while it's being typed, though Find has gone on to its next match", () => {

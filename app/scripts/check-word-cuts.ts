@@ -203,9 +203,9 @@ try {
     await typing.fill("hubnx");
     await undoButton!.hover();
     await page.mouse.down();
-    expect((await typing.isVisible()) && (await doubled.innerText()) === heardAs, "nothing changed while Undo was being pressed");
+    expect((await typing.isHidden()) && (await doubled.innerText()) === heardAs, "no word changed while Undo was being pressed");
     await page.mouse.up();
-    expect((await typing.isHidden()) && (await doubled.innerText()) === heardAs, "let go, the correction was saved and Undo took it back");
+    expect((await doubled.innerText()) === heardAs, "let go, the correction was saved and Undo took it back");
     await redoButton!.click();
     expect((await doubled.innerText()) === "hubnx", "as Redo shows");
     await undoButton!.click();
@@ -217,6 +217,14 @@ try {
     expect((await doubled.innerText()) === "hubnx" && (await typing.isHidden()), "a click on another word kept the correction being typed");
     await page.keyboard.press("ControlOrMeta+z");
     expect((await doubled.innerText()) === heardAs, "and undo took it back");
+    // A pause clicked is cut by that click, though the words are drawn again as it's let go: the correction ends a sentence.
+    await doubled.dblclick();
+    await bar(page).getByRole("button", { name: words.transcript.correct }).click();
+    await typing.fill("hubnx.");
+    await list.locator(".pause").last().click();
+    expect((await doubled.innerText()) === "hubnx." && (await list.locator(".pause.cut").count()) === 1, "a click on a pause kept the correction and cut the pause");
+    for (let undone = 0; undone < 2; undone++) await page.keyboard.press("ControlOrMeta+z");
+    expect((await doubled.innerText()) === heardAs && (await list.locator(".pause.cut").count()) === 0, "two undos took both back");
     // L and K go on to the player from the words, where a click leaves the focus. K first: the cut heard above may still
     // be playing.
     await page.keyboard.press("k");

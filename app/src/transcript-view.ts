@@ -125,8 +125,11 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   /** A press on an option, until it's let go: a drag once it reaches another word. `detail` holds the click count so
    * the second click of a double-click on a pill or possible "um" doesn't toggle it back. */
   let press: { option: Option; dragged: boolean; detail: number } | null = null;
-  /** The word the input corrects, as shown when it opened: the caret can be on another by the time it's saved. */
+  /** The word the input corrects, as shown when it opened. */
   let correcting: Word | null = null;
+  /** What was typed in an input that's been left, until the press that left it is let go: the caret can be on another word by
+   * then. */
+  let typed: { word: Word; text: string } | null = null;
   /** Why the last cut was refused, said in the bar until the selection changes. */
   let refusal: string | null = null;
   // Find's: the words as plain text (built once per transcript), what's typed, its matches and the one shown.
@@ -168,17 +171,19 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
    * again, the caret and selection carried over by time. */
   const drawWords = (words: readonly Word[]) => {
     const kept = sharedWords(drawnWords, words);
-    if (!correction.hidden && placeOfCorrected(words) < 0) closeCorrection(); // a finished transcript can replace its word
+    if (!correction.hidden && placeOf(correcting, words) < 0) closeCorrection(); // a finished transcript can replace its word
     // Keep the spans (including the playing word) for corrections that leave paragraph breaks in place.
     const sameTimes = kept < drawnWords.length && sameStretches(drawnWords, words);
     const changed = sameTimes ? changedIndexes(drawnWords, words) : [];
     if (sameTimes && changed.every((index) => endsSentence(drawnWords[index]!.text) === endsSentence(words[index]!.text))) {
       for (const index of changed) spans[index]!.textContent = words[index]!.text;
     } else if (kept < drawnWords.length) {
-      if (!sameTimes) cursor = rebase(cursor, drawnWords, words);
-      press = null; // the word it was on has gone
+      if (!sameTimes) {
+        cursor = rebase(cursor, drawnWords, words);
+        press = null; // the word it was on has gone
+      }
       list.replaceChildren();
-      [spans, states, pills, pillsBefore, fillerAt, fillerCanPutBack] = [[], [], [], new Map(), new Map(), new Map()];
+      [spans, states, pills, pillsBefore] = [[], [], [], new Map()];
       [lastParagraph, caretElement, drawnRange, sentRange, lit] = [null, null, null, null, null];
       appendWords(words, 0);
     } else appendWords(words, kept);
@@ -191,7 +196,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
 
   /** The pills drawn again, the proposals being new (a spacing chosen, the sound map arrived): a few hundred an hour. */
   const drawPills = () => {
-    if (press?.option.kind === "pause") press = null; // and so has the pill it was on
+    const pressed = press?.option.kind === "pause" ? press.option.pill.cut : null;
     for (const pill of pills) {
       pill.element.remove();
       pill.space.remove();
@@ -210,6 +215,11 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
       }
       pills.push(...placed);
       pillsBefore.set(index, placed);
+    }
+    if (press && pressed) {
+      // It goes on with the same pause's new pill, as when it leaves a correction; with the pause gone, it's over.
+      const pill = pills.find((each) => samePlace(each.cut, pressed));
+      press = pill ? { ...press, option: { kind: "pause", pill } } : null;
     }
     cursor = withPauseDrawn(cursor, layout);
   };
@@ -373,21 +383,32 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     if (speak) announceSelection();
   };
 
-  const placeOfCorrected = (words: readonly Word[]) => words.findIndex((word) => word.start === correcting?.start && word.text === correcting.text);
-  const fixWord = () => editing.fixWord(placeOfCorrected(drawnWords), correction.value);
+  const placeOf = (word: Word | null, words: readonly Word[]) => words.findIndex((each) => each.start === word?.start && each.text === word.text);
 
-  /** Closes the field and saves what was typed; one left empty changes nothing. */
-  const keepCorrection = () => {
-    if (correction.hidden) return; // its word has gone meanwhile
+  /** Closes the input, what's in it still to be saved. */
+  const leaveCorrection = () => {
+    if (correction.hidden) return;
     correction.hidden = true;
-    fixWord();
+    typed = { word: correcting!, text: correction.value };
+  };
+
+  /** Saves what was typed in an input that's been left: left empty, or its word gone meanwhile, it changes nothing. */
+  const saveTyped = () => {
+    if (!typed) return;
+    const { word, text } = typed;
+    typed = null;
+    editing.fixWord(placeOf(word, drawnWords), text);
     render();
   };
 
-  // The input sits over the word, outside the listbox so typing keeps its own keys and focus.
+  // The input sits over the caret's word, outside the listbox so typing keeps its own keys and focus. C can come while the
+  // mouse is down on another word, before the press that left the last input is let go: that one is saved first, and the press
+  // is over, so the caret stays on the word being corrected.
   const correct = () => {
-    keepCorrection(); // C can come before the press that left the field is let go
-    correcting = { ...drawnWords[cursor.caret]! }; // each opening its own, by which what waits for that press knows it
+    leaveCorrection();
+    saveTyped();
+    press = null;
+    correcting = drawnWords[cursor.caret]!;
     correction.value = correcting.text;
     correction.setCustomValidity("");
     correction.hidden = false;
@@ -401,21 +422,19 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     list.focus({ preventScroll: true });
   };
 
-  // Left for something else in the window, it keeps what was typed, as Enter does. When it's the window that's left, to
-  // look up how a name is spelled, it stays as it is.
+  // Left for something else in the window, what was typed is saved, as Enter does. When it's the window that's left, to look
+  // up how a name is spelled, it stays as it is.
   correction.addEventListener("blur", () => {
     if (correction.hidden || document.activeElement === correction) return;
-    const left = correcting;
-    afterPress(() => {
-      if (correcting === left) keepCorrection();
-    });
+    leaveCorrection();
+    afterPress(saveTyped);
   });
   correction.addEventListener("input", () => correction.setCustomValidity(""));
   correction.addEventListener("keydown", (event) => {
     if (event.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
     event.preventDefault();
     if (event.key === "Enter") {
-      const refused = fixWord();
+      const refused = editing.fixWord(placeOf(correcting, drawnWords), correction.value);
       if (refused) {
         correction.setCustomValidity(shown.fixRefusals[refused]);
         correction.reportValidity();
@@ -679,8 +698,10 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     const range = selectedRange(cursor);
     const shownMatch = matches[current];
     if (direction === "forward" && shownMatch && !matchSelected(shownMatch, range) && selectShown) return showMatch("selected");
-    // The next one after a match can start inside it.
-    const forwardFrom = range ? (matchSelected(shownMatch, range) ? range.first : range.last) + 1 : cursor.caret;
+    // From the selection, the words having changed perhaps since `current` was shown. The next one after a match can start
+    // inside it.
+    const onMatch = matches.some((match) => matchSelected(match, range));
+    const forwardFrom = range ? (onMatch ? range.first : range.last) + 1 : cursor.caret;
     const from = direction === "forward" ? forwardFrom : (range ? range.first : cursor.caret);
     current = matchFrom(matches, from, direction);
     showMatch("selected");

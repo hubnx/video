@@ -37,6 +37,10 @@ describe("matching", () => {
     expect(findPhrase(phraseIndex(wordsOf("go", "go", "go", "stop")), "go go")).toEqual([{ first: 0, last: 1 }, { first: 1, last: 2 }]);
   });
 
+  it("reaches the next word when a phrase that starts in a word of several does, once per word all the same", () => {
+    expect(findPhrase(phraseIndex(wordsOf("New York New", "York", "New", "York")), "new york")).toEqual([{ first: 0, last: 1 }, { first: 2, last: 3 }]);
+  });
+
   it("finds nothing for an empty or punctuation-only query", () => {
     expect(findPhrase(index, "")).toEqual([]);
     expect(findPhrase(index, " ,. ")).toEqual([]);
