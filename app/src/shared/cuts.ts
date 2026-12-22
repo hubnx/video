@@ -74,15 +74,34 @@ export function withoutSpeech(quiet: readonly Stretch[], speech: readonly Stretc
 
 /** What plays once `cuts` are taken out of a clip `duration` long: the kept stretches, in order. */
 export function kept(duration: Flicks, cuts: readonly Stretch[]): Stretch[] {
-  const sorted = [...cuts].sort((one, other) => one.start - other.start);
+  return keptIn({ start: 0 as Flicks, end: duration }, mergedStretches(cuts));
+}
+
+/** What's left of `stretch` once `merged` (sorted and joined, as `mergedStretches` makes them) is taken out of it, in
+ * order. */
+export function keptIn(stretch: Stretch, merged: readonly Stretch[]): Stretch[] {
   const stretches: Stretch[] = [];
-  let at = 0 as Flicks;
-  for (const cut of sorted) {
+  let at = stretch.start;
+  for (let index = Math.max(0, lastUpTo(merged, at, (cut) => cut.start)); index < merged.length; index++) {
+    const cut = merged[index]!;
+    if (cut.start >= stretch.end) break;
     if (cut.start > at) stretches.push({ start: at, end: cut.start });
     at = Math.max(at, cut.end) as Flicks;
   }
-  if (at < duration) stretches.push({ start: at, end: duration });
+  if (at < stretch.end) stretches.push({ start: at, end: stretch.end });
   return stretches;
+}
+
+/** The place in `sorted` of the last item whose time is `time` or before it, or -1 when every one is later. */
+export function lastUpTo<Item>(sorted: readonly Item[], time: Flicks, timeOf: (item: Item) => Flicks): number {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (timeOf(sorted[middle]!) <= time) low = middle + 1;
+    else high = middle;
+  }
+  return low - 1;
 }
 
 /** How much shorter the cuts make it, in seconds: for "23 silences, 1 min 40 s shorter". Overlapping cuts count twice,
@@ -108,13 +127,6 @@ export function mergedStretches(stretches: readonly Stretch[]): Stretch[] {
 /** Whether `stretch` lies wholly inside one of `merged` (sorted and joined, as `mergedStretches` makes them). */
 export function isCoveredBy(merged: readonly Stretch[], stretch: Stretch): boolean {
   // The last cut starting at or before the stretch: the only one that can hold it, since merged cuts never overlap.
-  let low = 0;
-  let high = merged.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if (merged[middle]!.start <= stretch.start) low = middle + 1;
-    else high = middle;
-  }
-  const holder = merged[low - 1];
+  const holder = merged[lastUpTo(merged, stretch.start, (cut) => cut.start)];
   return holder !== undefined && holder.end >= stretch.end;
 }

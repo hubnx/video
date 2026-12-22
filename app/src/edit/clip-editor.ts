@@ -3,8 +3,10 @@
  * spacing. The transcript, the captions, the preview's playing and the timeline all read what they show from here, and
  * every change goes through here, so each is one step of undo and every view hears of it.
  */
+import { produce } from "immer";
 import { isCoveredBy, mergedStretches, secondsSaved, type Cut, type Stretch } from "../shared/cuts.ts";
 import type { ClipFaces } from "../shared/faces.ts";
+import { program, type Program } from "../shared/program.ts";
 import { DEFAULT_CHOICES, tracksFromSegments, type Choices, type Edit, type FramePlacement, type Removed, type Segment, type TrackClip, type WordFix } from "../shared/project.ts";
 import type { CaptionStyle } from "../preview/captions.ts";
 import { flicksOf, secondsOf, type Flicks } from "../shared/time.ts";
@@ -53,14 +55,7 @@ export class ClipEditor implements WordEditing {
   constructor(clipId: string, duration: Flicks, saved: { edit: Edit; choices: Choices } | null) {
     this.clipId = clipId;
     this.duration = duration;
-    const base = saved?.edit ?? emptyEdit();
-    const initial: Edit = base.tracks.some((track) => track.kind === "video")
-      ? base
-      : {
-        ...base,
-        tracks: [...tracksFromSegments(duration > 0 ? segments(base, clipId, duration) : []), ...base.tracks],
-      };
-    this.history = new History<Edit>(initial);
+    this.history = new History<Edit>(produce(saved?.edit ?? emptyEdit(), (edit) => this.keepPrimaryInStep(edit)));
     const choices = saved?.choices ?? DEFAULT_CHOICES;
     this.spacing = choices.spacing;
     this.captionStyle = choices.captionStyle;
@@ -88,9 +83,15 @@ export class ClipEditor implements WordEditing {
     return this.history.state;
   }
 
-  /** What plays, in order. */
+  /** What plays on every track. */
+  get program(): Program {
+    return this.programOf(this.edit.tracks, this.cuts, this.clipId);
+  }
+
+  /** What plays on the primary track, in order. */
   get segments(): Segment[] {
-    return segments({ removed: this.cuts, splits: this.edit.splits }, this.clipId, this.duration);
+    const pieces = this.program.primary?.pieces ?? [];
+    return pieces.flatMap(({ clip: { clipId }, sourceIn, sourceOut }) => (clipId === undefined ? [] : [{ clipId, from: sourceIn, to: sourceOut }]));
   }
 
   // Worked out again only when what they're made from is replaced: Immer gives the edit's `removed` a new list only when
@@ -120,6 +121,7 @@ export class ClipEditor implements WordEditing {
     const made = ({ cut }: FillerCut) => removed.some(({ reason, start, end }) => reason === "filler" && start === cut.start && end === cut.end);
     return new Map(heard.filter((each) => still.has(each) || made(each)).map(({ word, cut }) => [word, cut]));
   });
+  private readonly programOf = remembered(program);
   private readonly states = remembered(wordStatesOf);
   private readonly quietOf = remembered(quietWithoutVoice);
 
@@ -453,17 +455,18 @@ export class ClipEditor implements WordEditing {
     const beforeSplits = this.edit.splits;
     this.history.change((edit) => {
       recipe(edit);
-      if (sameRemoved(beforeRemoved, edit.removed) && sameSplits(beforeSplits, edit.splits)) return;
-      const parts = this.duration > 0 ? segments(edit, this.clipId, this.duration) : [];
-      const primary = tracksFromSegments(parts)[0]!;
-      const index = edit.tracks.findIndex((track) => track.kind === "video");
-      if (index >= 0) {
-        const existing = edit.tracks[index]!;
-        if (!sameTrackClips(existing.clips, primary.clips)) existing.clips = primary.clips;
-      } else {
-        edit.tracks.unshift(primary);
-      }
+      if (!sameRemoved(beforeRemoved, edit.removed) || !sameSplits(beforeSplits, edit.splits)) this.keepPrimaryInStep(edit);
     });
+  }
+
+  /** Makes the primary video track what the cuts and splits leave of the clip. They decide what plays, when a project opens
+   * too: a saved track can be empty (its clip's length wasn't known when its older format was opened) or say something
+   * else, and nothing lets a person change the track itself yet. */
+  private keepPrimaryInStep(edit: Edit): void {
+    const primary = tracksFromSegments(this.duration > 0 ? segments(edit, this.clipId, this.duration) : [])[0]!;
+    const existing = edit.tracks.find((track) => track.kind === "video");
+    if (!existing) edit.tracks.unshift(primary);
+    else if (!sameTrackClips(existing.clips, primary.clips)) existing.clips = primary.clips;
   }
 
   get canUndo(): boolean {
