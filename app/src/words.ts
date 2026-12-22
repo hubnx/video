@@ -136,8 +136,9 @@ export const words = {
   },
   cleanup: {
     label: "Clean up",
-    cleanUp: (count: number) => `Clean up: ${count} ${count === 1 ? "silence" : "silences"}`,
-    putBackAll: "Put all the silences back",
+    // "Pause" everywhere on this panel, never "silence" beside it (the test chat's read of the 12-20 screens).
+    cleanUp: (count: number) => `Clean up: ${count} ${count === 1 ? "pause" : "pauses"}`,
+    putBackAll: "Put all the pauses back",
     // After some are put back by hand: the rest one press away, and what's still cut.
     cutTheRest: "Cut the rest",
     wouldSave: (seconds: number) => `${duration(seconds)} shorter`,

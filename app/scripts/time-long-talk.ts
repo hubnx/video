@@ -21,6 +21,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron } from "playwright-core";
+import { words } from "../src/words.ts";
 import { appFolder, electronEnvironment, electronProgram, oursRunning, watchFrontmost } from "./start.ts";
 
 const stillBehind = watchFrontmost();
@@ -65,7 +66,7 @@ try {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [chosen] });
   }, talk);
   zero = Date.now();
-  await page.getByRole("button", { name: "Choose a video" }).click();
+  await page.getByRole("button", { name: words.start.choose }).click();
   await page.locator(".word").first().waitFor({ timeout: LONG });
   mark("firstWords");
   const cleanUp = page.getByRole("button", { name: /^Clean up: \d+ silences?$/ });
@@ -73,23 +74,23 @@ try {
   mark("captioned");
   silences = Number(/(\d+)/.exec(await cleanUp.innerText())![1]);
   await cleanUp.click();
-  await page.getByRole("button", { name: "Put all the silences back" }).waitFor({ timeout: LONG });
+  await page.getByRole("button", { name: words.cleanup.putBackAll }).waitFor({ timeout: LONG });
   mark("cleanedUp");
   await page.getByLabel("Short (9:16)").check();
   await page.locator('.shorts-status[data-search="found"], .shorts-status[data-search="failed"]').waitFor({ state: "attached", timeout: LONG });
   const search = await page.locator(".shorts-status").getAttribute("data-search");
   if (search !== "found") throw new Error(`LONG_TALK_SPEAKER_NOT_FOUND: the speaker search ended as "${search}"`);
   mark("speakerFound");
-  await page.getByRole("button", { name: "Export", exact: true }).first().click();
+  await page.getByRole("button", { name: words.export.open, exact: true }).first().click();
   await page.locator("dialog.export[open]").waitFor();
   await app.evaluate(({ dialog }, chosen) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: chosen });
   }, exported);
   await page.getByRole("radio", { name: "Short (9:16)" }).click();
-  await page.getByRole("button", { name: "Change…" }).click();
+  await page.getByRole("button", { name: words.export.change }).click();
   await page.waitForTimeout(1000);
   const exportStarted = Date.now();
-  await page.locator("dialog.export").getByRole("button", { name: "Export", exact: true }).click();
+  await page.locator("dialog.export").getByRole("button", { name: words.export.start, exact: true }).click();
   await page.getByText(/^Saved as /).waitFor({ timeout: LONG });
   mark("exported");
   minutes.exportOnly = Math.round(((Date.now() - exportStarted) / 60_000) * 100) / 100;

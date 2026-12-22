@@ -1,5 +1,5 @@
 /**
- * The clean-up panel above the transcript: one press cuts every proposed silence ("Clean up: 23 silences"), the pause
+ * The clean-up panel above the transcript: one press cuts every proposed silence ("Clean up: 23 pauses"), the pause
  * spacing as a three-way choice, voice clean-up and smooth jump cuts as switches, a quiet line counting the possible
  * "um"s marked in the transcript (English only, never on the button: gate on day 1's numbers), and undo and redo in
  * view, so a cut is always one press from coming back.

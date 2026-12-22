@@ -63,11 +63,14 @@ export async function previewView(address: string, duration: number): Promise<Pr
   const bar = element("input", { type: "range", className: "preview-bar", min: "0", max: String(duration), step: "any", value: "0",
     attributes: { "aria-label": words.preview.position } });
   const timeListeners: ((seconds: number) => void)[] = [];
+  // The bar's played part, drawn by styles.css › .preview-bar from this share.
+  const showPlayed = () => bar.style.setProperty("--played", `${duration > 0 ? (Number(bar.value) / duration) * 100 : 0}%`);
 
   const update = () => {
     playButton.textContent = player.playing ? words.preview.pause : words.preview.play;
     time.textContent = `${clockTime(player.time)} / ${clockTime(duration)}`;
     if (document.activeElement !== bar) bar.value = String(player.time);
+    showPlayed();
     canvas.dataset.drawn = String(player.drawnTimestamp ?? "");
     canvas.dataset.clock = String(player.time);
     canvas.dataset.view = player.drawnView ? JSON.stringify(player.drawnView) : "";
@@ -75,7 +78,10 @@ export async function previewView(address: string, duration: number): Promise<Pr
   };
   const player = new Player(frames, clock, compositor, duration, update);
   playButton.addEventListener("click", () => (player.playing ? player.pause() : player.play()));
-  bar.addEventListener("input", () => void player.seek(Number(bar.value)));
+  bar.addEventListener("input", () => {
+    showPlayed();
+    void player.seek(Number(bar.value));
+  });
 
   // The captions' own canvas, the picture's size, laid over each frame (compositor.ts › drawOverlay).
   const overlay = new OffscreenCanvas(1, 1);

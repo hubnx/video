@@ -380,6 +380,12 @@ button:disabled {
   text-decoration: line-through;
 }
 
+/* The word being said inside a cut stretch (the playhead parked in cut time): the accent's own text colour, still
+   struck. The muted grey on the accent read about 2:1 (the test chat's read of the 12-20 screens). */
+.word.removed.said {
+  color: var(--on-accent);
+}
+
 /* A proposed silence between words: outlined; once cut, filled and struck, a click putting it back. */
 .pause {
   cursor: pointer;
@@ -652,9 +658,32 @@ button:disabled {
   margin-top: 12px;
 }
 
+/* The scrub bar, drawn by us in both themes: given only an accent colour, Chromium picks its own track colour against
+   it, near white in the dark theme (the test chat's read of the 12-20 screens). The played part in the accent, the rest
+   in the strong line colour; preview-view.ts sets --played as the playhead moves. */
 .preview-bar {
   flex: 1;
-  accent-color: var(--accent);
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.preview-bar::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) var(--played, 0%), var(--line-strong) var(--played, 0%));
+}
+
+.preview-bar::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 .preview-time {

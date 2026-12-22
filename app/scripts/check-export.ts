@@ -8,7 +8,9 @@
  *   - the flash and the beep, now at 4 s, still within a frame of each other.
  * Then the talk clip is exported with its captions in the picture, and the captions are found in the file; and a minute of
  * 4K HEVC, a phone's, at 4K; an HDR phone clip, whose export waits for its edit copy (SDR); a clip whose sound starts
- * late, still in sync; and one with no sound. Each export's time is recorded with this computer's processor in timings.json (docs/plan.md
+ * late, still in sync; one with no sound; and, where this computer's encoder offers it, the numbered clip as HEVC,
+ * opened by a real drop on the start screen (a file from the disk, so the preload's getPathForFile and the main
+ * process's checks run as for one from the Finder). Each export's time is recorded with this computer's processor in timings.json (docs/plan.md
  * › Risks keeps them). Into video/local/export-check/, replaced each run. The clips come from check-preview.ts,
  * check-transcript.ts, check-import.ts and time-edit-copy.ts.
  *
@@ -18,7 +20,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import path from "node:path";
-import { _electron as electron, type ElectronApplication, type Page } from "playwright-core";
+import { _electron as electron, type ElectronApplication, type Locator, type Page } from "playwright-core";
 import { programName, targetOf } from "../electron/targets.ts";
 import type { CaptionOutput } from "../src/export/presets.ts";
 import { words } from "../src/words.ts";
@@ -46,7 +48,10 @@ const expect = (ok: boolean, what: string) => {
   if (!ok) failures.push(what);
 };
 
-async function withClip(file: string, work: (app: ElectronApplication, page: Page) => Promise<void>): Promise<void> {
+/** How a check opens its clip: the start screen's Choose button (the system's picker answered), or a drop on it. */
+type Opening = "chooser" | "drop";
+
+async function withClip(file: string, work: (app: ElectronApplication, page: Page) => Promise<void>, opening: Opening = "chooser"): Promise<void> {
   rmSync(path.join(local, "app-data"), { recursive: true, force: true });
   const app = await electron.launch({ executablePath: electronProgram(), args: [appFolder], env: electronEnvironment() as Record<string, string> });
   try {
@@ -54,15 +59,38 @@ async function withClip(file: string, work: (app: ElectronApplication, page: Pag
     page.on("pageerror", (error) => failures.push(`window error: ${error.message}`));
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1280, 800));
     await page.getByRole("heading", { name: words.start.heading }).waitFor();
-    await app.evaluate(({ dialog }, chosen) => {
-      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [chosen] });
-    }, file);
-    await page.getByRole("button", { name: words.start.choose }).click();
+    if (opening === "drop") await dropOnStart(page, file);
+    else {
+      await app.evaluate(({ dialog }, chosen) => {
+        dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [chosen] });
+      }, file);
+      await page.getByRole("button", { name: words.start.choose }).click();
+    }
     await page.locator(".preview-canvas[data-drawn]").waitFor({ timeout: 10 * 60_000 });
     await work(app, page);
   } finally {
     await app.close();
   }
+}
+
+/** Drops `file` on the start screen as the Finder would: a File the page holds from the disk (filled into a file input
+ * the way the system's picker fills one), never one made in the page, for which getPathForFile answers "" and the
+ * app refuses. */
+async function dropOnStart(page: Page, file: string): Promise<void> {
+  const input = page.locator("input.check-drop-source");
+  await page.evaluate(() => {
+    const source = Object.assign(document.createElement("input"), { type: "file", className: "check-drop-source", hidden: true });
+    document.body.append(source);
+  });
+  await input.setInputFiles(file);
+  await input.evaluate((source: HTMLInputElement) => {
+    const dropped = new DataTransfer();
+    dropped.items.add(source.files![0]!);
+    const area = document.querySelector(".drop-area")!;
+    area.dispatchEvent(new DragEvent("dragover", { dataTransfer: dropped, bubbles: true, cancelable: true }));
+    area.dispatchEvent(new DragEvent("drop", { dataTransfer: dropped, bubbles: true, cancelable: true }));
+    source.remove();
+  });
 }
 
 /** Opens the export dialog, checks where it offers to save (beside the clip, as its name plus "edited"), and changes
@@ -87,6 +115,11 @@ async function openExportTo(app: ElectronApplication, page: Page, clip: string, 
 async function exportTo(app: ElectronApplication, page: Page, clip: string, file: string | null, captions: CaptionOutput, pictureWhileRunning?: string): Promise<number> {
   const dialog = await openExportTo(app, page, clip, file);
   await dialog.getByRole("radio", { name: words.export.captionOutputs[captions] }).click();
+  return runExport(page, dialog, clip, file, pictureWhileRunning);
+}
+
+/** Starts the export the open dialog is set up for and waits for it to end; returns how long it took. */
+async function runExport(page: Page, dialog: Locator, clip: string, file: string | null, pictureWhileRunning?: string): Promise<number> {
   const started = Date.now();
   await dialog.getByRole("button", { name: words.export.start, exact: true }).click();
   if (pictureWhileRunning) {
@@ -186,6 +219,37 @@ try {
   });
   const silentStreams = execFileSync(ffprobe, ["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", silentOut], { encoding: "utf8" }).trim();
   expect(silentStreams === "video", `a clip with no sound exports as the picture alone (${silentStreams.replaceAll("\n", ", ")})`);
+
+  // HEVC, where this computer's encoder offers it (the dialog shows the choice only then), on the numbered clip opened
+  // by a real drop: in the hvc1 tag Apple's players need, every frame where it was, the beep with the flash.
+  // REQUIRE_HEVC=1 fails a computer that doesn't offer it.
+  const hevcOut = path.join(folder, "numbered-hevc.mp4");
+  const hevc = { seconds: null as number | null };
+  await withClip(numbered, async (app, page) => {
+    expect(true, "a file dropped on the start screen opens");
+    const dialog = await openExportTo(app, page, numbered, hevcOut);
+    const choice = dialog.getByRole("radio", { name: words.export.codecs.hevc });
+    if (!(await choice.waitFor({ timeout: 30_000 }).then(() => true, () => false))) return;
+    await choice.click();
+    await dialog.getByText(words.export.hevcHint).waitFor({ timeout: 10_000 });
+    await page.screenshot({ path: path.join(local, "screens", "7-export-hevc-laptop-light.png") });
+    hevc.seconds = await runExport(page, dialog, numbered, hevcOut);
+  }, "drop");
+  if (hevc.seconds === null) expect(process.env.REQUIRE_HEVC !== "1", "HEVC isn't offered on this computer, and the dialog doesn't show it");
+  else {
+    timings.hevc = hevc.seconds;
+    const [codecName, tag, hevcFrames] = execFileSync(ffprobe, ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name,codec_tag_string,nb_frames",
+      "-of", "csv=p=0", hevcOut], { encoding: "utf8" }).trim().split(",");
+    expect(codecName === "hevc" && tag === "hvc1", `HEVC in the hvc1 tag Apple's players need (${codecName}, ${tag})`);
+    expect(Math.abs(Number(hevcFrames) - 300) <= 1, `${hevcFrames} HEVC frames for the clip's 10 s (300 expected)`);
+    for (const frame of [0, 150, 299]) {
+      const read = barsOf(hevcOut, frame);
+      expect(read === frame, `HEVC frame ${frame} shows the clip's frame ${frame} (read ${read})`);
+    }
+    const hevcSync = flashAndBeep(ffmpeg, hevcOut);
+    expect(hevcSync.flash === 150 && Math.abs(hevcSync.beepAt - hevcSync.flash / RATE) <= 1 / RATE + 0.01,
+      `HEVC: the beep at ${hevcSync.beepAt.toFixed(3)} s and the flash at ${(hevcSync.flash / RATE).toFixed(3)} s, within a frame`);
+  }
 
   // Captions in the picture, from the talk clip, saved where the dialog offers: beside the clip (a copy, here).
   const talkCopy = path.join(folder, path.basename(talk));
