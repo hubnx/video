@@ -13,18 +13,18 @@ import { emptyEdit, split } from "../src/edit/timeline.ts";
 import { flicksOf } from "../src/shared/time.ts";
 
 /** A file another program holds, and for how many more tries: Windows then neither reads nor renames it. */
-const held = vi.hoisted(() => ({ file: "", tries: 0 }));
+const held = vi.hoisted(() => ({ file: "", tries: 0, code: "" }));
 vi.mock("node:fs/promises", async (original) => {
   const real = await original<typeof import("node:fs/promises")>();
   const unlessHeld = <Given extends unknown[], Result>(call: (...given: Given) => Promise<Result>) => async (...given: Given) => {
-    if (given[0] === held.file && held.tries-- > 0) throw Object.assign(new Error("EBUSY"), { code: "EBUSY" });
+    if (given[0] === held.file && held.tries-- > 0) throw Object.assign(new Error(held.code), { code: held.code });
     return call(...given);
   };
   return { ...real, readFile: unlessHeld(real.readFile as (...given: unknown[]) => Promise<unknown>), rename: unlessHeld(real.rename) };
 });
 /** From here on, `name` is held for so many tries, and the waits between them take no time. */
-function hold(name: string, tries: number): void {
-  Object.assign(held, { file: name, tries });
+function hold(name: string, tries: number, code = "EBUSY"): void {
+  Object.assign(held, { file: name, tries, code });
   vi.spyOn(globalThis, "setTimeout").mockImplementation(((work: () => void) => setImmediate(work)) as unknown as typeof setTimeout);
 }
 
@@ -67,6 +67,9 @@ it("waits for a project another program holds, and refuses one that stays held r
   expect(await openProject(file)).toEqual(project(20));
   hold(file, Infinity);
   await expect(openProject(file)).rejects.toThrow("EBUSY");
+  hold(file, 1, "EIO"); // on a network drive that's away for a moment
+  await expect(openProject(file)).rejects.toThrow("EIO");
+  expect(await openProject(file)).toEqual(project(20));
 });
 
 it("saves once a file that's held is let go", async () => {

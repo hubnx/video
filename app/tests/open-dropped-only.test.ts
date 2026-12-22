@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "v
 import { CHANNELS, type OpenResult, type VideoApi } from "../src/shared/app-api.ts";
 import { startView } from "../src/start-view.ts";
 import "../electron/preload.ts";
+import { dispatch, FakeElement, findElements } from "./helpers/fake-dom.ts";
 
 // Run the real preload, recording exactly what it hands the window and what reaches IPC.
 const { exposed, getPathForFile, invoke } = vi.hoisted(() => ({
@@ -127,5 +128,21 @@ describe("the start screen", () => {
     await Promise.resolve();
     choose.dispatchEvent(new Event("click"));
     expect(chooseVideo).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it("opens one video at a time, however often it's dropped meanwhile", async () => {
+    vi.stubGlobal("document", { createElement: (tag: string) => new FakeElement(tag) });
+    const answers: ((result: OpenResult) => void)[] = [];
+    vi.stubGlobal("window", { video: { openDropped: () => new Promise<OpenResult>((resolve) => answers.push(resolve)) } });
+    const root = startView(vi.fn()) as unknown as FakeElement;
+    const dropArea = findElements(root, (each) => each.classList.contains("drop-area"))[0]!;
+    const drop = () => dispatch(dropArea, "drop", { dataTransfer: { files: [new File([], "talk.mp4")] } });
+    drop();
+    drop();
+    expect(answers).toHaveLength(1);
+    answers[0]!({ refused: "unreadable" });
+    await new Promise((resolve) => setImmediate(resolve));
+    drop();
+    expect(answers).toHaveLength(2);
   });
 });
