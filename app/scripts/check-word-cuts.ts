@@ -156,10 +156,12 @@ try {
     const selectionSeconds = secondsOf((transcript.words[14]!.end - transcript.words[10]!.start) as Flicks);
     expect(await heard(page, words.transcript.selected(5, selectionSeconds)), "the selection was said");
     await page.screenshot({ path: path.join(local, "screens", "12-word-cuts-selected-laptop-light.png") });
+    // Heard at once, a second either side, then stopped by itself: in 1.2.0 it played on to the clip's end. Those two
+    // seconds are watched for from before the key: on a busy computer they can be over before the next look.
+    const playing = page.getByRole("button", { name: words.preview.pause, exact: true }).waitFor({ timeout: 60_000 }).then(() => true, () => false);
     await page.keyboard.press("Delete");
     expect((await struck(page)) === 5, `Delete struck the five words through (${await struck(page)})`);
-    // Heard at once, a second either side, then stopped by itself: in 1.2.0 it played on to the clip's end.
-    await page.getByRole("button", { name: words.preview.pause, exact: true }).waitFor({ timeout: 5000 });
+    expect(await playing, "what's around the cut played at once");
     await page.getByRole("button", { name: words.preview.play, exact: true }).waitFor({ timeout: 60_000 });
     const stoppedAt = Number(await page.locator(".preview-bar").inputValue());
     const nextWord = Number(await transcriptWords(page).nth(15).getAttribute("data-start"));
