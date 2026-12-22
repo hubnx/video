@@ -192,7 +192,7 @@ app (G12).
 2. *Drop a video here.* The video plays at once; "Making captions… about N minutes" shows real
    progress, N being the time measured for a 20-minute video on an 8 GB computer, not a guess. The
    user can already trim and split meanwhile, so the minutes to first export don't wait on the
-   model. The first time, the app downloads the speech model and says its size first (about 0.5 GB).
+   model. The first time, the app downloads the speech model and says its size first (about 670 MB: app/electron/models.ts pins its files).
 3. The transcript sits beside the video, captions on it. *Clean up: 23 silences, 9 "um"s* is one
    button; each proposed cut is marked on the transcript and the timeline, ready to keep or undo.
 4. *Export* → size (4K is the default when the video is 4K) → *Save*. The file opens in the
