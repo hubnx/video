@@ -64,17 +64,24 @@ export function exportView(clip: Clip, editor: ClipEditor,
   let destination: ExportDestination | null = null;
   /** While the save dialog is open, and until what it answered is shown: Export goes to no place that isn't on screen. */
   let choosing = false;
+  /** How often this dialog has been opened: an answer it asked for before it was closed and opened again isn't for it. */
+  let openings = 0;
   const placeName = element("span", { className: "export-place-name" });
   const change = element("button", { type: "button", className: "quiet", textContent: words.export.change, onclick: async () => {
     if (!destination || choosing) return;
+    const asked = openings;
     choosing = true;
     updateStart();
     try {
       const picked = await window.video.changeExportDestination(clip.id, destination.path);
-      if (picked) showDestination(picked);
+      if (picked && asked === openings) showDestination(picked);
+    } catch (error) {
+      logProblem("export_destination_unchanged", error); // the place on screen stays, and is where it goes
     } finally {
-      choosing = false;
-      updateStart();
+      if (asked === openings) {
+        choosing = false;
+        updateStart();
+      }
     }
   } });
   const updateStart = () => {
@@ -278,12 +285,16 @@ export function exportView(clip: Clip, editor: ClipEditor,
     open: () => {
       showChoices();
       codecs.reset();
+      const asked = ++openings;
+      choosing = false;
       // Asked afresh each time: the last export now holds its name, so this one gets the next.
       showDestination(null);
       showDetails();
-      void window.video.exportDestination(clip.id).then(showDestination, (error: unknown) => {
+      void window.video.exportDestination(clip.id).then((suggested) => {
+        if (asked === openings) showDestination(suggested);
+      }, (error: unknown) => {
         logProblem("export_destination_unknown", error);
-        status.textContent = words.export.failed;
+        if (asked === openings) status.textContent = words.export.failed;
       });
       dialog.showModal();
     },

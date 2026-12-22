@@ -150,7 +150,17 @@ describe("zero-length and touching words", () => {
     expect(made.canUndo).toBe(false);
     made.cutWords(2, 2); // b, which it touches: its stretch is now inside a cut, and it still can't go
     expect(made.cutWords(1, 1)).toBe("no-time-to-cut");
+    expect(made.cutWords(1, 2)).toBe("no-time-to-cut"); // nor with b, which has gone already
     expect(made.wordStates()[1]).toBe("kept");
+  });
+
+  it("cuts the pause between two words that went with pieces deleted on the timeline", () => {
+    const made = new ClipEditor("c", flicksOf(PAUSED_SECONDS), { edit: { ...emptyEdit(), removed: [
+      { ...stretch(1.1, 1.7), reason: "deleted" }, { ...stretch(3.5, 4.1), reason: "deleted" }] }, choices: DEFAULT_CHOICES });
+    made.setHeard(PAUSED, soundOf(PAUSED, PAUSED_SECONDS));
+    expect(made.wordStates()).toEqual(["kept", "cut", "cut", "kept"]);
+    expect(made.cutWords(1, 2)).toBeNull();
+    expect(made.isCovered(stretch(1.7, 3.5))).toBe(true);
   });
 
   it("puts back a zero-length word's cut where two cuts meet at it", () => {
@@ -290,6 +300,15 @@ describe("possible ums and word cuts", () => {
     made.fixWord(UM, "hum");
     expect(made.wordStates()[UM]).toBe("cut");
     expect(made.cutsCovering(UM, UM)).toHaveLength(1);
+  });
+
+  it("reads an um corrected to another word as kept when the cut made for an um is another one's", () => {
+    const made = editorOf([...talk(), word("um", 18.9, 18.98), word("then", 19.7, 20)], TALK_SECONDS); // right against the last word, as the first is
+    const [first, second] = made.fillers;
+    made.toggle(first!.cut);
+    made.fixWord(second!.index, "hum");
+    made.toggle({ ...second!.cut, kind: "silence" });
+    expect([first!, second!].map(({ index }) => made.wordStates()[index])).toEqual(["cut", "kept"]);
   });
 });
 

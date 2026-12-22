@@ -8,11 +8,12 @@ import { createHash } from "node:crypto";
 import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import type { JobKind } from "../src/shared/media.ts";
+import { disk, identity, isFile, type Identity } from "./export-destination.ts";
 
 const MADE_FILE_NAMES: Record<JobKind, string> = { speech: "speech.wav", proxy: "proxy.mp4", editCopy: "edit-copy.mp4", voiceSource: "voice-48k.wav" };
 
 export class Clips {
-  private readonly originals = new Map<string, string>();
+  private readonly originals = new Map<string, { file: string; identity: Identity }>();
   private readonly folder: string;
 
   constructor(folder: string) {
@@ -24,14 +25,25 @@ export class Clips {
     const real = await realpath(file);
     const facts = await stat(real);
     const id = createHash("sha256").update(`${real}\n${facts.size}\n${facts.mtimeMs}`).digest("hex").slice(0, 20);
-    this.originals.set(id, real);
+    this.originals.set(id, { file: real, identity: identity(real) });
     return id;
   }
 
   original(id: string): string {
-    const file = this.originals.get(id);
-    if (!file) throw new Error(`no clip opened with id ${id}`);
-    return file;
+    return this.opened(id).file;
+  }
+
+  /** Whether `file` is the clip's original: the file at its place now, or the one that was opened, which may have been renamed
+   * since. */
+  isOriginal(id: string, file: string): boolean {
+    const original = this.opened(id);
+    return disk.same(file, original.file) || isFile(file, () => original.identity);
+  }
+
+  private opened(id: string): { file: string; identity: Identity } {
+    const original = this.originals.get(id);
+    if (!original) throw new Error(`no clip opened with id ${id}`);
+    return original;
   }
 
   /** Where a job's file for a clip goes: the clip's own folder in the app's data. */

@@ -61,10 +61,10 @@ export function serializeSrt(cues: readonly SrtCue[]): string {
   ).join("\n");
 }
 
-/** Where a word stops playing: its own end, or, when a cut takes its tail (a word is kept by its middle), the end of the
- * piece of the edit it starts in; null for a word that doesn't play. */
+/** Where a word stops playing: its own end (where it starts, when it has no time of its own) or, when a cut takes its tail
+ * (a word is kept by its middle), the end of the piece of the edit it starts in; null for a word that doesn't play. */
 function endOn(segments: readonly Segment[], word: Word): Flicks | null {
-  const own = timelineAt(segments, (word.end - 1) as Flicks);
+  const own = timelineAt(segments, Math.max(word.start, word.end - 1) as Flicks);
   if (own !== null) return own;
   const piece = segments.find((segment) => segment.from <= word.start && word.start < segment.to);
   return piece ? timelineAt(segments, (piece.to - 1) as Flicks) : null;

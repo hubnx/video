@@ -48,7 +48,10 @@ const until = async (reached: () => boolean) => {
 const stopped = (player: Player) => until(() => !player.playing);
 
 describe("the preview's player", () => {
+  const logProblem = vi.fn();
   beforeEach(() => {
+    logProblem.mockReset();
+    vi.stubGlobal("window", { video: { logProblem } });
     vi.stubGlobal("requestAnimationFrame", (tick: () => void) => setTimeout(() => {
       windowFrames++;
       tick();
@@ -86,6 +89,7 @@ describe("the preview's player", () => {
     player.play();
     expect(await stopped(player)).toBe(true);
     expect(shownAt.every((at) => at < 8)).toBe(true);
+    expect(shownAt.at(-1)).toBeCloseTo(8, 3); // the last one kept, not one from before it stopped
     expect(player.time).toBeGreaterThan(7);
     expect(player.time).toBeLessThan(8);
   });
@@ -107,6 +111,20 @@ describe("the preview's player", () => {
     expect(told.at(-1)).toBe(9);
     player.pause();
     resolve();
+  });
+
+  it("stops, and logs why, when the frames after the first can't be decoded, unless it had been stopped by then", async () => {
+    const { promise: failing, reject } = Promise.withResolvers<never>();
+    const broken = { ...frames, from: () => ({ [Symbol.asyncIterator]: () => ({ next: () => failing }) }) } as unknown as Frames;
+    const player = new Player(broken, new FastClock(), compositor, 60, () => {});
+    player.play();
+    player.pause();
+    player.play();
+    expect(await until(() => player.time > 1)).toBe(true);
+    reject(new Error("the decoder failed"));
+    expect(await stopped(player)).toBe(true);
+    expect(player.time).toBeLessThan(10);
+    expect(logProblem.mock.calls.map(([what]) => what)).toEqual(["frame_undecoded"]); // once: not for the play that was stopped
   });
 
   it("ends the stretch when the person seeks while it plays", async () => {

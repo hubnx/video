@@ -14,6 +14,7 @@ import { element } from "./dom.ts";
 import type { FillerCut } from "./edit/cleanup.ts";
 import type { WordEditing, WordState } from "./edit/word-editing.ts";
 import { findCommand, keyPress, onMac, transcriptCommand, type TranscriptCommand } from "./key-routing.ts";
+import { afterPress } from "./press.ts";
 import { secondsSaved, type Cut, type Stretch } from "./shared/cuts.ts";
 import { flicksOf, secondsOf, type Flicks } from "./shared/time.ts";
 import type { Word } from "./shared/transcript.ts";
@@ -124,8 +125,11 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   /** A press on an option, until it's let go: a drag once it reaches another word. `detail` holds the click count so
    * the second click of a double-click on a pill or possible "um" doesn't toggle it back. */
   let press: { option: Option; dragged: boolean; detail: number } | null = null;
-  /** The word the input corrects, as shown when it opened: the caret can be on another by the time it's saved. */
+  /** The word the input corrects, as shown when it opened. */
   let correcting: Word | null = null;
+  /** What was typed in an input that's been left, until the press that left it is let go: the caret can be on another word by
+   * then. */
+  let typed: { word: Word; text: string } | null = null;
   /** Why the last cut was refused, said in the bar until the selection changes. */
   let refusal: string | null = null;
   // Find's: the words as plain text (built once per transcript), what's typed, its matches and the one shown.
@@ -133,9 +137,11 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   let query = "";
   let matches: Match[] = [];
   let current = -1;
+  /** Whether typing has just found the match shown, nothing having been selected or clicked since: Enter then selects it. */
+  let justFound = false;
   let litMatches: HTMLElement[] = [];
   let currentMatchSpans: HTMLElement[] = [];
-  /** The start of the word the caret was on when the find bar opened: typing finds the first match from there. */
+  /** The start of the word the caret was on when Find was last asked for: typing finds the first match from there. */
   let findFrom = 0;
 
   const layout: CursorLayout = {
@@ -167,16 +173,19 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
    * again, the caret and selection carried over by time. */
   const drawWords = (words: readonly Word[]) => {
     const kept = sharedWords(drawnWords, words);
-    if (!correction.hidden && placeOfCorrected(words) < 0) closeCorrection(); // a finished transcript can replace its word
+    if (!correction.hidden && placeOf(correcting, words) < 0) closeCorrection(); // a finished transcript can replace its word
     // Keep the spans (including the playing word) for corrections that leave paragraph breaks in place.
     const sameTimes = kept < drawnWords.length && sameStretches(drawnWords, words);
     const changed = sameTimes ? changedIndexes(drawnWords, words) : [];
     if (sameTimes && changed.every((index) => endsSentence(drawnWords[index]!.text) === endsSentence(words[index]!.text))) {
       for (const index of changed) spans[index]!.textContent = words[index]!.text;
     } else if (kept < drawnWords.length) {
-      if (!sameTimes) cursor = rebase(cursor, drawnWords, words);
+      if (!sameTimes) {
+        cursor = rebase(cursor, drawnWords, words);
+        press = null; // the word it was on has gone
+      }
       list.replaceChildren();
-      [spans, states, pills, pillsBefore, fillerAt, fillerCanPutBack] = [[], [], [], new Map(), new Map(), new Map()];
+      [spans, states, pills, pillsBefore] = [[], [], [], new Map()];
       [lastParagraph, caretElement, drawnRange, sentRange, lit] = [null, null, null, null, null];
       appendWords(words, 0);
     } else appendWords(words, kept);
@@ -189,6 +198,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
 
   /** The pills drawn again, the proposals being new (a spacing chosen, the sound map arrived): a few hundred an hour. */
   const drawPills = () => {
+    const pressed = press?.option.kind === "pause" ? press.option.pill.cut : null;
     for (const pill of pills) {
       pill.element.remove();
       pill.space.remove();
@@ -208,15 +218,22 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
       pills.push(...placed);
       pillsBefore.set(index, placed);
     }
+    if (press && pressed) {
+      // It goes on with the same pause's new pill, as when it leaves a correction; with the pause gone, it's over.
+      const pill = pills.find((each) => samePlace(each.cut, pressed));
+      press = pill ? { ...press, option: { kind: "pause", pill } } : null;
+    }
     cursor = withPauseDrawn(cursor, layout);
   };
 
   const drawFillers = () => {
-    const before = [...fillerAt.keys()];
+    const before = fillerAt;
     fillerAt = new Map(marks.fillers.map((filler) => [filler.index, filler]));
+    // A click on the word that's being pressed would now cut it, or no longer would.
+    if (press?.option.kind === "word" && !press.dragged && before.has(press.option.index) !== fillerAt.has(press.option.index)) press = null;
     fillerCanPutBack = new Map();
     drawnFillers = marks.fillers;
-    for (const index of [...before, ...fillerAt.keys()]) decorateWord(index);
+    for (const index of [...before.keys(), ...fillerAt.keys()]) decorateWord(index);
   };
 
   /** The stretch a struck "um" puts back: its own proposed cut when covered, else the word's own span so a timeline
@@ -362,17 +379,38 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   const setCursor = (next: WordCursor, { scroll = false, speak = false } = {}) => {
     cursor = next;
     refusal = null;
+    justFound = false;
     showCursor();
     showSelection();
     if (scroll) caretElement?.scrollIntoView({ block: "nearest" });
     if (speak) announceSelection();
   };
 
-  const placeOfCorrected = (words: readonly Word[]) => words.findIndex((word) => word.start === correcting?.start && word.text === correcting.text);
-  const fixWord = () => editing.fixWord(placeOfCorrected(drawnWords), correction.value);
+  const placeOf = (word: Word | null, words: readonly Word[]) => words.findIndex((each) => each.start === word?.start && each.text === word.text);
 
-  // The input sits over the word, outside the listbox so typing keeps its own keys and focus.
+  /** Closes the input, what's in it still to be saved. */
+  const leaveCorrection = () => {
+    if (correction.hidden) return;
+    correction.hidden = true;
+    typed = { word: correcting!, text: correction.value };
+  };
+
+  /** Saves what was typed in an input that's been left: left empty, or its word gone meanwhile, it changes nothing. */
+  const saveTyped = () => {
+    if (!typed) return;
+    const { word, text } = typed;
+    typed = null;
+    editing.fixWord(placeOf(word, drawnWords), text);
+    render();
+  };
+
+  // The input sits over the caret's word, outside the listbox so typing keeps its own keys and focus. C can come while the
+  // mouse is down on another word, before the press that left the last input is let go: that one is saved first, and the press
+  // is over, so the caret stays on the word being corrected.
   const correct = () => {
+    leaveCorrection();
+    saveTyped();
+    press = null;
     correcting = drawnWords[cursor.caret]!;
     correction.value = correcting.text;
     correction.setCustomValidity("");
@@ -387,20 +425,19 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     list.focus({ preventScroll: true });
   };
 
-  // Left for something else in the window, it keeps what was typed, as Enter does. When it's the window that's left, to
-  // look up how a name is spelled, it stays as it is.
+  // Left for something else in the window, what was typed is saved, as Enter does. When it's the window that's left, to look
+  // up how a name is spelled, it stays as it is.
   correction.addEventListener("blur", () => {
     if (correction.hidden || document.activeElement === correction) return;
-    correction.hidden = true;
-    fixWord(); // one left empty changes nothing
-    render();
+    leaveCorrection();
+    afterPress(saveTyped);
   });
   correction.addEventListener("input", () => correction.setCustomValidity(""));
   correction.addEventListener("keydown", (event) => {
     if (event.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
     event.preventDefault();
     if (event.key === "Enter") {
-      const refused = fixWord();
+      const refused = editing.fixWord(placeOf(correcting, drawnWords), correction.value);
       if (refused) {
         correction.setCustomValidity(shown.fixRefusals[refused]);
         correction.reportValidity();
@@ -645,6 +682,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     search();
     current = matchAt(matches, drawnWords, findFrom);
     showMatch("in view");
+    justFound = true;
   };
 
   /** The same once the words have changed, on the match whose first word was said at `shown`, or on the next one if that's
@@ -657,14 +695,19 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   };
 
   /** The next or previous match, selected. In the find bar, the first Enter selects the match typing found
-   * (`selectShown`); ⌘G from the words moves on from the selection. */
+   * (`selectShown`); after that, and with ⌘G from the words, it moves on from the selection or the caret, wherever the person
+   * has put them. */
   const goToMatch = (direction: Direction, { selectShown }: { selectShown: boolean } = { selectShown: true }) => {
     if (!query) return;
     if (!phrases) search();
     const range = selectedRange(cursor);
     const shownMatch = matches[current];
-    if (direction === "forward" && shownMatch && !matchSelected(shownMatch, range) && selectShown) return showMatch("selected");
-    const from = direction === "forward" ? (range ? range.last + 1 : cursor.caret) : (range ? range.first : cursor.caret);
+    if (direction === "forward" && justFound && selectShown && !matchSelected(shownMatch, range)) return showMatch("selected");
+    // From the selection, the words having changed perhaps since `current` was shown. The next one after a match can start
+    // inside it.
+    const onMatch = matches.some((match) => matchSelected(match, range));
+    const forwardFrom = range ? (onMatch ? range.first : range.last) + 1 : cursor.caret;
+    const from = direction === "forward" ? forwardFrom : (range ? range.first : cursor.caret);
     current = matchFrom(matches, from, direction);
     showMatch("selected");
   };
@@ -679,12 +722,12 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     event.preventDefault();
     event.stopPropagation();
     if (command.kind === "match") goToMatch(command.direction);
-    else if (command.kind === "select-text") findInput.select();
+    else if (command.kind === "select-text") openFind();
     else closeFind();
   });
 
   function openFind(): void {
-    if (findBar.hidden) findFrom = drawnWords[cursor.caret]?.start ?? 0;
+    findFrom = drawnWords[cursor.caret]?.start ?? 0;
     findBar.hidden = false;
     findInput.focus();
     findInput.select();

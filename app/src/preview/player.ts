@@ -206,7 +206,9 @@ export class Player {
     const from = this.clock.now() >= end ? start : this.clock.now();
     const generation = ++this.playGeneration;
     this.clock.play(from);
-    void this.decodeAhead(from, generation);
+    void this.decodeAhead(from, generation).catch((error: unknown) => {
+      if (generation === this.playGeneration) this.failDecode(error); // else it was stopped, and its reader closed under it
+    });
     const tick = () => {
       if (generation !== this.playGeneration) return;
       const now = this.clock.now();

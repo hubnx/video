@@ -26,6 +26,21 @@ describe("matching", () => {
     expect(findPhrase(index, "to going")).toEqual([{ first: 3, last: 5 }]);
   });
 
+  it("counts a word once, however often what's typed is in it", () => {
+    const fruit = phraseIndex(wordsOf("banana", "an", "ananas", "na"));
+    expect(findPhrase(fruit, "an")).toEqual([{ first: 0, last: 0 }, { first: 1, last: 1 }, { first: 2, last: 2 }]);
+    expect(findPhrase(fruit, "na")).toEqual([{ first: 0, last: 0 }, { first: 2, last: 2 }, { first: 3, last: 3 }]);
+    expect(findPhrase(fruit, "an an")).toEqual([{ first: 1, last: 2 }]);
+  });
+
+  it("finds each place a phrase stands, though it starts inside the one before", () => {
+    expect(findPhrase(phraseIndex(wordsOf("go", "go", "go", "stop")), "go go")).toEqual([{ first: 0, last: 1 }, { first: 1, last: 2 }]);
+  });
+
+  it("reaches the next word when a phrase that starts in a word of several does, once per word all the same", () => {
+    expect(findPhrase(phraseIndex(wordsOf("New York New", "York", "New", "York")), "new york")).toEqual([{ first: 0, last: 1 }, { first: 2, last: 3 }]);
+  });
+
   it("finds nothing for an empty or punctuation-only query", () => {
     expect(findPhrase(index, "")).toEqual([]);
     expect(findPhrase(index, " ,. ")).toEqual([]);

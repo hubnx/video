@@ -44,7 +44,7 @@ export function startView(opened: (result: Opened) => void): HTMLElement {
     event.preventDefault();
     dropArea.classList.remove("dragging");
     const file = event.dataTransfer?.files[0];
-    if (!file) return;
+    if (!file || choose.disabled) return; // one at a time: the same video opened twice would save over itself
     begin();
     window.video.openDropped(file).then(handle, () => handle({ refused: "unreadable" }));
   });

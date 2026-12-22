@@ -10,8 +10,10 @@ import { agreedAt, Exports } from "../electron/exports.ts";
 import { seen } from "../electron/put-file.ts";
 
 /** What a test does just before one of the export's own calls: throw, as a lock or a full disk would, or change a file, as
- * another program would. `twoNames`: whether a file can have two names here, which a memory card's can't. */
-const disk = vi.hoisted(() => ({ before: (_call: string, ..._files: string[]): void => {}, twoNames: true }));
+ * another program would; or to a file just opened. `twoNames`: whether a file can have two names here, which a memory card's
+ * can't, and its number can go by its name. `tellsBirths`: whether the disk knows when a file was made, which Linux's can't be
+ * made to say as a test wants. */
+const disk = vi.hoisted(() => ({ before: (_call: string, ..._files: string[]): void => {}, opened: (_handle: FileHandle, _file: string): void => {}, twoNames: true, tellsBirths: true }));
 vi.mock("node:fs/promises", async (original) => {
   const real = await original<typeof import("node:fs/promises")>();
   const watched = <Given extends unknown[], Result>(name: string, call: (...given: Given) => Promise<Result>) => async (...given: Given) => {
@@ -20,7 +22,15 @@ vi.mock("node:fs/promises", async (original) => {
     return call(...given);
   };
   return { ...real, link: watched("link", real.link), rename: watched("rename", real.rename), writeFile: watched("writeFile", real.writeFile as (...given: string[]) => Promise<void>),
-    open: watched("open", real.open), lstat: watched("lstat", real.lstat as (...given: unknown[]) => Promise<unknown>), readdir: watched("readdir", real.readdir as (folder: string) => Promise<string[]>) };
+    open: watched("open", async (...given: Parameters<typeof real.open>) => {
+      const handle = await real.open(...given);
+      disk.opened(handle, String(given[0]));
+      return handle;
+    }), lstat: watched("lstat", async (...given: Parameters<typeof real.lstat>) => {
+      const found = await real.lstat(...given);
+      if (!disk.twoNames) Object.assign(found, { ino: BigInt([...String(given[0])].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 1_000_003, 7)) });
+      return disk.tellsBirths ? found : Object.assign(found, { birthtimeNs: 0n });
+    }) };
 });
 const failure = (code: string) => Object.assign(new Error(`${code}: Secret merger.mp4`), { code });
 
@@ -47,8 +57,8 @@ describe.skipIf(process.platform === "win32").each([["", true], [" on a disk who
 
   const exportsWith = (script: string) => new Exports(ffmpegDoing(script));
 
-  /** Does `step` just before the first call `name` that takes one file to another, such as the video to its place. */
-  function justBefore(name: "link" | "rename" | "writeFile", files: (from: string, to: string) => boolean, step: () => void): void {
+  /** Does `step` just before the first call `name` for those `files`, such as the one that takes the video to its place. */
+  function justBefore(name: "link" | "lstat" | "writeFile", files: (from: string, to: string) => boolean, step: () => void): void {
     let done = false;
     disk.before = (call, from = "", to = "") => {
       if (done || call !== name || !files(from, to)) return;
@@ -64,16 +74,16 @@ describe.skipIf(process.platform === "win32").each([["", true], [" on a disk who
     vi.spyOn(console, "error").mockImplementation((...about: unknown[]) => void logged.push(about));
     // The waits for a lock take no time here.
     vi.spyOn(globalThis, "setTimeout").mockImplementation(((work: () => void) => setImmediate(work)) as unknown as typeof setTimeout);
-    [disk.before, disk.twoNames] = [() => {}, twoNames];
+    [disk.before, disk.opened, disk.twoNames, disk.tellsBirths] = [() => {}, () => {}, twoNames, true];
   });
   afterEach(() => {
     vi.restoreAllMocks();
-    disk.before = () => {};
+    [disk.before, disk.opened] = [() => {}, () => {}];
     rmSync(folder, { recursive: true, force: true });
   });
 
   async function begin(name: string, replacing = false): Promise<number> {
-    const id = await exports.begin(place(name), replacing ? await agreedAt(place(name), Infinity) : null);
+    const id = await exports.begin(place(name), replacing ? await agreedAt(place(name), Infinity, () => false) : null);
     await exports.write(id, 0, Buffer.from("picture"));
     return id;
   }
@@ -90,7 +100,7 @@ describe.skipIf(process.platform === "win32").each([["", true], [" on a disk who
     const id = await begin("talk.mp4");
     const made = readdirSync(folder).filter((name) => !(name in others));
     expect(made).toHaveLength(1);
-    expect(readdirSync(place(made[0]!))).toEqual(["picture.mp4"]);
+    expect(readdirSync(place(made[0]!)).sort()).toEqual(["captions.srt", "picture.mp4", "sound-filter.txt", "video.mp4"]); // theirs from the start: nothing put there can have these names
     expect(await finish(id, "captions")).toEqual(["talk.mp4", "talk.srt"]);
     expect(held()).toEqual({ ...others, "talk.mp4": "exported", "talk.srt": "captions" });
     expect(exports.busy()).toBe(false);
@@ -136,7 +146,7 @@ describe.skipIf(process.platform === "win32").each([["", true], [" on a disk who
     expect(held()).toEqual(after);
 
     const next = await begin("talk.mp4", true);
-    justBefore("rename", (from) => from === place("talk.mp4"), () => {
+    justBefore("lstat", (file) => file === place("talk.mp4"), () => {
       rmSync(place("talk.mp4"));
       put({ "talk.mp4": "another video" });
     });
@@ -144,33 +154,90 @@ describe.skipIf(process.platform === "win32").each([["", true], [" on a disk who
     expect(held()).toEqual({ ...after, "talk.mp4": "another video", "talk 3.mp4": "exported" });
   });
 
+  it.each([["talk.mp4", ["talk 2.mp4", "talk 2.srt"]], ["talk.srt", ["talk.mp4", "talk 2.srt"]]] as const)(
+    "never replace the video being exported, though the %s agreed to has come to be it", async (name, places) => {
+      put(earlier);
+      let original = "";
+      const id = await exports.begin(place("talk.mp4"), await agreedAt(place("talk.mp4"), Infinity, (file) => file === original));
+      original = place(name); // the name it was opened under leads there now, say
+      expect(await finish(id, "captions")).toEqual(places);
+      expect(held()[name]).toBe(earlier[name]);
+    });
+
   it.skipIf(!twoNames)("replace no file that's only like the one agreed to, in its size and times", async () => {
+    disk.tellsBirths = false;
     put({ "talk.mp4": "an earlier export", "other.mp4": "a different video" }); // as long as it is
-    for (const name of ["talk.mp4", "other.mp4"]) utimesSync(place(name), 1_700_000_000, 1_700_000_000); // on a Mac, that moves when it was made too
+    for (const name of ["talk.mp4", "other.mp4"]) utimesSync(place(name), 1_700_000_000, 1_700_000_000);
     const id = await begin("talk.mp4", true);
     renameSync(place("other.mp4"), place("talk.mp4"));
     expect(await finish(id, null)).toEqual(["talk 2.mp4", null]);
     expect(held()).toEqual({ "talk.mp4": "a different video", "talk 2.mp4": "exported" });
   });
 
-  it.skipIf(twoNames)("go over no file they can't look at, and remove none", async () => {
+  it.skipIf(twoNames)("go over no file they can't look at, remove none, and end there rather than try name after name", async () => {
     let looks = 0;
     disk.before = (call, file) => {
-      if (call !== "lstat" || file !== place("talk.mp4")) return;
-      if (looks++ === 0) put({ "talk.mp4": "another video" }); // written into the empty file that held the name
+      if (call !== "lstat") return;
+      if (looks++ === 0) put({ [path.basename(file!)]: "another video" }); // written into the empty file that held the name
       throw failure("EIO");
     };
-    expect(await exportTo("talk.mp4", null)).toEqual(["talk 2.mp4", null]);
+    await expect(exportTo("talk.mp4", null)).rejects.toThrow(/^EXPORT_FILE_FAILED EIO$/);
     expect(looks).toBeGreaterThan(0);
-    expect(held()).toEqual({ "talk.mp4": "another video", "talk 2.mp4": "exported" });
+    expect(held()).toEqual({ "talk.mp4": "another video" });
   });
 
-  it("bring back the file they were to replace when another takes its name first", async () => {
+  it.skipIf(twoNames)("leave another program's file that has come in the place of the one that held theirs, an empty one or one as long", async () => {
+    const asLong = "x".repeat(36); // as the mark is, in the file that holds the name
+    const theirs = (name: string, text = "") => {
+      rmSync(place(name));
+      put({ [name]: text });
+    };
+    const id = await begin("talk.mp4");
+    justBefore("lstat", (file) => file === place("talk.mp4"), () => theirs("talk.mp4"));
+    expect(await finish(id, null)).toEqual(["talk 2.mp4", null]);
+    const cancelled = await begin("next.mp4");
+    justBefore("lstat", (file) => file === place("next.mp4"), () => {
+      theirs("next.mp4", asLong);
+      void exports.cancel(cancelled);
+    });
+    await expect(finish(cancelled, null)).rejects.toThrow(/^EXPORT_CANCELLED$/);
+    expect(held()).toEqual({ "talk.mp4": "", "talk 2.mp4": "exported", "next.mp4": asLong });
+  });
+
+  it.skipIf(twoNames)("take the next free name when the file that held theirs has gone", async () => {
+    let looks = 0;
+    disk.before = (call, file) => {
+      if (call === "lstat" && file === place("talk.mp4") && looks++ === 0) rmSync(file);
+    };
+    expect(await exportTo("talk.mp4", null)).toEqual(["talk 2.mp4", null]);
+    expect(held()).toEqual({ "talk 2.mp4": "exported" });
+  });
+
+  it.skipIf(twoNames)("leave no file behind when the disk fails just as one is made to hold their name", async () => {
+    disk.opened = (handle, file) => {
+      if (file !== place("talk.mp4")) return;
+      const close = handle.close.bind(handle);
+      vi.spyOn(handle, "close").mockImplementation(() => close().then(() => Promise.reject(failure("EIO"))));
+    };
+    await expect(exportTo("talk.mp4", null)).rejects.toThrow(/^EXPORT_FILE_FAILED EIO$/);
+    expect(readdirSync(folder)).toEqual([]);
+  });
+
+  it("leave the file they're to replace in its place until the new one has it, or when that fails", async () => {
     put(earlier);
+    const there: boolean[] = [];
+    disk.before = () => void there.push(existsSync(place("talk.mp4")));
+    expect(await exportTo("talk.mp4", "captions", true)).toEqual(["talk.mp4", "talk.srt"]);
+    expect(new Set(there)).toEqual(new Set([true]));
+
+    disk.before = () => {};
     const id = await begin("talk.mp4", true);
-    justBefore("link", (_from, to) => to === place("talk.mp4"), () => put({ "talk.mp4": "another video" }));
-    expect(await finish(id, "captions")).toEqual(["talk 2.mp4", "talk 2.srt"]);
-    expect(held()).toEqual({ "talk.mp4": "another video", "talk.srt": "its captions", "talk 2.mp4": "exported", "talk 2.srt": "captions", "talk 3.mp4": "an earlier export" });
+    disk.before = (call) => {
+      if (["link", "open", "rename"].includes(call)) throw failure("EIO"); // the disk has gone
+    };
+    await expect(finish(id, null)).rejects.toThrow(/^EXPORT_FILE_FAILED EIO$/);
+    expect(held()).toEqual({ "talk.mp4": "exported", "talk.srt": "captions" });
+    expect(logged).toEqual([]);
   });
 
   it("keep the captions of a video that has gone since the person agreed to replace it", async () => {
@@ -191,8 +258,8 @@ describe.skipIf(process.platform === "win32").each([["", true], [" on a disk who
   it("take the next free name when another program holds the video to replace, and wait out a shorter hold", async () => {
     put(earlier);
     let holds = Infinity;
-    disk.before = (call, from) => {
-      if (call === "rename" && from === place("talk.mp4") && holds-- > 0) throw failure("EBUSY");
+    disk.before = (call, _from, to) => {
+      if (call === "rename" && to === place("talk.mp4") && holds-- > 0) throw failure("EBUSY");
     };
     expect(await exportTo("talk.mp4", "captions", true)).toEqual(["talk 2.mp4", "talk 2.srt"]);
     expect(held()).toEqual({ ...earlier, "talk 2.mp4": "exported", "talk 2.srt": "captions" });
@@ -228,35 +295,27 @@ describe.skipIf(process.platform === "win32").each([["", true], [" on a disk who
     expect(exports.busy()).toBe(false);
   });
 
-  it.each([["", ["link", "open"]], [", nor its folder looked into", ["link", "open", "readdir"]]])("keep the file they were to replace when it can't be put back%s, and leave it where it is", async (_how, failing) => {
-    put({ "Secret merger.mp4": "an earlier export" });
-    const id = await begin("Secret merger.mp4", true);
-    disk.before = (call) => {
-      if (failing.includes(call)) throw failure("EIO"); // the disk has gone
-    };
-    await expect(finish(id, null)).rejects.toThrow(/^EXPORT_FILE_FAILED EIO$/);
-    disk.before = () => {};
-    const [left, ...others] = readdirSync(folder);
-    expect(others).toEqual([]);
-    expect(readFileSync(place(`${left}/replaced.mp4`), "utf8")).toBe("an earlier export");
-    expect(JSON.stringify(logged)).not.toContain("Secret");
+  it("leave what anyone else put in their folder, and nothing of their own in it", async () => {
+    const madeFolder = () => readdirSync(folder).filter((name) => !name.startsWith("talk")).at(-1)!;
+    const id = await begin("talk.mp4");
+    put({ [`${madeFolder()}/.DS_Store`]: "Finder's" });
+    expect(await finish(id, "captions")).toEqual(["talk.mp4", "talk.srt"]);
+    expect(readdirSync(folder)).toEqual(["talk.mp4", "talk.srt"]);
+
+    const cancelled = await begin("talk.mp4");
+    put({ [`${madeFolder()}/notes.txt`]: "the person's own" });
+    await exports.cancel(cancelled);
+    expect(readdirSync(place(madeFolder()))).toEqual(["notes.txt"]);
+    expect(logged).toEqual([["export_folder_left", expect.anything()]]);
   });
 
-  it("are saved, captions too, when the file they were to replace can't be put back beside them", async () => {
-    put({ "talk.mp4": "an earlier export" });
-    const id = await begin("talk.mp4", true);
-    let taken = false;
-    disk.before = (call, from, to) => {
-      if (path.basename(from!) === "replaced.mp4" && (call === "link" || call === "rename")) throw failure("EIO");
-      if (taken || (call !== "link" && call !== "open") || ![from, to].includes(place("talk.mp4"))) return;
-      taken = true; // another program takes the name first
-      put({ "talk.mp4": "another video" });
+  it("remove nothing but their own when someone else's file is in the way as their folder is made", async () => {
+    disk.before = (call, file) => {
+      if (call === "open" && path.basename(file!) === "video.mp4") writeFileSync(file!, "the person's own");
     };
-    expect(await finish(id, "captions")).toEqual(["talk 2.mp4", "talk 2.srt"]);
-    const left = readdirSync(folder).filter((name) => !name.startsWith("talk"));
-    expect(left).toHaveLength(1);
-    expect(readFileSync(place(`${left[0]}/replaced.mp4`), "utf8")).toBe("an earlier export");
-    expect(readFileSync(place("talk.mp4"), "utf8")).toBe("another video");
+    await expect(exports.begin(place("talk.mp4"), null)).rejects.toThrow(/^EXPORT_FILE_FAILED EEXIST$/);
+    expect(readdirSync(place(readdirSync(folder)[0]!))).toEqual(["video.mp4"]);
+    expect(logged).toEqual([["export_folder_left", expect.anything()]]);
   });
 
   it("leave nothing behind when it's cancelled, before the sound, during it or while a file is held", async () => {
@@ -267,7 +326,7 @@ describe.skipIf(process.platform === "win32").each([["", true], [" on a disk who
     const id = await begin("talk.mp4");
     const cancelled = expect(finish(id, "captions")).rejects.toThrow(/^EXPORT_CANCELLED$/);
     const half = path.join(place(readdirSync(folder)[0]!), "video.mp4");
-    while (!existsSync(half)) await new Promise((resolve) => setImmediate(resolve));
+    while (readFileSync(half, "utf8") !== "half") await new Promise((resolve) => setImmediate(resolve)); // FFmpeg is at work
     await exports.cancel(id);
     await cancelled;
     expect(readdirSync(folder)).toEqual([]);
@@ -275,8 +334,8 @@ describe.skipIf(process.platform === "win32").each([["", true], [" on a disk who
     exports = exportsWith('printf exported > "$last"');
     put(earlier);
     const holding = await begin("talk.mp4", true);
-    disk.before = (call, from) => {
-      if (call !== "rename" || from !== place("talk.mp4")) return;
+    disk.before = (call, _from, to) => {
+      if (call !== "rename" || to !== place("talk.mp4")) return;
       void exports.cancel(holding);
       throw failure("EBUSY");
     };
@@ -294,10 +353,10 @@ describe.skipIf(process.platform === "win32").each([["", true], [" on a disk who
     expect(readdirSync(folder)).toEqual([]);
   });
 
-  it("bring back the file they were to replace when it's cancelled just then, and finish once the video has its place", async () => {
+  it("replace nothing when it's cancelled as they look at the file to replace, and finish once the video has its place", async () => {
     put(earlier);
     const id = await begin("talk.mp4", true);
-    justBefore("rename", (from) => from === place("talk.mp4"), () => void exports.cancel(id));
+    justBefore("lstat", (file) => file === place("talk.mp4"), () => void exports.cancel(id));
     await expect(finish(id, "captions")).rejects.toThrow(/^EXPORT_CANCELLED$/);
     expect(held()).toEqual(earlier);
 
@@ -322,16 +381,20 @@ describe.skipIf(process.platform === "win32").each([["", true], [" on a disk who
 
 it("takes a file for one the save dialog asked about only when it was there before the dialog opened", async () => {
   const folder = mkdtempSync(path.join(tmpdir(), "exports-seen-"));
-  const file = path.join(folder, "talk.mp4");
+  const [file, captions] = [path.join(folder, "talk.mp4"), path.join(folder, "talk.srt")];
   const pause = () => new Promise((resolve) => setTimeout(resolve, 30));
   try {
     writeFileSync(file, "an earlier export");
+    writeFileSync(captions, "its captions");
     writeFileSync(path.join(folder, "old.mp4"), "another video");
     await pause();
     const opened = Date.now();
     await pause();
     expect(await seen(file, opened)).toMatchObject({ size: 17n });
-    expect(await agreedAt(file, opened)).toMatchObject({ captions: null });
+    expect(await agreedAt(file, opened, () => false)).toMatchObject({ video: { size: 17n }, captions: { size: 12n } });
+    expect(await agreedAt(file, opened, (each) => each === captions)).toMatchObject({ captions: null }); // the video being exported can have any name
+    writeFileSync(captions, "written while the dialog was open");
+    expect(await agreedAt(file, opened, () => false)).toMatchObject({ video: { size: 17n }, captions: null });
     if (process.platform !== "win32") {
       renameSync(path.join(folder, "old.mp4"), file); // an old file, but only now with this name
       expect(await seen(file, opened)).toBeNull();
@@ -340,7 +403,7 @@ it("takes a file for one the save dialog asked about only when it was there befo
     expect(await seen(file)).toBeNull();
     writeFileSync(file, "made since");
     expect(await seen(file, opened)).toBeNull();
-    expect(await agreedAt(file, opened)).toBeNull();
+    expect(await agreedAt(file, opened, () => false)).toBeNull();
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

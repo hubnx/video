@@ -76,3 +76,11 @@ it("writes nothing when there are no cues in either language", () => {
   expect(srt([], [])).toBe("");
   expect(translatedSrt([], [])).toBe("");
 });
+
+it("ends a caption with its last word, though its first has no time of its own and its piece of the edit starts there", () => {
+  const words = [word("Yes.", 3, 3), word("That's", 3, 3.4), word("it.", 3.5, 3.9), word("And", 5, 5.3), word("more.", 5.4, 5.8)];
+  const edit = emptyEdit();
+  remove(edit, { start: flicksOf(1), end: flicksOf(3), reason: "silence" });
+  expect(srt(words, segments(edit, "a", flicksOf(10)))).toBe(
+    "1\n00:00:01,000 --> 00:00:01,900\nYes. That's it.\n\n2\n00:00:03,000 --> 00:00:03,800\nAnd more.\n");
+});
