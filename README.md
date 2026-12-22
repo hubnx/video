@@ -35,7 +35,8 @@ videos are never uploaded.
 
 For Mac (macOS 13 or later, Apple chip or Intel), Windows 10 and 11, and 64-bit Linux (an AppImage or a .deb), from
 [video.hubnx.com](https://video.hubnx.com/download/) or this repository's
-[releases](https://github.com/hubnx/video/releases). It updates itself.
+[releases](https://github.com/hubnx/video/releases). On Mac, on Windows and as an AppImage it updates itself; the .deb
+tells you when a new version is out.
 
 ## What's missing for you?
 
