@@ -194,9 +194,23 @@ try {
     await doubled.dblclick();
     expect((await selected(page)) === 1 && (await doubled.getAttribute("aria-selected")) === "true" && (await bar(page).getByRole("button", { name: words.transcript.correct }).isVisible()),
       "a double-click selected its word, the bar offering Correct");
-    // What's typed is kept when another word is clicked, as it is with Enter.
+    // What's typed is kept when a button is pressed, saved once the mouse button is let go: nothing moves from under it before
+    // its click counts.
     const heardAs = await doubled.innerText();
     const typing = page.getByRole("textbox", { name: words.transcript.correctionLabel });
+    const [undoButton, redoButton] = [words.cleanup.undo, words.cleanup.redo].map((name) => page.getByRole("button", { name, exact: true }));
+    await bar(page).getByRole("button", { name: words.transcript.correct }).click();
+    await typing.fill("hubnx");
+    await undoButton!.hover();
+    await page.mouse.down();
+    expect((await typing.isVisible()) && (await doubled.innerText()) === heardAs, "nothing changed while Undo was being pressed");
+    await page.mouse.up();
+    expect((await typing.isHidden()) && (await doubled.innerText()) === heardAs, "let go, the correction was saved and Undo took it back");
+    await redoButton!.click();
+    expect((await doubled.innerText()) === "hubnx", "as Redo shows");
+    await undoButton!.click();
+    // And when another word is clicked, as it is with Enter.
+    await doubled.dblclick();
     await bar(page).getByRole("button", { name: words.transcript.correct }).click();
     await typing.fill("hubnx");
     await (await plainWord(page, 60)).click(); // some lines down: the field covers the words after its own

@@ -291,6 +291,15 @@ describe("possible ums and word cuts", () => {
     expect(made.wordStates()[UM]).toBe("cut");
     expect(made.cutsCovering(UM, UM)).toHaveLength(1);
   });
+
+  it("reads an um corrected to another word as kept when the cut made for an um is another one's", () => {
+    const made = editorOf([...talk(), word("um", 18.9, 18.98), word("then", 19.7, 20)], TALK_SECONDS); // right against the last word, as the first is
+    const [first, second] = made.fillers;
+    made.toggle(first!.cut);
+    made.fixWord(second!.index, "hum");
+    made.toggle({ ...second!.cut, kind: "silence" });
+    expect([first!, second!].map(({ index }) => made.wordStates()[index])).toEqual(["cut", "kept"]);
+  });
 });
 
 describe("refusals", () => {

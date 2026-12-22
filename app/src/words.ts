@@ -149,7 +149,7 @@ export const words = {
     spacingLabel: "Pauses:",
     spacing: "Pause spacing",
     spacings: { tight: "Tight", natural: "Natural", relaxed: "Relaxed" } satisfies Record<Spacing, string>,
-    possibleFillers: (count: number) => (count ? `${count} possible ${count === 1 ? "um" : "ums"}: click one in the transcript to cut it` : "No possible ums left"),
+    possibleFillers: (count: number) => `${count} possible ${count === 1 ? "um" : "ums"}: click one in the transcript to cut it`,
     noPauses: "Clean up: no long pauses",
     undo: "Undo",
     redo: "Redo",

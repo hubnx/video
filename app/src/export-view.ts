@@ -72,6 +72,8 @@ export function exportView(clip: Clip, editor: ClipEditor,
     try {
       const picked = await window.video.changeExportDestination(clip.id, destination.path);
       if (picked) showDestination(picked);
+    } catch (error) {
+      logProblem("export_destination_unchanged", error); // the place on screen stays, and is where it goes
     } finally {
       choosing = false;
       updateStart();

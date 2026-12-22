@@ -4,7 +4,7 @@
  * original or an earlier export, or its captions file: " 2", " 3" and on instead (gate 7, `video assistant`,
  * 2026-11-24).
  */
-import { accessSync, constants, existsSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, statSync, type BigIntStats } from "node:fs";
 import path from "node:path";
 
 /** What's asked of the disk, which the tests of the names stand in for. */
@@ -28,18 +28,18 @@ export const disk: Disk = {
   same: (one, other) => isFile(one, () => identity(other)),
 };
 
-/** What tells the file at `file` from any other, whatever it's called. */
-export function identity(file: string): string {
-  const { dev, ino, size, mtimeNs } = statSync(file, { bigint: true });
-  return `${dev} ${ino} ${size} ${mtimeNs}`;
-}
+/** What the file at `file` is known by, whatever it's called. */
+export type Identity = Pick<BigIntStats, "dev" | "ino" | "size" | "mtimeNs">;
+export const identity = (file: string): Identity => statSync(file, { bigint: true });
 
 /** Whether the file at `file` is the one of that `identity`: by the file itself, never by its name, since letter case counts
- * or not depending on the disk (a memory card ignores it on Linux too), and a link can lead to the same file. When that can't
- * be told, it counts as that one. */
-export function isFile(file: string, known: () => string): boolean {
+ * or not depending on the disk (a memory card ignores it on Linux too), and a link can lead to the same file. Its number is
+ * enough, on a disk that has them, for it keeps that when it's changed; so are its size and time, for it keeps those when a
+ * disk numbers it anew. When it can't be told, it counts as that one. */
+export function isFile(file: string, known: () => Identity): boolean {
   try {
-    return identity(file) === known();
+    const [one, other] = [identity(file), known()];
+    return (one.ino !== 0n && one.dev === other.dev && one.ino === other.ino) || (one.size === other.size && one.mtimeNs === other.mtimeNs);
   } catch (error) {
     return (error as NodeJS.ErrnoException).code !== "ENOENT";
   }

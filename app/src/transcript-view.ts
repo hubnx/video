@@ -14,6 +14,7 @@ import { element } from "./dom.ts";
 import type { FillerCut } from "./edit/cleanup.ts";
 import type { WordEditing, WordState } from "./edit/word-editing.ts";
 import { findCommand, keyPress, onMac, transcriptCommand, type TranscriptCommand } from "./key-routing.ts";
+import { afterPress } from "./press.ts";
 import { secondsSaved, type Cut, type Stretch } from "./shared/cuts.ts";
 import { flicksOf, secondsOf, type Flicks } from "./shared/time.ts";
 import type { Word } from "./shared/transcript.ts";
@@ -391,9 +392,12 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   // look up how a name is spelled, it stays as it is.
   correction.addEventListener("blur", () => {
     if (correction.hidden || document.activeElement === correction) return;
-    correction.hidden = true;
-    fixWord(); // one left empty changes nothing
-    render();
+    afterPress(() => {
+      if (correction.hidden) return; // its word has gone meanwhile
+      correction.hidden = true;
+      fixWord(); // one left empty changes nothing
+      render();
+    });
   });
   correction.addEventListener("input", () => correction.setCustomValidity(""));
   correction.addEventListener("keydown", (event) => {

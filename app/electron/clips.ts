@@ -8,12 +8,12 @@ import { createHash } from "node:crypto";
 import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import type { JobKind } from "../src/shared/media.ts";
-import { disk, identity, isFile } from "./export-destination.ts";
+import { disk, identity, isFile, type Identity } from "./export-destination.ts";
 
 const MADE_FILE_NAMES: Record<JobKind, string> = { speech: "speech.wav", proxy: "proxy.mp4", editCopy: "edit-copy.mp4", voiceSource: "voice-48k.wav" };
 
 export class Clips {
-  private readonly originals = new Map<string, { file: string; identity: string }>();
+  private readonly originals = new Map<string, { file: string; identity: Identity }>();
   private readonly folder: string;
 
   constructor(folder: string) {
@@ -40,7 +40,7 @@ export class Clips {
     return disk.same(file, original.file) || isFile(file, () => original.identity);
   }
 
-  private opened(id: string): { file: string; identity: string } {
+  private opened(id: string): { file: string; identity: Identity } {
     const original = this.originals.get(id);
     if (!original) throw new Error(`no clip opened with id ${id}`);
     return original;

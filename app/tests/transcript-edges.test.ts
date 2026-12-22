@@ -7,7 +7,6 @@
  * 4. Cutting a zero-length word between touching neighbours returns "no-time-to-cut" with its own clear message.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanupPanel } from "../src/cleanup-panel.ts";
 import { ClipEditor } from "../src/edit/clip-editor.ts";
 import { emptyEdit } from "../src/edit/timeline.ts";
 import type { Cut, Stretch } from "../src/shared/cuts.ts";
@@ -184,6 +183,7 @@ function mountView(editor: ClipEditor) {
   vi.stubGlobal("document", {
     createElement: (tag: string) => new FakeElement(tag),
     createTextNode: () => new FakeNode(),
+    querySelector: () => null, // nothing is being pressed
   });
   vi.stubGlobal("requestAnimationFrame", (callback: () => void) => {
     callback();
@@ -353,19 +353,34 @@ describe("correcting words in the transcript", () => {
     expect(scrolledTo).not.toEqual([]);
   });
 
-  it("keeps the panel's line about the ums once the last is corrected, so a button under it isn't moved as it's pressed", () => {
-    vi.stubGlobal("document", { createElement: (tag: string) => new FakeElement(tag) });
-    const lineOf = (editor: ClipEditor) => {
-      const panel = cleanupPanel(editor, () => ({ state: "waiting" }));
-      editor.onChange(panel.render);
-      return findElements(panel.element as unknown as FakeElement, (each) => each.classList.contains("cleanup-fillers"))[0]!;
-    };
+  it.each(["pointerup", "pointercancel"])("saves what was typed only at the %s of the press that left the field, so nothing moves from under the mouse", (end) => {
     const editor = editorOf(englishTalk(), TALK_SECONDS);
-    const line = lineOf(editor);
-    expect([line.hidden, line.textContent]).toEqual([false, wordsShown.cleanup.possibleFillers(1)]);
-    editor.fixWord(UM, "hum");
-    expect([line.hidden, line.textContent]).toEqual([false, "No possible ums left"]);
-    expect(lineOf(editorOf(wordsOf("go", "now"), 5)).hidden).toBe(true); // never one to count
+    const { view, words, bar, correction } = mountView(editor);
+    editor.onChange(view.render);
+    const page = new EventTarget();
+    let pressed = false;
+    vi.stubGlobal("document", { ...document, activeElement: null, addEventListener: page.addEventListener.bind(page),
+      querySelector: (selector: string) => (selector === ":active" && pressed ? {} : null) });
+    const shown = () => [correction.hidden, words()[3]!.textContent];
+    const type = (text: string) => {
+      mouseClick(words()[3]!, { detail: 2 });
+      findElements(bar, (each) => each.textContent === wordsShown.transcript.correct)[0]!.onclick!();
+      correction.value = text;
+    };
+
+    type("our");
+    pressed = true;
+    dispatch(correction, "blur");
+    expect(shown()).toEqual([false, editor.words[3]!.text]);
+    page.dispatchEvent(new Event(end));
+    expect(shown()).toEqual([true, "our"]);
+
+    pressed = false;
+    type("their");
+    for (const later of ["pointerup", "pointercancel"]) page.dispatchEvent(new Event(later)); // another press, which left nothing
+    expect(shown()).toEqual([false, "our"]);
+    dispatch(correction, "blur"); // left by a key
+    expect(shown()).toEqual([true, "their"]);
   });
 
   it("cuts the word that was corrected when Cut is pressed while it's being typed, though Find has gone on to its next match", () => {

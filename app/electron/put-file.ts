@@ -1,14 +1,13 @@
 /**
  * Puts an export's finished file where the person wants it, with no other file lost (exports.ts). While the export ran,
- * another program may have saved a file under its name, or changed or removed the one it was to replace, so nothing is
- * ever written over: a file gets a name only when no other has it, and the one the person agreed to replace is first
- * moved out of the way and looked at again there. If it isn't the one they agreed to, it goes back.
+ * another program may have saved a file under its name, or changed the one it was to replace, so a file gets a name only
+ * when no other has it, or when the one that has it is still the one the person agreed to replace. That one goes in the
+ * step that puts the new one in its place, which the system does whole: whatever fails, one of the two is there.
  */
-import { link, lstat, open, rename, rm } from "node:fs/promises";
-import path from "node:path";
+import { link, lstat, open, rename, rm, type FileHandle } from "node:fs/promises";
 import { numbered } from "./export-destination.ts";
 
-/** A file as it was when it was looked at, to know it again later, under another name too. */
+/** A file as it was when it was looked at, to know it again later. */
 export interface FileSeen {
   /** Its number on the disk. */
   number: bigint;
@@ -26,73 +25,26 @@ export async function seen(file: string, since = Infinity): Promise<FileSeen | n
   return { number: found.ino, size: found.size, made: found.birthtimeNs, changed: found.mtimeNs };
 }
 
-/** Whether both are one file, unchanged. Its number counts only on a disk that `keepsNumbers`. */
-const same = (one: FileSeen | null, other: FileSeen, keepsNumbers: boolean) => one !== null && one.size === other.size
-  && one.made === other.made && one.changed === other.changed && (one.number === other.number || !keepsNumbers);
+/** Whether both are one file, unchanged. */
+const same = (one: FileSeen | null, other: FileSeen) => one !== null && one.number === other.number && one.size === other.size
+  && one.made === other.made && one.changed === other.changed;
 
-/** What systems answer where files can't have two names at all: a memory card's exFAT, some network folders. */
-const NO_SECOND_NAMES = ["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EINVAL", "EISDIR"];
-/** The second name an export's own file is given for a moment, in the export's folder (`numbersKept`). */
-export const SECOND_NAME = "second-name";
-
-/** Whether files keep their numbers here: they do on a disk that lets a file have two names, which the export's own file is
- * tried with. A memory card's change with the file's name, so there a file is known by its size and times alone. A disk that
- * only fails at it just then isn't one of those: the number counts. */
-async function numbersKept(file: string): Promise<boolean> {
-  const second = path.join(path.dirname(file), SECOND_NAME);
-  try {
-    await link(file, second);
-  } catch (error) {
-    return !NO_SECOND_NAMES.includes(codeOf(error) ?? "");
-  }
-  await removeSoon(second);
-  return true;
-}
-
-/** What `put` may replace, and when it must stop. */
-export interface PutRules {
-  /** The file at the wanted place the person agreed to replace, or null: nothing there goes. */
-  agreed: FileSeen | null;
-  /** Where that file waits, on the same disk, until the new one has its place. */
-  aside: string;
-  stopped: () => boolean;
-}
-
-/** Puts `file` at `wanted`, or under the first of its " 2", " 3" and on that's free. Stopped, or failed, it leaves what
- * was there as it was. Says where the file went, and whether it replaced the one agreed to. */
-export async function put(file: string, wanted: string, { agreed, aside, stopped }: PutRules): Promise<{ place: string; replaced: boolean }> {
-  const taken = agreed !== null && await takeAside(wanted, agreed, aside, stopped, await numbersKept(file));
-  let place: string | null = null;
-  try {
-    place = await moveToFree(file, wanted, stopped);
-    return { place, replaced: taken && place === wanted };
-  } finally {
-    if (taken && place === wanted) await removeSoon(aside);
-    else if (taken) await putBack(aside, wanted);
-  }
-}
-
-/** Moves the file at `wanted` to `aside` if it's still the one agreed to. Any other stays, and so does one that can't be
- * moved: on Windows, a player may still have it open. */
-async function takeAside(wanted: string, agreed: FileSeen, aside: string, stopped: () => boolean, keepsNumbers: boolean): Promise<boolean> {
-  const moved = await renameSoon(wanted, aside, stopped, async () => same(await seen(wanted), agreed, keepsNumbers)).catch(() => false);
-  if (!moved || same(await seen(aside), agreed, keepsNumbers)) return moved;
-  await putBack(aside, wanted); // another file had come to have the name at that very moment
-  return false;
-}
-
-/** Gives a file moved aside its name again, or the next free one. If that fails the file stays where it is, and the
- * export's folder with it (exports.ts): the new video may have its place by then, so the export goes on. */
-const putBack = (aside: string, wanted: string) => moveToFree(aside, wanted, () => false).catch(() => undefined);
-
-/** Moves `file` to `wanted`, or to the first of its " 2", " 3" and on that no file has; says where. */
-async function moveToFree(file: string, wanted: string, stopped: () => boolean): Promise<string> {
+/** Puts `file` at `wanted`: in the place of the file the person `agreed` to replace there, or under the first of that name,
+ * " 2", " 3" and on that no file has. Stopped, or failed, it leaves what was there as it was. Says where the file went, and
+ * whether it replaced the one agreed to. */
+export async function put(file: string, wanted: string, agreed: FileSeen | null, stopped: () => boolean): Promise<{ place: string; replaced: boolean }> {
+  if (agreed && await replace(file, wanted, agreed, stopped)) return { place: wanted, replaced: true };
   for (let number = 1; ; number++) {
     if (stopped()) throw new Error("EXPORT_CANCELLED");
     const place = numbered(wanted, number);
-    if (await moveIfFree(file, place, stopped)) return place;
+    if (await moveIfFree(file, place, stopped)) return { place, replaced: false };
   }
 }
+
+/** Puts `file` in the place of the one at `wanted` if that's still the one agreed to. Any other stays, and so does one that
+ * can't be replaced: on Windows, a player may still have it open. */
+const replace = (file: string, wanted: string, agreed: FileSeen, stopped: () => boolean): Promise<boolean> =>
+  renameSoon(file, wanted, stopped, async () => same(await seen(wanted), agreed)).catch(() => false);
 
 /** A second name for the file, which the system gives only if nothing has that name; then its first name goes. */
 async function moveIfFree(file: string, place: string, stopped: () => boolean): Promise<boolean> {
@@ -109,8 +61,9 @@ async function moveIfFree(file: string, place: string, stopped: () => boolean): 
  * the name, made only if nothing has it, and the rename goes over that file while it's still empty. A disk that can't say
  * what's in it ends the export: the next name would only leave another empty file. */
 async function renameIfFree(file: string, place: string, stopped: () => boolean): Promise<boolean> {
+  let holder: FileHandle;
   try {
-    await (await open(place, "wx")).close();
+    holder = await open(place, "wx");
   } catch (error) {
     if (codeOf(error) === "EEXIST") return false;
     throw error;
@@ -121,6 +74,7 @@ async function renameIfFree(file: string, place: string, stopped: () => boolean)
   });
   let moved = false;
   try {
+    await holder.close();
     moved = await renameSoon(file, place, stopped, stillHeld);
     return moved;
   } finally {
