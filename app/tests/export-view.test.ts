@@ -30,6 +30,7 @@ it("takes no answer asked for before it was closed and opened again, neither the
   const { element, open } = exportView(clip, new ClipEditor("c", flicksOf(10), null), async () => "", async () => {});
   const dialog = element as unknown as FakeElement;
   const change = findElements(dialog, (each) => each.textContent === words.export.change)[0]!;
+  const start = findElements(dialog, (each) => each.tagName === "button" && each.textContent === words.export.start)[0]!;
   const saysTo = () => findElements(dialog, (each) => each.classList.contains("export-place-name"))[0]!.textContent;
 
   open();
@@ -41,8 +42,11 @@ it("takes no answer asked for before it was closed and opened again, neither the
   await answer(0, "chosen before.mp4");
   expect(saysTo()).toBe(words.export.place("videos", "talk edited 2.mp4"));
 
-  change.onclick!(); // and this opening can ask again
+  expect(start.disabled).toBe(false);
+  change.onclick!(); // and this opening can ask again; Export waits for the answer
+  expect(start.disabled).toBe(true);
   await answer(0, "chosen now.mp4");
+  expect(start.disabled).toBe(false);
   expect(saysTo()).toBe(words.export.place("videos", "chosen now.mp4"));
 
   open();

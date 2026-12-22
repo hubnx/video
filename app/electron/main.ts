@@ -277,6 +277,7 @@ async function start(): Promise<void> {
   // Each is kept with what the person agreed to replace there, if anything.
   const exports = new Exports(paths.ffmpeg);
   const destinations = new Map<string, Agreed | null>();
+  let dialogs = 0; // save dialogs opened so far
   const destinationOf = (file: string, agreed: Agreed | null = null): ExportDestination => {
     destinations.set(file, agreed);
     return { path: file, folderName: path.basename(path.dirname(file)), fileName: path.basename(file),
@@ -293,11 +294,13 @@ async function start(): Promise<void> {
     const options: SaveDialogOptions = { defaultPath: typeof current === "string" && destinations.has(current) ? current : app.getPath("videos"),
       filters: [{ name: "MP4 video", extensions: ["mp4"] }], properties: ["showOverwriteConfirmation"] };
     const opened = Date.now();
+    const dialogNumber = ++dialogs;
     const choice = await (window ? dialog.showSaveDialog(window, options) : dialog.showSaveDialog(options));
     if (choice.canceled || !choice.filePath) return null;
     const isOriginal = (file: string) => clips.isOriginal(clipId, file);
     const file = destinationFromChoice(choice.filePath, clips.original(clipId), { ...disk, same: isOriginal });
-    return destinationOf(file, file === choice.filePath ? await agreedAt(file, opened, isOriginal) : null); // the dialog asked only about the name it gave
+    const agreed = file === choice.filePath ? await agreedAt(file, opened, isOriginal) : null; // the dialog asked only about the name it gave
+    return dialogNumber === dialogs ? destinationOf(file, agreed) : null; // on a slow disk another one can have been answered meanwhile
   });
   ipcMain.handle(CHANNELS.beginExport, (_event, destination: unknown) => {
     const agreed = typeof destination === "string" ? destinations.get(destination) : undefined;

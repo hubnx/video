@@ -23,6 +23,7 @@ export class FakeElement extends FakeNode {
   id = "";
   title = "";
   hidden = false;
+  disabled = false;
   tabIndex = -1;
   textContent = "";
   type = "";

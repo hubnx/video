@@ -57,7 +57,7 @@ export const SUBTITLES: CaptionShape = { charactersPerLine: 42, lines: 2, longes
 export const SHORTS_CAPTIONS: CaptionShape = { charactersPerLine: 18, lines: 1, longestSeconds: 2.5, pauseSeconds: 0.35, wordsPerCaption: 3 };
 
 /** A caption shorter than this can fall between two frames and never show. Words said at the same moment as the next one
- * have no time of their own (clip-editor.ts › withOwnStarts), so they share that one's caption. */
+ * have no time of their own (clip-editor.ts › withOwnStarts), so a caption with nothing else in it goes on with that one. */
 const SHORTEST_SECONDS = 0.05;
 
 /** The words cut into captions, in order, each word in exactly one. */

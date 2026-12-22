@@ -273,6 +273,23 @@ describe("a press in the transcript when what it's on is drawn again", () => {
       expect(sought).toEqual([]);
     });
 
+  it("cuts no word that has only now been found to be a possible um", () => {
+    const talk = englishTalk();
+    const editor = editorOf([], TALK_SECONDS);
+    const { view, words, list, cutMarks } = mountView(editor);
+    editor.onChange(view.render);
+    editor.setHeard(talk, null); // as they're heard, before the sound says which are ums
+    const um = words()[UM]!;
+    dispatch(um, "pointerdown", down);
+    editor.setHeard(talk, soundOf(talk, TALK_SECONDS));
+    expect(words()[UM]).toBe(um);
+    expect(um.classList.contains("filler")).toBe(true);
+    dispatch(list, "pointerup", { button: 0, pointerId: 1 });
+    expect(cutMarks).toEqual([]);
+    mouseClick(um); // the next one does
+    expect(cutMarks).toHaveLength(1);
+  });
+
   it("cuts no pause once the pauses have changed", () => {
     const paused = [word("a", 0.5, 1), word("b", 1.2, 1.6), word("c", 3.6, 4), word("d", 4.2, 4.6)];
     const editor = editorOf(paused, 5);

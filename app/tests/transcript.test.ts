@@ -32,7 +32,7 @@ describe("cutting words into captions", () => {
     expect(captionLines(words).map((caption) => caption.words.length)).toEqual([3, 2]);
   });
 
-  it("shows words said at the same moment as the next one with it, whatever would part them: alone they have no time", () => {
+  it("never makes a caption only of words said at the same moment as the next one, whatever would part them: alone they have no time", () => {
     const [that, ...rest] = said("That's the first idea.", 1);
     // Each with a start of its own, a flick after the last, as the editor gives them.
     const at = (flicks: number) => (that!.start + flicks) as Flicks;
@@ -42,6 +42,11 @@ describe("cutting words into captions", () => {
       expect(captions.every((caption) => secondsOf((caption.end - caption.start) as Flicks) > 0.1)).toBe(true);
       expect(captions.flatMap((caption) => caption.words)).toEqual(words);
     }
+    // After others, such a word ends their caption as any word does: "I said yes." stays whole.
+    const [i, said_, ...after] = said("I said That's the first idea.", 1);
+    const yes = { text: "yes.", start: after[0]!.start, end: after[0]!.start };
+    const sentence = captionLines([i!, said_!, yes, { ...after[0]!, start: (yes.start + 1) as Flicks }, ...after.slice(1)]);
+    expect(sentence.map((caption) => captionText(caption))).toEqual([["I said yes."], ["That's the first idea."]]);
   });
 
   it("never holds more than two lines of 42 characters, nor stays on screen past 7 seconds", () => {

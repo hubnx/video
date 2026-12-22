@@ -215,11 +215,13 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   };
 
   const drawFillers = () => {
-    const before = [...fillerAt.keys()];
+    const before = fillerAt;
     fillerAt = new Map(marks.fillers.map((filler) => [filler.index, filler]));
+    // A click on the word that's being pressed would now cut it, or no longer would.
+    if (press?.option.kind === "word" && !press.dragged && before.has(press.option.index) !== fillerAt.has(press.option.index)) press = null;
     fillerCanPutBack = new Map();
     drawnFillers = marks.fillers;
-    for (const index of [...before, ...fillerAt.keys()]) decorateWord(index);
+    for (const index of [...before.keys(), ...fillerAt.keys()]) decorateWord(index);
   };
 
   /** The stretch a struck "um" puts back: its own proposed cut when covered, else the word's own span so a timeline

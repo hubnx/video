@@ -26,3 +26,11 @@ it("keeps a caption whose only word's tail a cut takes, ending it where its piec
   const file = srt([word("Right.", 1.5, 2.4)], segments(edit, "a", flicksOf(10)));
   expect(file).toContain("00:00:01,500 --> 00:00:02,200");
 });
+
+it("ends a caption with its last word, though its first has no time of its own and its piece of the edit starts there", () => {
+  const words = [word("Yes.", 3, 3), word("That's", 3, 3.4), word("it.", 3.5, 3.9), word("And", 5, 5.3), word("more.", 5.4, 5.8)];
+  const edit = emptyEdit();
+  remove(edit, { start: flicksOf(1), end: flicksOf(3), reason: "silence" });
+  expect(srt(words, segments(edit, "a", flicksOf(10)))).toBe(
+    "1\n00:00:01,000 --> 00:00:01,900\nYes. That's it.\n\n2\n00:00:03,000 --> 00:00:03,800\nAnd more.\n");
+});
