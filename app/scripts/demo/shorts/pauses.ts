@@ -8,9 +8,10 @@
  * Into video/local/films/pauses/film/: raw.webm and plan.json.
  */
 import { filmShort } from "./film.ts";
+import { cleanUpWithPauses } from "../../cleanup-labels.ts";
 
 await filmShort("pauses", async ({ page, mark, box, play }) => {
-  const cleanUp = page.getByRole("button", { name: /^Clean up: \d+ silences?$/ });
+  const cleanUp = page.getByRole("button", { name: cleanUpWithPauses });
   await cleanUp.waitFor();
   const silences = Number(/(\d+)/.exec(await cleanUp.innerText())![1]);
   const row = await box(page.locator(".cleanup .cleanup-row").first());

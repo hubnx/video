@@ -799,6 +799,36 @@ button.quiet {
   gap: 12px;
 }
 
+/* A narrow window (the 400 px screens): a dialog's choices stack, one full-width button a line, rather than running off
+   the dialog's edge ("Smaller file (HEVC)" was cut off and the dialog scrolled sideways, 1.2.2's screens). */
+@media (max-width: 520px) {
+  .dialog .segmented {
+    display: grid;
+    width: 100%;
+  }
+
+  .dialog .segmented button,
+  .dialog .segmented button:first-child,
+  .dialog .segmented button:last-child {
+    margin: -1px 0 0;
+    border-radius: 0;
+    text-align: left;
+  }
+
+  .dialog .segmented button:first-child {
+    margin-top: 0;
+    border-radius: 8px 8px 0 0;
+  }
+
+  .dialog .segmented button:last-child {
+    border-radius: 0 0 8px 8px;
+  }
+
+  .dialog .segmented button:only-child {
+    border-radius: 8px;
+  }
+}
+
 .dialog-row {
   display: flex;
   flex-wrap: wrap;

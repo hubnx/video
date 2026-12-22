@@ -11,6 +11,7 @@ import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { _electron as electron, type ElectronApplication, type Page } from "playwright-core";
 import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "./start.ts";
+import { cleanUpWithPauses } from "./cleanup-labels.ts";
 
 const stillBehind = watchFrontmost();
 const local = path.resolve(appFolder, "..", "local");
@@ -107,7 +108,7 @@ if (!failure) {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
     }, TALK);
     await page.getByRole("button", { name: "Choose a video" }).click();
-    const cleanUp = page.getByRole("button", { name: /^Clean up: \d+ silences?$/ });
+    const cleanUp = page.getByRole("button", { name: cleanUpWithPauses });
     await cleanUp.waitFor({ timeout: 10 * 60_000 });
     await page.getByLabel("Short (9:16)").check();
     await page.locator('.shorts-status[data-search="found"]').waitFor({ state: "attached", timeout: 5 * 60_000 });

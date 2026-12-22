@@ -12,6 +12,7 @@ import path from "node:path";
 import { _electron as electron } from "playwright-core";
 import { appFolder, electronEnvironment, electronProgram, watchFrontmost } from "../start.ts";
 import { codeHere, filmedFrom } from "./filmed-from.ts";
+import { cleanUpWithPauses } from "../cleanup-labels.ts";
 
 const source = filmedFrom(codeHere(), process.env.FILM_NOT_SHOWN);
 const stillBehind = watchFrontmost();
@@ -35,7 +36,7 @@ try {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [chosen] });
   }, talk);
   await page.getByRole("button", { name: "Choose a video" }).click();
-  const cleanUp = page.getByRole("button", { name: /^Clean up: \d+ silences?$/ });
+  const cleanUp = page.getByRole("button", { name: cleanUpWithPauses });
   await cleanUp.waitFor({ timeout: 10 * 60_000 });
   await cleanUp.click();
   // Taken once the speaker search has ended, so no switch in the picture shows work in progress.
