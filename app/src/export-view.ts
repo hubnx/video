@@ -24,7 +24,7 @@ import { words } from "./words.ts";
 
 /** The dialog, opened by `open()`. `picture` gives the address the picture is read from once it's ready (the original,
  * or its edit copy when this computer can't use the original), telling `progress` how the wait is going; `speaker`
- * settles once the speaker's face has been looked for, which a short waits on. */
+ * settles once the speaker's face has been looked for, at once when the edit doesn't follow it. */
 export function exportView(clip: Clip, editor: ClipEditor,
   picture: (progress: (fraction: number, secondsLeft: number | null) => void) => Promise<string>,
   speaker: (progress: (fraction: number) => void) => Promise<void>): { element: HTMLDialogElement; open: () => void } {
@@ -187,15 +187,13 @@ export function exportView(clip: Clip, editor: ClipEditor,
       // The edit as it is now, read once, so the picture, the sound and the captions file all agree.
       const segments = joinedSegments(editor.segments);
       if (segments.length === 0) throw new Error("EXPORT_NOTHING_LEFT");
-      // A short follows the speaker, so it waits for their face to have been looked for, with that progress shown
-      // only while the search is still going: a speaker already found says nothing.
-      if (editor.shorts) {
-        await Promise.race([stopped, speaker((fraction) => {
-          if (signal.aborted) return;
-          status.textContent = words.export.findingSpeaker;
-          bar.value = fraction;
-        })]);
-      }
+      // What follows the speaker waits for their face to have been looked for (clip-view.ts says what does), with that
+      // progress shown only while the search is still going: a speaker already found says nothing.
+      await Promise.race([stopped, speaker((fraction) => {
+        if (signal.aborted) return;
+        status.textContent = words.export.findingSpeaker;
+        bar.value = fraction;
+      })]);
       const captionWords = editor.captionWords;
       const look: CaptionLook = editor.shorts ? "shorts" : "video";
       const lines = captionLines(captionWords, captionShape(look));

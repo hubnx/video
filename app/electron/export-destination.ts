@@ -40,17 +40,31 @@ function realPath(file: string): string {
   }
 }
 
-/** The person's pick from the save dialog, unless it's the original itself, which an export must never overwrite. */
+/** The person's pick from the save dialog, unless it's the original itself, which an export must never overwrite, or a
+ * file the dialog didn't ask about: with the extension added here, the name can be another file's. */
 export function destinationFromChoice(chosen: string, original: string, disk: Disk, platform: NodeJS.Platform, extension = ".mp4"): string {
-  const withExtension = path.extname(chosen).toLowerCase() === extension.toLowerCase() ? chosen : `${chosen}${extension}`;
+  const whole = path.extname(chosen).toLowerCase() === extension.toLowerCase();
+  const picked = whole ? chosen : `${chosen}${extension}`;
   // Macs and Windows usually ignore letter case in file names, so "Talk.MP4" is the same file as "talk.mp4".
   // Comparing real paths keeps a symlinked parent folder (or symlink to the original) from hiding that it's the same file.
   const key = (file: string) => (platform === "linux" ? realPath(file) : realPath(file).toLowerCase());
-  if (key(withExtension) !== key(original)) return withExtension;
-  return freeName(path.dirname(original), path.basename(original, path.extname(original)), disk, extension);
+  if (key(picked) === key(original)) return freeName(path.dirname(original), path.basename(original, path.extname(original)), disk, extension);
+  return whole || !disk.exists(picked) ? picked : freeName(path.dirname(picked), path.basename(chosen), disk, extension);
 }
 
 /** An export's captions file, beside it. */
 export function captionsFileOf(video: string): string {
   return video.replace(/\.[^./\\]+$/, "") + ".srt";
+}
+
+/** Where an export's captions file goes: beside the video, under its name. The save dialog asks before it replaces a
+ * video, never about captions, so a file already there goes only with a video that's replaced; otherwise it could be the
+ * person's own, and the new captions take " 2", " 3" and on. */
+export function captionsPlace(video: string, replacingVideo: boolean, disk: Pick<Disk, "exists">): string {
+  const beside = captionsFileOf(video);
+  if (replacingVideo) return beside;
+  for (let number = 1; ; number++) {
+    const file = number === 1 ? beside : `${beside.slice(0, -".srt".length)} ${number}.srt`;
+    if (!disk.exists(file)) return file;
+  }
 }

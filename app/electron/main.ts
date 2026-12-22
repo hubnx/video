@@ -1,7 +1,7 @@
 /**
  * The app's main process: one window, and the programs behind it.
  */
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, shell, type SaveDialogOptions } from "electron";
 import { accessSync, constants, existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -297,9 +297,10 @@ async function start(): Promise<void> {
   });
   ipcMain.handle(CHANNELS.changeExportDestination, async (_event, clipId: unknown, current: unknown) => {
     if (typeof clipId !== "string" || !facts.has(clipId)) throw new Error("not an open clip");
-    // Attached to the window, so nothing behind it can be pressed while it's open.
-    const options = { defaultPath: typeof current === "string" && destinations.has(current) ? current : app.getPath("videos"),
-      filters: [{ name: "MP4 video", extensions: ["mp4"] }] };
+    // Attached to the window, so nothing behind it can be pressed while it's open. Linux's asks before it replaces a file
+    // only when told to; the Mac's and Windows's always do.
+    const options: SaveDialogOptions = { defaultPath: typeof current === "string" && destinations.has(current) ? current : app.getPath("videos"),
+      filters: [{ name: "MP4 video", extensions: ["mp4"] }], properties: ["showOverwriteConfirmation"] };
     const choice = await (window ? dialog.showSaveDialog(window, options) : dialog.showSaveDialog(options));
     if (choice.canceled || !choice.filePath) return null;
     return destinationOf(destinationFromChoice(choice.filePath, clips.original(clipId), disk, process.platform));

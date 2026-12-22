@@ -189,12 +189,12 @@ export class ClipEditor implements WordEditing {
       duration: this.duration }, firstIndex, lastIndex);
     // Zero-length words between words that touch them: no time to cut.
     if (stretch.end <= stretch.start) return "no-time-to-cut";
-    if (this.isCovered(stretch)) return null; // cut already: not a step to undo
     const after = mergedStretches([...this.cuts, stretch]);
     // Token times can overlap, so a word inside another leaves only a sliver beside it: a cut no selected word would read
     // as, which would hide a jump in the video (gate 3's fresh review, 2026-12-03).
     const states = wordStatesOf(this.heardWords, after, this.fillerCutsByWord(this.heardFillers));
     if (!states.slice(firstIndex, lastIndex + 1).includes("cut")) return "no-time-to-cut";
+    if (this.isCovered(stretch)) return null; // cut already: not a step to undo
     if (secondsOf(this.duration) - secondsSaved(after) < SHORTEST_LEFT_SECONDS) return "too-little-left";
     // One word cut where cuts of words meet, so Put back and undo treat what reads as one cut as one.
     const joined = new Set<number>();

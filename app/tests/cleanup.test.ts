@@ -64,6 +64,11 @@ describe("possible ums", () => {
     expect(secondsOf(cut!.end)).toBeGreaterThan(secondsOf(cut!.start));
   });
 
+  it("gives an um its own place in the transcript when the word before starts at the same moment", () => {
+    const words = [word("So", 1.0, 1.0), word("um", 1.0, 1.2), word("today", 1.8, 2.2)];
+    expect(fillerCuts(words, sound(3, [[0, 0.98], [1.22, 1.78]])).map(({ index }) => index)).toEqual([1]);
+  });
+
   it("proposes nothing when what's left after the margins is too short to be worth a cut", () => {
     const words = [word("um", 1.0, 1.1), word("so", 1.2, 1.5)];
     expect(fillerCuts(words, sound(3, []))).toEqual([]);

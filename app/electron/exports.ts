@@ -5,15 +5,19 @@
  * destination until it's whole: a cancelled or failed export leaves no half-file behind.
  */
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { open, rename, rm, writeFile, type FileHandle } from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
 import { errorName, logError } from "./app-log.ts";
-import { captionsFileOf } from "./export-destination.ts";
+import { captionsPlace } from "./export-destination.ts";
 import { muxArguments, soundFilter, type SoundPlan } from "./export-sound.ts";
 
 interface Session {
   destination: string;
+  replacing: boolean; // the person said yes to replacing the file there
+  own: string; // what the names of this export's own files start with
   video: string; // the window's MP4, picture only
   handle: FileHandle;
   cancelled: boolean;
@@ -30,12 +34,14 @@ export class Exports {
     this.ffmpeg = ffmpeg;
   }
 
-  /** Starts an export to `destination` (chosen by the person); returns its number. */
+  /** Starts an export to `destination` (chosen by the person); returns its number. The files it works in have a mark in
+   * their names and are made new, never opened over one that's there: that one could be the video being exported. */
   async begin(destination: string): Promise<number> {
-    const video = `${destination}.picture.mp4`;
-    const handle = await open(video, "w");
+    const own = `${destination}.${randomUUID().slice(0, 8)}`;
+    const video = `${own}.picture.mp4`;
+    const handle = await open(video, "wx");
     const id = this.next++;
-    this.sessions.set(id, { destination, video, handle, cancelled: false, child: null, finishing: null });
+    this.sessions.set(id, { destination, replacing: existsSync(destination), own, video, handle, cancelled: false, child: null, finishing: null });
     return id;
   }
 
@@ -54,10 +60,11 @@ export class Exports {
 
   private async mux(id: number, session: Session, plan: SoundPlan, durationSeconds: number, captions: string | null, progress: (fraction: number) => void): Promise<void> {
     await session.handle.close();
-    const filter = `${session.destination}.sound-filter.txt`;
-    const writing = `${session.destination.slice(0, -path.extname(session.destination).length)}.writing${path.extname(session.destination)}`;
+    const filter = `${session.own}.sound-filter.txt`;
+    const writing = `${session.own}.writing${path.extname(session.destination)}`;
+    const captionsWriting = `${session.own}.captions.srt`;
     try {
-      if (plan.source !== null) await writeFile(filter, soundFilter(plan));
+      if (plan.source !== null) await writeFile(filter, soundFilter(plan), { flag: "wx" });
       const code = await new Promise<number | null>((resolve) => {
         const child = spawn(this.ffmpeg, muxArguments(session.video, plan, filter, writing, process.platform), { windowsHide: true });
         session.child = child;
@@ -79,8 +86,13 @@ export class Exports {
       if (session.cancelled) throw new Error("EXPORT_CANCELLED");
       if (code !== 0) throw new Error("EXPORT_MUX_FAILED");
       await renameSoon(writing, session.destination);
-      if (captions !== null) await writeFile(captionsFileOf(session.destination), captions);
+      if (captions !== null) {
+        // Moved into place: writing to that name would go through a link there, into whatever it leads to.
+        await writeFile(captionsWriting, captions, { flag: "wx" });
+        await renameSoon(captionsWriting, captionsPlace(session.destination, session.replacing, { exists: existsSync }));
+      }
     } finally {
+      await rm(captionsWriting, { force: true });
       await rm(writing, { force: true });
       await rm(filter, { force: true });
       await rm(session.video, { force: true });
@@ -101,12 +113,12 @@ export class Exports {
     }
   }
 
-  /** Stops every export and waits until each has tidied its files away: the app is quitting. */
   /** Whether an export is under way, which quitting (an update's restart) would stop. */
   busy(): boolean {
     return this.sessions.size > 0;
   }
 
+  /** Stops every export and waits until each has tidied its files away: the app is quitting. */
   async cancelAll(): Promise<void> {
     const finishing = [...this.sessions.values()].map((session) => session.finishing);
     await Promise.all([...this.sessions.keys()].map((id) => this.cancel(id)));

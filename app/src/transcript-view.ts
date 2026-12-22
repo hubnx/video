@@ -18,7 +18,7 @@ import { secondsSaved, type Cut, type Stretch } from "./shared/cuts.ts";
 import { flicksOf, secondsOf, type Flicks } from "./shared/time.ts";
 import type { Word } from "./shared/transcript.ts";
 import { findPhrase, matchFrom, phraseIndex, type Match, type PhraseIndex } from "./transcript-find.ts";
-import { changedIndexes, endsSentence, pausesByWord, sameStretches, sharedWords, startsParagraph, wordStartingAt } from "./transcript-layout.ts";
+import { changedIndexes, endsSentence, pausesByWord, sameStretches, sharedWords, startsParagraph } from "./transcript-layout.ts";
 import { clearSelection, countStates, extendToPause, holdingOf, moveTo, pauseSelected, rebase, samePlace, select, selectAll, selectedRange, sentenceStep, shouldToggleMark, singleWord, START, step, withPauseDrawn,
   type CursorLayout, type Direction, type WordCursor, type WordRange } from "./transcript-selection.ts";
 import { words as wordsShown } from "./words.ts";
@@ -212,13 +212,9 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
 
   const drawFillers = () => {
     const before = [...fillerAt.keys()];
-    fillerAt = new Map();
+    fillerAt = new Map(marks.fillers.map((filler) => [filler.index, filler]));
     fillerCanPutBack = new Map();
     drawnFillers = marks.fillers;
-    for (const filler of marks.fillers) {
-      const index = wordStartingAt(drawnWords, filler.word.start);
-      if (index >= 0) fillerAt.set(index, filler);
-    }
     for (const index of [...before, ...fillerAt.keys()]) decorateWord(index);
   };
 

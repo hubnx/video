@@ -148,6 +148,9 @@ describe("zero-length and touching words", () => {
     const made = editorOf(words, 4);
     expect(made.cutWords(1, 1)).toBe("no-time-to-cut");
     expect(made.canUndo).toBe(false);
+    made.cutWords(2, 2); // b, which it touches: its stretch is now inside a cut, and it still can't go
+    expect(made.cutWords(1, 1)).toBe("no-time-to-cut");
+    expect(made.wordStates()[1]).toBe("kept");
   });
 
   it("puts back a zero-length word's cut where two cuts meet at it", () => {
