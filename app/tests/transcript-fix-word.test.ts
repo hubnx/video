@@ -112,6 +112,18 @@ describe("correcting a misheard word", () => {
     expect(texts(reopened)).toEqual(["the", "then", "end"]);
   });
 
+  it("gives each word a start of its own, in order, and tells two apart by it once they read the same", () => {
+    const words = wordsOf("the", "them", "end", "of");
+    for (const index of [1, 2]) words[index] = { ...words[index]!, start: words[0]!.start, end: words[0]!.start };
+    const editor = talk(words);
+    const starts = editor.words.map((each) => each.start);
+    expect(starts).toEqual([0, 1, 2, words[3]!.start]);
+    expect(editor.words.every((each) => each.end >= each.start)).toBe(true);
+    editor.fixWord(1, "the"); // now two words read "the"
+    editor.fixWord(editor.words.findIndex((each) => each.start === starts[1]), "then");
+    expect(editor.words.map((each) => each.text)).toEqual(["the", "then", "end", "of"]);
+  });
+
   it("takes the um mark off a word corrected to another, and shows it in the captions, through undo and redo", () => {
     const words = wordsOf("um", ...Array(30).fill("the"));
     const editor = talk(words);

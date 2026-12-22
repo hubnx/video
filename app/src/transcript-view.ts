@@ -17,7 +17,7 @@ import { findCommand, keyPress, onMac, transcriptCommand, type TranscriptCommand
 import { secondsSaved, type Cut, type Stretch } from "./shared/cuts.ts";
 import { flicksOf, secondsOf, type Flicks } from "./shared/time.ts";
 import type { Word } from "./shared/transcript.ts";
-import { findPhrase, matchFrom, phraseIndex, type Match, type PhraseIndex } from "./transcript-find.ts";
+import { findPhrase, matchAt, matchFrom, phraseIndex, type Match, type PhraseIndex } from "./transcript-find.ts";
 import { changedIndexes, endsSentence, pausesByWord, sameStretches, sharedWords, startsParagraph } from "./transcript-layout.ts";
 import { clearSelection, countStates, extendToPause, holdingOf, moveTo, pauseSelected, rebase, samePlace, select, selectAll, selectedRange, sentenceStep, shouldToggleMark, singleWord, START, step, withPauseDrawn,
   type CursorLayout, type Direction, type WordCursor, type WordRange } from "./transcript-selection.ts";
@@ -64,6 +64,12 @@ interface Pill {
   before: number;
   covered: boolean;
   canPutBack: boolean;
+  selected: boolean;
+}
+
+/** Find's match on show, by its time: its place in the list moves when the finished transcript takes over. */
+interface MatchShown {
+  start: Flicks;
   selected: boolean;
 }
 
@@ -135,7 +141,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   let current = -1;
   let litMatches: HTMLElement[] = [];
   let currentMatchSpans: HTMLElement[] = [];
-  /** Where the caret was when the find bar opened: typing finds the first match from there. */
+  /** The start of the word the caret was on when the find bar opened: typing finds the first match from there. */
   let findFrom = 0;
 
   const layout: CursorLayout = {
@@ -274,6 +280,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
 
   const render = () => {
     const wordsChanged = editing.words !== drawnWords;
+    const shownBefore = wordsChanged && !findBar.hidden ? matchShown() : null;
     if (wordsChanged) drawWords(editing.words);
     const pillsChanged = wordsChanged || marks.silences !== drawnSilences;
     if (pillsChanged) drawPills();
@@ -284,7 +291,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     drawStates();
     showCursor();
     showSelection();
-    if (wordsChanged && !findBar.hidden) findMatches("refresh");
+    if (wordsChanged && !findBar.hidden) findMatches(shownBefore);
   };
 
   // The caret and the selection.
@@ -639,13 +646,18 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   const matchSelected = (match: Match | undefined, range: WordRange | null) =>
     match !== undefined && range?.first === match.first && range.last === match.last;
 
-  /** Typing starts at the opening caret. When the words change, stay on the same word or follow the next match,
-   * carrying the selection only if the current match was selected. */
-  const findMatches = (reason: "typing" | "refresh") => {
-    const previous = reason === "refresh" ? matches[current] : undefined;
+  /** The match shown, to find it again once the words are redrawn: its first word's start, and whether it's selected. */
+  const matchShown = (): MatchShown | null => {
+    const match = matches[current];
+    return match ? { start: drawnWords[match.first]!.start, selected: matchSelected(match, selectedRange(cursor)) } : null;
+  };
+
+  /** The matches of what's typed, showing the first from the opening caret on. When the words have changed, it stays on
+   * the match that was `shown`, or goes to the next one if that's gone, selected if that one was. */
+  const findMatches = (shown: MatchShown | null = null) => {
     search();
-    current = matchFrom(matches, previous?.first ?? findFrom, "forward");
-    showMatch({ selecting: matchSelected(previous, selectedRange(cursor)) });
+    current = matchAt(matches, drawnWords, shown?.start ?? findFrom);
+    showMatch({ selecting: shown?.selected ?? false });
   };
 
   /** The next or previous match, selected. In the find bar, the first Enter selects the match typing found
@@ -663,7 +675,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
 
   findInput.addEventListener("input", () => {
     query = findInput.value;
-    findMatches("typing");
+    findMatches();
   });
   findInput.addEventListener("keydown", (event) => {
     const command = findCommand(keyPress(event), mac);
@@ -676,11 +688,11 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   });
 
   function openFind(): void {
-    if (findBar.hidden) findFrom = cursor.caret;
+    if (findBar.hidden) findFrom = drawnWords[cursor.caret]?.start ?? 0;
     findBar.hidden = false;
     findInput.focus();
     findInput.select();
-    if (query) findMatches("typing");
+    if (query) findMatches();
   }
 
   function closeFind(): void {

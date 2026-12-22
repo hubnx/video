@@ -6,6 +6,7 @@
  *   2. downloads the speech model and writes the captions, which must hear most of the sentence;
  *   3. cleans up the silences it proposes;
  *   4. exports with the captions in the picture, through its own dialog;
+ *   5. exports again over that video, its captions as a file this time, replacing it and an earlier captions file;
  * then its data must hold no spelling dictionary, which Chromium would fetch from Google (/privacy/ names all the app
  * fetches), and the file is read: H.264 and AAC at 48 kHz, and the flash and the beep still within a frame of each
  * other with this system's own AAC encoder. The minutes from launch to the export's end, and each step's, are printed as one
@@ -101,6 +102,24 @@ try {
   seconds.firstExport = since();
   // A picture for whoever looks later, never the verdict: GitHub's Ubuntu, drawing in software, timed it out once.
   await page.screenshot({ path: path.join(out, "exported.png"), timeout: 10_000 }).catch((error: unknown) => console.log(`no picture: ${String(error).split("\n")[0]}`));
+
+  // Each system keeps files its own way (Windows holds one that's just been written): replacing is tried on each.
+  const captions = path.join(out, "talk edited.srt");
+  writeFileSync(captions, "earlier captions");
+  await dialog.getByRole("button", { name: words.export.close }).click();
+  await page.getByRole("button", { name: words.export.open, exact: true }).first().click();
+  await dialog.getByRole("button", { name: words.export.change }).click();
+  await dialog.locator(".export-place-name").filter({ hasText: path.basename(exported) }).filter({ hasNotText: "edited 2" }).waitFor({ timeout: 10_000 });
+  await dialog.getByRole("radio", { name: words.export.captionOutputs.file }).click();
+  expect(await dialog.getByText(words.export.replacesCaptions(path.basename(captions))).isVisible(), "the dialog names the captions file it would replace");
+  await dialog.getByRole("button", { name: words.export.start, exact: true }).click();
+  const doneAgain = words.export.done(path.basename(exported), path.basename(captions));
+  await dialog.getByText(/^(Saved as|The export didn't finish|Stopped)/).waitFor({ timeout: 20 * 60_000 });
+  const saidAgain = await dialog.locator(".dialog-status").innerText();
+  expect(saidAgain === doneAgain, `exported over it, it said "${saidAgain.split("\n")[0]}"`);
+  const files = readdirSync(out).filter((name) => /^talk|export /.test(name)).sort().join(", ");
+  expect(files === "talk edited.mp4, talk edited.srt, talk.mp4", `nothing else is left beside the clip (${files})`);
+  expect(/^1\r?\n00:/.test(readFileSync(captions, "utf8")), "the captions file is the new one");
   if (process.platform === "darwin" && !oursRunning()) failures.push("WATCHED_NOTHING: macOS never listed our app as running");
 } catch (error) {
   failures.push(`the flow stopped: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`);

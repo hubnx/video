@@ -197,7 +197,7 @@ try {
     const typing = page.getByRole("textbox", { name: words.transcript.correctionLabel });
     await bar(page).getByRole("button", { name: words.transcript.correct }).click();
     await typing.fill("hubnx");
-    await (await plainWord(page, 33)).click();
+    await (await plainWord(page, 60)).click(); // some lines down: the field covers the words after its own
     expect((await doubled.innerText()) === "hubnx" && (await typing.isHidden()), "a click on another word kept the correction being typed");
     await page.keyboard.press("ControlOrMeta+z");
     expect((await doubled.innerText()) === heardAs, "and undo took it back");
@@ -219,6 +219,20 @@ try {
     expect(moves, "the position bar follows what plays");
     await page.keyboard.press("Space");
     expect(await playButtonSays(page, words.preview.play), "and Space stops it");
+    // Held while the talk plays to its end under it, the bar goes to the end once it's let go.
+    const barBox = (await position.boundingBox())!;
+    await page.mouse.move(barBox.x + barBox.width * 0.97, barBox.y + barBox.height / 2);
+    await page.mouse.click(barBox.x + barBox.width * 0.97, barBox.y + barBox.height / 2);
+    await page.keyboard.press("Space");
+    await playButtonSays(page, words.preview.pause);
+    await page.mouse.down();
+    const [ended, heldAt] = [await playButtonSays(page, words.preview.play), Number(await position.inputValue())];
+    await page.mouse.up();
+    const atEnd = await page.waitForFunction(() => {
+      const bar = document.querySelector<HTMLInputElement>(".preview-bar")!;
+      return Number(bar.max) - Number(bar.value) < 0.1;
+    }, undefined, { timeout: 5000 }).then(() => true, () => false);
+    expect(ended && heldAt < lengthBefore - 0.5 && atEnd, `let go after the talk had ended under it, the bar goes to the end (held at ${heldAt.toFixed(2)} s)`);
     // S in the same moment as a move splits at the new place, though the frame there isn't decoded yet: Delete then takes
     // everything after it.
     const quarter = lengthBefore / 4;

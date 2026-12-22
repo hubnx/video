@@ -279,7 +279,7 @@ it("chooses and protects .m4a and .wav export destinations without overwriting t
   expect(suggestedDestination(original, movies, disk([path.join(clips, "talk edited.m4a")]), ".m4a"))
     .toBe(path.join(clips, "talk edited 2.m4a"));
   expect(suggestedDestination(original, movies, disk([], [clips]), ".wav")).toBe(path.join(movies, "talk edited.wav"));
-  expect(freeName(clips, "talk", disk([path.join(clips, "talk edited.wav")]), ".wav"))
+  expect(freeName(path.join(clips, "talk edited.wav"), disk([path.join(clips, "talk edited.wav")])))
     .toBe(path.join(clips, "talk edited 2.wav"));
 
   expect(destinationFromChoice(path.join(movies, "soundtrack"), original, disk([]), "darwin", ".m4a"))

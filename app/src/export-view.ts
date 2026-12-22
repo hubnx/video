@@ -74,8 +74,15 @@ export function exportView(clip: Clip, editor: ClipEditor,
   const showDestination = (shown: ExportDestination | null) => {
     destination = shown;
     placeName.textContent = shown ? words.export.place(shown.folderName, shown.fileName) : "";
+    showReplaced();
     updateStart();
     change.disabled = !shown;
+  };
+  // The save dialog asks about the video being replaced, never about its captions file: said here, before Export is pressed.
+  const replaced = element("p", { className: "export-note export-replaces", id: "export-replaces" });
+  const showReplaced = () => {
+    const file = captions === "file" ? destination?.replacesCaptions : null;
+    replaced.textContent = file ? words.export.replacesCaptions(file) : "";
   };
   // The output's size and rate: a short's 1080 × 1920 at the 1080p rate, or the size chosen in the clip's own shape.
   const outputSize = (): ExportSize => (editor.shorts ? "1080p" : size);
@@ -117,13 +124,16 @@ export function exportView(clip: Clip, editor: ClipEditor,
     choice(words.export.for, ["video", "shorts"] as const, words.export.destinations, () => (editor.shorts ? "shorts" : "video"),
       (value) => editor.setShorts(value === "shorts")),
     sizeRow, shortsSizeRow, codecRow, codecHint,
-    choice(words.export.captions, CAPTION_OUTPUTS, words.export.captionOutputs, () => captions, (value) => (captions = value)),
+    choice(words.export.captions, CAPTION_OUTPUTS, words.export.captionOutputs, () => captions, (value) => {
+      captions = value;
+      showReplaced();
+    }),
     row(words.export.savesTo, element("span", { className: "export-place" }, placeName, change)),
-    note, lengthNote,
+    replaced, note, lengthNote,
     element("details", { className: "dialog-details" }, element("summary", { textContent: words.export.details }), detailsText));
   const status = element("p", { className: "dialog-status", attributes: { role: "status" } });
   const bar = element("progress", { max: 1, value: 0, hidden: true });
-  const start = element("button", { type: "button", className: "primary", textContent: words.export.start });
+  const start = element("button", { type: "button", className: "primary", textContent: words.export.start, attributes: { "aria-describedby": "export-replaces" } });
   const cancel = element("button", { type: "button", textContent: words.export.cancel });
   const show = element("button", { type: "button", className: "primary", textContent: words.export.show, hidden: true });
   // The day-7 check-in's one ask, after the first export that works: in this view, never a dialog of its own.
@@ -197,6 +207,7 @@ export function exportView(clip: Clip, editor: ClipEditor,
       const captionWords = editor.captionWords;
       const look: CaptionLook = editor.shorts ? "shorts" : "video";
       const lines = captionLines(captionWords, captionShape(look));
+      const captionsFile = captions === "file" ? srt(captionWords, segments) : null;
       const cleanVoice = editor.cleanVoice;
       const style = editor.captionStyle;
       const selectedCodec = codecs.codec;
@@ -219,12 +230,13 @@ export function exportView(clip: Clip, editor: ClipEditor,
           stretches: segments.map((segment) => ({ from: secondsOf(segment.from), to: secondsOf(segment.to) })),
           cleanVoice,
         }, segments.reduce((sum, segment) => sum + secondsOf(segment.to) - secondsOf(segment.from), 0),
-        captions === "file" ? srt(captionWords, segments) : null);
+        captionsFile);
       } finally {
         stopListening();
       }
       // Done: the one thing left is to find the file, so Show in folder is the main button and the choices stay away.
-      status.textContent = [words.export.done(exported.fileName), ...(exported.captionsUnsaved ? [words.export.captionsUnsaved] : [])].join(" ");
+      status.textContent = [words.export.done(exported.fileName, exported.captionsFileName),
+        ...(captionsFile !== null && !exported.captionsFileName ? [words.export.captionsUnsaved] : [])].join(" ");
       cancel.textContent = words.export.close;
       show.hidden = false;
       void offerCheckIn(checkIn);

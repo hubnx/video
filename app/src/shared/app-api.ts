@@ -164,17 +164,19 @@ export function mediaAddress(clipId: string, file: "original" | "proxy" | "editC
   return `media://clip/${clipId}/${file}`;
 }
 
-/** Where an export will be saved: the whole path for the calls, and the two names the dialog shows. */
+/** Where an export will be saved: the whole path for the calls, and the names the dialog shows. */
 export interface ExportDestination {
   path: string;
   folderName: string;
   fileName: string;
+  /** The captions file that goes with the video being replaced, when the export has one of its own; null when none does. */
+  replacesCaptions: string | null;
 }
 
-/** A finished export: where its video is, under the next free name if a file had taken the chosen one, and whether the
- * captions file it was to have couldn't be saved beside it. */
+/** A finished export: where its video is, under the next free name if a file had taken the chosen one, and its captions
+ * file's name, null when it has none or it couldn't be saved. */
 export interface Exported extends ExportDestination {
-  captionsUnsaved: boolean;
+  captionsFileName: string | null;
 }
 
 export interface VideoApi {

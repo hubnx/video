@@ -6,7 +6,8 @@
  *   - H.264 with AAC at 48 kHz, the index at the front, as long as the edit to the frame;
  *   - frames from before and after the cut show the clip's frames they should (the bars read back);
  *   - the flash and the beep, now at 4 s, still within a frame of each other.
- * Then the talk clip is exported with its captions in the picture, and the captions are found in the file; and a minute of
+ * Exported once more over an earlier video that has a captions file, the dialog names that file before Export, and both
+ * are replaced. Then the talk clip is exported with its captions in the picture, and the captions are found in the file; and a minute of
  * 4K HEVC, a phone's, at 4K; an HDR phone clip, whose export waits for its edit copy (SDR); a clip whose sound starts
  * late, still in sync; one with no sound; and, where this computer's encoder offers it, the numbered clip as HEVC,
  * opened by a real drop on the start screen (a file from the disk, so the preload's getPathForFile and the main
@@ -17,7 +18,7 @@
  *   pnpm build && pnpm exec node scripts/check-export.ts
  */
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import path from "node:path";
 import { _electron as electron, type ElectronApplication, type Locator, type Page } from "playwright-core";
@@ -118,8 +119,9 @@ async function exportTo(app: ElectronApplication, page: Page, clip: string, file
   return runExport(page, dialog, clip, file, pictureWhileRunning);
 }
 
-/** Starts the export the open dialog is set up for and waits for it to end; returns how long it took. */
-async function runExport(page: Page, dialog: Locator, clip: string, file: string | null, pictureWhileRunning?: string): Promise<number> {
+/** Starts the export the open dialog is set up for and waits for it to end; returns how long it took. `captionsFile`: the
+ * name of the captions file it should say it saved. */
+async function runExport(page: Page, dialog: Locator, clip: string, file: string | null, pictureWhileRunning?: string, captionsFile: string | null = null): Promise<number> {
   const started = Date.now();
   await dialog.getByRole("button", { name: words.export.start, exact: true }).click();
   if (pictureWhileRunning) {
@@ -127,7 +129,7 @@ async function runExport(page: Page, dialog: Locator, clip: string, file: string
     await page.screenshot({ path: pictureWhileRunning });
   }
   const name = file ? path.basename(file) : `${path.basename(clip, path.extname(clip))} edited.mp4`;
-  const done = words.export.done(name);
+  const done = words.export.done(name, captionsFile);
   await dialog.getByText(done).or(dialog.getByText(words.export.failed)).or(dialog.getByText(words.export.cancelled)).waitFor({ timeout: 20 * 60_000 });
   const said = await dialog.locator(".dialog-status").innerText();
   expect(said === done, `the export said "${said}"`);
@@ -170,6 +172,24 @@ try {
     await ask.getByText(words.checkIn.thanks).waitFor();
     const state = await page.evaluate(() => window.video.checkIn());
     expect(state.answer === "no" && state.counts.videosExported === 1, `the answer is kept (${state.answer}, ${state.counts.videosExported} exported)`);
+
+    // Over an earlier export and its captions file, which the system's dialog doesn't mention: this one does, once the
+    // captions are to be a file.
+    const [again, itsCaptions] = [path.join(folder, "numbered-again.mp4"), path.join(folder, "numbered-again.srt")];
+    writeFileSync(again, "an earlier export");
+    writeFileSync(itsCaptions, "its captions");
+    await page.locator("dialog.export").getByRole("button", { name: words.export.close }).click();
+    const dialog = await openExportTo(app, page, numbered, again);
+    const named = dialog.getByText(words.export.replacesCaptions(path.basename(itsCaptions)));
+    await dialog.getByRole("radio", { name: words.export.captionOutputs.none }).click();
+    const before = await named.isVisible();
+    await dialog.getByRole("radio", { name: words.export.captionOutputs.file }).click();
+    expect(!before && (await named.isVisible()), "the dialog names the captions file it would replace, only when it saves one");
+    await page.screenshot({ path: path.join(local, "screens", "7-export-replaces-laptop-light.png") });
+    await runExport(page, dialog, numbered, again, undefined, path.basename(itsCaptions));
+    const there = readdirSync(folder).filter((name) => !name.startsWith("numbered-cut"));
+    expect(there.sort().join() === "numbered-again.mp4,numbered-again.srt" && statSync(again).size > 10_000 && readFileSync(itsCaptions, "utf8") !== "its captions",
+      `both were replaced and nothing else is there (${there.join(", ")})`);
   });
 
   const facts = JSON.parse(execFileSync(ffprobe, ["-v", "error", "-show_streams", "-show_format", "-of", "json", cutOut], { encoding: "utf8" })) as {

@@ -3,7 +3,7 @@
  * whatever its capitals and punctuation, as typed so far; next and previous go round.
  */
 import { describe, expect, it } from "vitest";
-import { findPhrase, matchFrom, phraseIndex } from "../src/transcript-find.ts";
+import { findPhrase, matchAt, matchFrom, phraseIndex } from "../src/transcript-find.ts";
 import { wordsOf } from "./fake-word-editing.ts";
 
 const talk = wordsOf("So,", "we're", "going", "to", "—", "Going", "TO", "start.", "Going", "to", "go.");
@@ -42,6 +42,16 @@ describe("next and previous", () => {
   it("goes back to the last match before a word, and round to the last before the first", () => {
     expect(matchFrom(matches, 5, "back")).toBe(0);
     expect(matchFrom(matches, 2, "back")).toBe(2);
+  });
+
+  it("stays on a match by its time when words before it go, and takes the next when the match itself is gone", () => {
+    const start = talk[5]!.start;
+    expect(matchAt(matches, talk, start)).toBe(1);
+    const finished = talk.filter((_word, at) => at !== 0 && at !== 4); // two fewer words before it
+    const found = findPhrase(phraseIndex(finished), "going to");
+    expect(finished[found[matchAt(found, finished, start)]!.first]).toBe(talk[5]);
+    const corrected = talk.map((word, at) => (at === 5 ? { ...word, text: "Gone" } : word));
+    expect(matchAt(findPhrase(phraseIndex(corrected), "going to"), corrected, start)).toBe(1); // the one at word 8
   });
 
   it("has nowhere to go with no match", () => {

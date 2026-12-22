@@ -12,18 +12,18 @@ export interface Disk {
   exists(file: string): boolean;
 }
 
-/** The first "<base> edited<extension>", "<base> edited 2<extension>"… in `folder` whose export and captions file are both free. */
-export function freeName(folder: string, base: string, disk: Disk, extension = ".mp4"): string {
+/** `file`, or the first of its " 2", " 3" and on, whose own name and captions file's are both free. */
+export function freeName(file: string, disk: Disk): string {
   for (let number = 1; ; number++) {
-    const file = numbered(path.join(folder, `${base} edited${extension}`), number);
-    if (!disk.exists(file) && !disk.exists(captionsFileOf(file))) return file;
+    const name = numbered(file, number);
+    if (!disk.exists(name) && !disk.exists(captionsFileOf(name))) return name;
   }
 }
 
 export function suggestedDestination(original: string, videosFolder: string, disk: Disk, extension = ".mp4"): string {
   const base = path.basename(original, path.extname(original));
   const folder = path.dirname(original);
-  return freeName(disk.writable(folder) ? folder : videosFolder, base, disk, extension);
+  return freeName(path.join(disk.writable(folder) ? folder : videosFolder, `${base} edited${extension}`), disk);
 }
 
 /** Real path of `file`, resolving symlinks on the file or its parent folder; falls back to `path.resolve` when neither is on disk. */
@@ -48,8 +48,8 @@ export function destinationFromChoice(chosen: string, original: string, disk: Di
   // Macs and Windows usually ignore letter case in file names, so "Talk.MP4" is the same file as "talk.mp4".
   // Comparing real paths keeps a symlinked parent folder (or symlink to the original) from hiding that it's the same file.
   const key = (file: string) => (platform === "linux" ? realPath(file) : realPath(file).toLowerCase());
-  if (key(picked) === key(original)) return freeName(path.dirname(original), path.basename(original, path.extname(original)), disk, extension);
-  return whole || !disk.exists(picked) ? picked : freeName(path.dirname(picked), path.basename(chosen), disk, extension);
+  if (key(picked) === key(original)) return freeName(path.join(path.dirname(original), `${path.basename(original, path.extname(original))} edited${extension}`), disk);
+  return whole || !disk.exists(picked) ? picked : freeName(picked, disk);
 }
 
 /** An export's captions file, beside it. */

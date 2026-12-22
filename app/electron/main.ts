@@ -22,8 +22,8 @@ import { JobRunner, writingPath } from "./jobs.ts";
 import { downloadModels, DPDFNET, modelsReady, PARAKEET_V3, SILERO_VAD } from "./models.ts";
 import { cleanVoice, transcribe } from "./speech/speech.ts";
 import { mediaResponse } from "./media-response.ts";
-import { destinationFromChoice, suggestedDestination, type Disk } from "./export-destination.ts";
-import { Exports } from "./exports.ts";
+import { captionsFileOf, destinationFromChoice, suggestedDestination, type Disk } from "./export-destination.ts";
+import { agreedAt, Exports, type Agreed } from "./exports.ts";
 import { afterCheckIn, checkInReady, checkInState, withExport } from "./check-in.ts";
 import { checkInBody, feedbackUrl, logEnd, reportBody, reportDetails, sendCheckIn, sendReport, systemLine, type FeedbackSystem } from "./feedback.ts";
 import { licensesShown, openChromiumNotices, openSource } from "./licenses.ts";
@@ -274,9 +274,9 @@ async function start(): Promise<void> {
     void cleanVoiceOf(id);
   });
   // Exports: a destination comes only from here (the suggestion or the save dialog), never from the window (exports.ts).
-  // Each is kept with whether the save dialog asked about a file already there: the person's yes to replacing it.
+  // Each is kept with what the person agreed to replace there, if anything.
   const exports = new Exports(paths.ffmpeg);
-  const destinations = new Map<string, boolean>();
+  const destinations = new Map<string, Agreed | null>();
   const disk: Disk = {
     exists: existsSync,
     writable: (folder) => {
@@ -288,9 +288,10 @@ async function start(): Promise<void> {
       }
     },
   };
-  const destinationOf = (file: string, replacing = false): ExportDestination => {
-    destinations.set(file, replacing);
-    return { path: file, folderName: path.basename(path.dirname(file)), fileName: path.basename(file) };
+  const destinationOf = (file: string, agreed: Agreed | null = null): ExportDestination => {
+    destinations.set(file, agreed);
+    return { path: file, folderName: path.basename(path.dirname(file)), fileName: path.basename(file),
+      replacesCaptions: agreed?.captions ? path.basename(captionsFileOf(file)) : null };
   };
   ipcMain.handle(CHANNELS.exportDestination, (_event, clipId: unknown) => {
     if (typeof clipId !== "string" || !facts.has(clipId)) throw new Error("not an open clip");
@@ -302,15 +303,16 @@ async function start(): Promise<void> {
     // only when told to; the Mac's and Windows's always do.
     const options: SaveDialogOptions = { defaultPath: typeof current === "string" && destinations.has(current) ? current : app.getPath("videos"),
       filters: [{ name: "MP4 video", extensions: ["mp4"] }], properties: ["showOverwriteConfirmation"] };
+    const opened = Date.now();
     const choice = await (window ? dialog.showSaveDialog(window, options) : dialog.showSaveDialog(options));
     if (choice.canceled || !choice.filePath) return null;
     const file = destinationFromChoice(choice.filePath, clips.original(clipId), disk, process.platform);
-    return destinationOf(file, file === choice.filePath && existsSync(file)); // the dialog asked only about the name it gave
+    return destinationOf(file, file === choice.filePath ? await agreedAt(file, opened) : null); // the dialog asked only about the name it gave
   });
   ipcMain.handle(CHANNELS.beginExport, (_event, destination: unknown) => {
-    const replacing = typeof destination === "string" ? destinations.get(destination) : undefined;
-    if (typeof destination !== "string" || replacing === undefined) throw new Error("not a destination this process gave");
-    return exports.begin(destination, replacing);
+    const agreed = typeof destination === "string" ? destinations.get(destination) : undefined;
+    if (typeof destination !== "string" || agreed === undefined) throw new Error("not a destination this process gave");
+    return exports.begin(destination, agreed);
   });
   ipcMain.handle(CHANNELS.writeExport, (_event, id: unknown, position: unknown, data: unknown) => {
     if (typeof id !== "number" || typeof position !== "number" || !(data instanceof Uint8Array)) throw new Error("not a piece of an export");
@@ -323,13 +325,13 @@ async function start(): Promise<void> {
       || typeof plan.cleanVoice !== "boolean" || (captions !== null && typeof captions !== "string")) throw new Error("not an export to finish");
     const cleanVoice = clips.stored(clipId, "clean-voice.wav");
     const source = facts.get(clipId)?.audio == null ? null : plan.cleanVoice && existsSync(cleanVoice) ? cleanVoice : clips.original(clipId);
-    const { video, captionsUnsaved } = await exports.finish(id, { stretches: plan.stretches, source }, durationSeconds, captions,
+    const saved = await exports.finish(id, { stretches: plan.stretches, source }, durationSeconds, captions,
       (fraction) => {
         if (!event.sender.isDestroyed()) event.sender.send(CHANNELS.exportProgress, [id, fraction]);
       });
     // Counted for the day-7 check-in, on this computer only until a yes sends it (check-in.ts).
     saveSettings(withExport(settings, new Date())).catch((error: unknown) => logError("settings_unsaved", errorName(error)));
-    return { ...destinationOf(video), captionsUnsaved } satisfies Exported;
+    return { ...destinationOf(saved.video), captionsFileName: saved.captions && path.basename(saved.captions) } satisfies Exported;
   });
   ipcMain.handle(CHANNELS.cancelExport, (_event, id: unknown) => {
     if (typeof id === "number") return exports.cancel(id);

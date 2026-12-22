@@ -731,7 +731,8 @@ button:disabled {
   margin: 0;
 }
 
-.dialog-status:empty {
+.dialog-status:empty,
+.export-note:empty {
   display: none;
 }
 
@@ -845,6 +846,11 @@ button.quiet {
   margin: 0;
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+/* A file that will be replaced is said in the text's own colour, not a note's. */
+.export-replaces {
+  color: inherit;
 }
 
 .export progress {

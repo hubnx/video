@@ -29,7 +29,9 @@ it("takes the person's pick, adding .mp4, but never the original itself", () => 
   expect(destinationFromChoice(path.join(movies, "final"), original, disk([]), "darwin")).toBe(path.join(movies, "final.mp4"));
   const final = disk([path.join(movies, "final.mp4")]);
   expect(destinationFromChoice(path.join(movies, "final.mp4"), original, final, "linux")).toBe(path.join(movies, "final.mp4")); // the dialog asked
-  expect(destinationFromChoice(path.join(movies, "final"), original, final, "linux")).toBe(path.join(movies, "final edited.mp4"));
+  expect(destinationFromChoice(path.join(movies, "final"), original, final, "linux")).toBe(path.join(movies, "final 2.mp4")); // it asked about "final"
+  const captioned = disk(["final.mp4", "final 2.srt"].map((name) => path.join(movies, name)));
+  expect(destinationFromChoice(path.join(movies, "final"), original, captioned, "linux")).toBe(path.join(movies, "final 3.mp4"));
   const mp4 = path.join(clips, "Talk.MP4");
   expect(destinationFromChoice(path.join(clips, "talk.mp4"), mp4, disk([mp4]), "darwin")).toBe(path.join(clips, "Talk edited.mp4"));
   expect(destinationFromChoice(path.join(clips, "talk.mp4"), mp4, disk([mp4]), "linux")).toBe(path.join(clips, "talk.mp4"));

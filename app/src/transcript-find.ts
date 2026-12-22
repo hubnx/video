@@ -4,6 +4,7 @@
  * transcript-view.ts asks it at each key, and the tests check it without a window.
  */
 import type { Word } from "./shared/transcript.ts";
+import { nearestWord } from "./transcript-layout.ts";
 
 /** The words as one plain text, built once per transcript: each word lower-cased with only its letters and digits,
  * one space between, and where each word starts in it. */
@@ -60,6 +61,12 @@ export function matchFrom(matches: readonly Match[], from: number, direction: "b
   }
   const found = matches.findLastIndex((match) => match.first < from);
   return found >= 0 ? found : matches.length - 1;
+}
+
+/** The match whose first word is said at `start`, or the next one when there's none: by its time, since a word's place in
+ * the list moves when the finished transcript takes over. */
+export function matchAt(matches: readonly Match[], words: readonly Word[], start: number): number {
+  return matchFrom(matches, nearestWord(words, start), "forward");
 }
 
 /** The word a character of the text belongs to. */

@@ -1,0 +1,118 @@
+/**
+ * Puts an export's finished file where the person wants it, with no other file lost (exports.ts). While the export ran,
+ * another program may have saved a file under its name, or changed or removed the one it was to replace, so nothing is
+ * ever written over: a file gets a name only when no other has it, and the one the person agreed to replace is first
+ * moved out of the way and looked at again there. If it isn't the one they agreed to, it goes back.
+ */
+import { link, lstat, open, rename, rm } from "node:fs/promises";
+import { numbered } from "./export-destination.ts";
+
+/** A file as it was when it was looked at, to know it again later, under another name too. */
+export interface FileSeen {
+  size: bigint;
+  made: bigint;
+  changed: bigint;
+}
+
+/** The file at `file` as it is now, or null when there's none; a folder isn't one, so it's never replaced. With `since`
+ * (milliseconds), only one that has been there, as it is, from before that moment: most disks also note when a file was
+ * renamed, so an old one that has only just come to this name doesn't count. */
+export async function seen(file: string, since = Infinity): Promise<FileSeen | null> {
+  const found = await lstat(file, { bigint: true }).catch(() => null);
+  if (!found || found.isDirectory() || Math.max(Number(found.ctimeMs), Number(found.birthtimeMs)) >= since) return null;
+  return { size: found.size, made: found.birthtimeNs, changed: found.mtimeNs };
+}
+
+const same = (one: FileSeen | null, other: FileSeen) => one?.size === other.size && one.made === other.made && one.changed === other.changed;
+
+/** What `put` may replace, and when it must stop. */
+export interface PutRules {
+  /** The file at the wanted place the person agreed to replace, or null: nothing there goes. */
+  agreed: FileSeen | null;
+  /** Where that file waits, on the same disk, until the new one has its place. */
+  aside: string;
+  stopped: () => boolean;
+}
+
+/** Puts `file` at `wanted`, or under the first of its " 2", " 3" and on that's free. Stopped, or failed, it leaves what
+ * was there as it was. Says where the file went, and whether it replaced the one agreed to. */
+export async function put(file: string, wanted: string, { agreed, aside, stopped }: PutRules): Promise<{ place: string; replaced: boolean }> {
+  const taken = agreed !== null && await takeAside(wanted, agreed, aside, stopped);
+  let place: string | null = null;
+  try {
+    place = await moveToFree(file, wanted, stopped);
+    return { place, replaced: taken && place === wanted };
+  } finally {
+    if (taken && place === wanted) await removeSoon(aside);
+    else if (taken) await moveToFree(aside, wanted, () => false);
+  }
+}
+
+/** Moves the file at `wanted` to `aside` if it's still the one agreed to. Any other stays, and so does one that can't be
+ * moved: on Windows, a player may still have it open. */
+async function takeAside(wanted: string, agreed: FileSeen, aside: string, stopped: () => boolean): Promise<boolean> {
+  const moved = await renameSoon(wanted, aside, async () => !stopped() && same(await seen(wanted), agreed)).catch(() => false);
+  if (!moved || same(await seen(aside), agreed)) return moved;
+  await moveToFree(aside, wanted, () => false); // another file had come to have the name at that very moment
+  return false;
+}
+
+/** Moves `file` to `wanted`, or to the first of its " 2", " 3" and on that no file has; says where. */
+async function moveToFree(file: string, wanted: string, stopped: () => boolean): Promise<string> {
+  for (let number = 1; ; number++) {
+    if (stopped()) throw new Error("EXPORT_CANCELLED");
+    const place = numbered(wanted, number);
+    if (await moveIfFree(file, place, stopped)) return place;
+  }
+}
+
+/** A second name for the file, which the system gives only if nothing has that name; then its first name goes. */
+async function moveIfFree(file: string, place: string, stopped: () => boolean): Promise<boolean> {
+  try {
+    await link(file, place);
+  } catch (error) {
+    return codeOf(error) !== "EEXIST" && renameIfFree(file, place, stopped);
+  }
+  await removeSoon(file);
+  return true;
+}
+
+/** The same on a disk whose files can't have two names (a memory card's exFAT, some network folders): an empty file holds
+ * the name, made only if nothing has it, and the rename goes over that file while it's still empty. */
+async function renameIfFree(file: string, place: string, stopped: () => boolean): Promise<boolean> {
+  try {
+    await (await open(place, "wx")).close();
+  } catch (error) {
+    if (codeOf(error) === "EEXIST") return false;
+    throw error;
+  }
+  const stillHeld = () => lstat(place).then(({ size }) => size === 0, () => true);
+  let moved = false;
+  try {
+    moved = await renameSoon(file, place, async () => !stopped() && await stillHeld());
+    return moved;
+  } finally {
+    if (!moved && await stillHeld()) await rm(place, { force: true }).catch(() => undefined);
+  }
+}
+
+/** Renames while `may` says so, waiting out a brief lock: on Windows an antivirus or the search indexer may hold a file
+ * that has just been written, and the export would otherwise fail at its last step. False once `may` says no. */
+async function renameSoon(from: string, to: string, may: () => Promise<boolean>): Promise<boolean> {
+  for (let attempt = 1; await may(); attempt++) {
+    try {
+      await rename(from, to);
+      return true;
+    } catch (error) {
+      if (attempt >= 10 || !["EPERM", "EBUSY", "EACCES"].includes(codeOf(error) ?? "")) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
+    }
+  }
+  return false;
+}
+
+/** Removes a file, waiting out the same locks, which Node does only for a removal it's told may be of a folder. One that
+ * stays goes with the export's folder. */
+const removeSoon = (file: string) => rm(file, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => undefined);
+
+const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code;
