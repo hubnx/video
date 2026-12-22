@@ -113,7 +113,7 @@ Each release goes out to everyone and updates itself.
 | 1.3 (was 1.5; swapped 2026-12-21: the editor's core first, the 12-15 direction and the biggest gap against every rival; design: [1.3-tracks-play](design/1.3-tracks-play.md)) | **The timeline plays, then tracks and titles:** moved pieces and gaps play and export, then pictures, clips and text over the video; lower thirds and title templates | G13 |
 | 1.6 | **Captions translated** into other languages on the computer, burned in or as a second .srt (research/ai-editors.md #7; dubbing stays online, 1.9) | Ranked 5 |
 | 1.7 | Voice clean-up (if not in 1); **background removal** behind a person | — |
-| 1.8 | **Music** (the user's own, with Songbrew linked for music without copyright claims), and **transitions** | — |
+| 1.8 | **Voice-over, a separate microphone and transitions** ([1.3-sound](design/1.3-sound.md) › parts 5 to 9, [1.3-look](design/1.3-look.md) › 6); the user's own music, with volume, fades and ducking under the voice, moved into 1.3 (2026-12-22) | — |
 | 1.9 | **Online models:** connect OpenRouter (sign in, no key to paste): its video service lists 35 models, among them Veo 3.1, Kling 3.0, Seedance, Hailuo, Wan and Runway (`/api/v1/videos/models`, checked 2026-11-17). A fal key adds Kling 4.0, LTX-2.5, Luma, background removal and upscaling; Deepgram or ElevenLabs keys add online captions. Generate a clip from text or a picture into the timeline. The cost is shown before each run. The list is checked again when 1.5 is built: Sora's and Veo's API closures show it moves fast | G10 |
 
 If days run short, transitions and music go first, before anything above them. **Later,
