@@ -64,7 +64,7 @@ const ARROWS: Record<string, { by: "step" | "line"; direction: Direction }> = {
 };
 
 /** A key pressed with the transcript's words focused: its command, or null for a key that isn't the transcript's, which
- * goes on to the window (S splits, undo and redo, Tab). Every command stops at the transcript. */
+ * goes on to the window (S splits, J, K and L shuttle, undo and redo, Tab). Every command stops at the transcript. */
 export function transcriptCommand(press: KeyPress, state: TranscriptState, mac: boolean): TranscriptCommand | null {
   const command = mac ? press.meta : press.control;
   const wordModifier = mac ? press.alt : press.control; // by sentence: ⌥ on the Mac, Ctrl elsewhere
@@ -97,7 +97,7 @@ export function transcriptCommand(press: KeyPress, state: TranscriptState, mac: 
   }
   if (key === "Escape") return state.holding === "none" ? null : { kind: "clear" };
   if (key === " ") return press.repeat ? { kind: "nothing" } : { kind: "play" }; // a held Space plays once, not on and off
-  if (key.toLowerCase() === "s") return null; // S splits at the playhead, wherever the focus is
+  if (["s", "j", "k", "l"].includes(key.toLowerCase())) return null; // split and shuttle, wherever the focus is
   if (key.toLowerCase() === "c" && state.singleWord && !press.alt && !press.repeat) return { kind: "correct" };
   if (key.length === 1) return { kind: "nothing" };
   return null;
@@ -121,7 +121,7 @@ export function findCommand(press: KeyPress, mac: boolean): FindCommand | null {
 export interface WindowState {
   /** The key was already acted on (the transcript's keys, a dialog's). */
   handled: boolean;
-  /** The focus is in a text box (find, feedback), whose keys are its own. */
+  /** The focus is on a control that has its own use for the key (`controlKeeps`): a text box, a checkbox's Space. */
   typing: boolean;
   dialogOpen: boolean;
   previewReady: boolean;
@@ -137,6 +137,14 @@ export type WindowCommand =
   | "shuttle-back"
   | "shuttle-stop"
   | "shuttle-forward";
+
+/** Whether the focused control keeps a key: a text box every one (find, feedback), a checkbox only Space, and the position
+ * bar none of the window's, so Space plays and S splits right after a drag on it. `type` is the control's own, "textarea"
+ * for a text area; null when the focus is on none. */
+export function controlKeeps(type: string | null, key: string): boolean {
+  if (type === null || type === "range") return false;
+  return type !== "checkbox" || key === " ";
+}
 
 /** The window's keys, wherever the focus is but a text box or a dialog: undo and redo; ⌘F finds in the transcript; Space
  * plays; J, K and L shuttle backwards, stop and forwards; S splits at the playhead; Delete takes out what the timeline

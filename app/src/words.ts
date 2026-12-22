@@ -66,8 +66,9 @@ export const words = {
     label: "Transcript",
     words: "Words",
     waiting: "Words appear here as they're heard.",
-    // How to select is said where it's used, once there are words to select.
-    hint: "Drag across words, then press Delete to cut them.",
+    // How to select is said where it's used, once there are words to select. One line at the smallest window, so the
+    // words don't move when the selection's bar takes its place.
+    hint: "Drag across words to cut, double-click to correct.",
     pause: (seconds: string) => `${seconds} s pause`,
     cutPause: "Cut this pause",
     putBack: "Cut. Click to put it back",
@@ -197,7 +198,7 @@ export const words = {
     size: "Size:",
     codec: "File type:",
     codecs: { avc: "Plays everywhere (H.264)", hevc: "Smaller file (HEVC)" } satisfies Record<ExportCodec, string>,
-    hevcHint: "A smaller file at about the same quality. Some Windows computers can't play it without an add-on.",
+    hevcHint: "Up to 40% smaller. Some Windows computers can't play it without an add-on.",
     captions: "Captions:",
     captionOutputs: { burnedIn: "In the video", file: "As a file (.srt)", none: "None" } satisfies Record<CaptionOutput, string>,
     youtube: "Ready for YouTube: the format and loudness YouTube recommends.",

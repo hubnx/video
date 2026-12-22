@@ -7,6 +7,7 @@ import type { Clock } from "../src/preview/clock.ts";
 import type { Compositor } from "../src/preview/compositor.ts";
 import type { Frames } from "../src/preview/frames.ts";
 import { Player } from "../src/preview/player.ts";
+import { flicksOf, secondsOf } from "../src/shared/time.ts";
 
 /** Ten seconds of the clip go by in each real second, so a stretch plays in a fraction of a second. */
 const SPEED = 10;
@@ -68,6 +69,20 @@ describe("the preview's player", () => {
     player.play();
     expect(await stopped(player)).toBe(true);
     expect(player.time).toBeGreaterThanOrEqual(8);
+  });
+
+  it("stops at the last kept frame when the clip's length rounds down to a whole flick and its end is cut", async () => {
+    const duration = 10.001667;
+    const end = secondsOf(flicksOf(duration));
+    expect(end).toBeLessThan(duration);
+    const player = new Player(frames, new FastClock(), compositor, duration, () => {});
+    player.setSkips([{ start: 8, end }]);
+    await player.seek(7);
+    player.play();
+    expect(await stopped(player)).toBe(true);
+    expect(shownAt.every((at) => at < 8)).toBe(true);
+    expect(player.time).toBeGreaterThan(7);
+    expect(player.time).toBeLessThan(8);
   });
 
   it("ends the stretch when the person seeks while it plays", async () => {

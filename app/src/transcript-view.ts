@@ -532,7 +532,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   });
 
   // The mouse: a press and drag selects; a click puts the caret on a word, selects a cut one, and cuts or puts back a
-  // pause or an "um"; Shift-click reaches from the caret.
+  // pause or an "um"; a double-click selects a word, as in any text; Shift-click reaches from the caret.
 
   const optionAt = (node: Element | null): Option | null => {
     const option = node?.closest<HTMLElement>(".word, .pause");
@@ -588,15 +588,16 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
       return;
     }
     const index = option.index;
+    const doubled = !shouldToggleMark(detail);
     const filler = fillerAt.get(index);
-    if (filler) {
+    if (filler && !doubled) {
       setCursor(moveTo(cursor, index, { extend: false }));
-      if (shouldToggleMark(detail)) toggleMark({ kind: "um", index, filler });
+      toggleMark({ kind: "um", index, filler });
       return;
     }
-    host.seek(secondsOf(drawnWords[index]!.start));
-    // One cut word clicked is selected, so the bar offers to put it back.
-    if (states[index] === "cut") setCursor(select(index, index), { speak: true });
+    if (!filler) host.seek(secondsOf(drawnWords[index]!.start));
+    // One word double-clicked, or a cut one clicked, is selected, so the bar offers to cut, put back or correct it.
+    if (doubled || states[index] === "cut") setCursor(select(index, index), { speak: true });
     else setCursor(moveTo(cursor, index, { extend: false }));
   };
 

@@ -17,7 +17,7 @@ import { logProblem } from "./problems.ts";
 import { cleanupPanel } from "./cleanup-panel.ts";
 import { ClipEditor } from "./edit/clip-editor.ts";
 import { joinedSegments } from "./edit/timeline.ts";
-import { keyPress, windowCommand, type WindowCommand } from "./key-routing.ts";
+import { controlKeeps, keyPress, windowCommand, type WindowCommand } from "./key-routing.ts";
 import { CAPTION_STYLES, captionShape, type CaptionLook } from "./preview/captions.ts";
 import { frameDrag } from "./shorts/frame-drag.ts";
 import { framing, windowCentre, type FramingFacts } from "./shorts/framing.ts";
@@ -252,7 +252,8 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
     "shuttle-forward": () => preview?.shuttle("l"),
   };
   window.addEventListener("keydown", (event) => {
-    const command = windowCommand(keyPress(event), { handled: event.defaultPrevented, typing: (event.target as Element).closest("input, textarea") !== null,
+    const control = (event.target as Element).closest<HTMLInputElement | HTMLTextAreaElement>("input, textarea");
+    const command = windowCommand(keyPress(event), { handled: event.defaultPrevented, typing: controlKeeps(control?.type ?? null, event.key),
       dialogOpen: document.querySelector("dialog[open]") !== null, previewReady: preview !== null });
     if (!command) return;
     event.preventDefault();

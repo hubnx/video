@@ -107,6 +107,10 @@ export class ClipEditor implements WordEditing {
   private readonly englishOf = remembered(isEnglish);
   private readonly fillersOf = remembered((words: readonly Word[], sound: SoundMap | null) =>
     sound && this.englishOf(words) ? fillerCuts(words, sound) : []);
+  private readonly stillFillers = remembered((heard: FillerCut[], fixes: readonly WordFix[]) => {
+    const others = fixes.filter((fix) => !isFiller(fix.text));
+    return others.length ? heard.filter(({ word }) => !others.some((fix) => fix.start === word.start && fix.heard === word.text)) : heard;
+  });
   private readonly mergedCuts = remembered(mergedStretches);
   private readonly fillerCutsByWord = remembered((fillers: readonly FillerCut[]) => new Map(fillers.map(({ word, cut }) => [word, cut])));
   private readonly states = remembered(wordStatesOf);
@@ -123,7 +127,7 @@ export class ClipEditor implements WordEditing {
   }
 
   wordStates(): readonly WordState[] {
-    return this.states(this.heardWords, this.cuts, this.fillerCutsByWord(this.fillers));
+    return this.states(this.heardWords, this.cuts, this.fillerCutsByWord(this.heardFillers));
   }
 
   isCovered(stretch: Stretch): boolean {
@@ -134,13 +138,19 @@ export class ClipEditor implements WordEditing {
     return this.correctedWords(this.heardWords, this.edit.wordFixes);
   }
 
-  // Filler cuts are keyed by the word that was heard. A correction replaces only its displayed copy.
   get english(): boolean {
     return this.englishOf(this.heardWords);
   }
 
-  get fillers(): FillerCut[] {
+  /** The "um"s as heard. An "um" cut before its word was corrected stays cut, and only its own cut tells that, so which
+   * words read as cut, and what Put back takes, goes by these. */
+  private get heardFillers(): FillerCut[] {
     return this.fillersOf(this.heardWords, this.sound);
+  }
+
+  /** The words marked as a possible "um": heard as one, and not corrected to another word. */
+  get fillers(): FillerCut[] {
+    return this.stillFillers(this.heardFillers, this.edit.wordFixes);
   }
 
   fixWord(index: number, nextText: string): WordFixRefusal | null {
@@ -165,11 +175,11 @@ export class ClipEditor implements WordEditing {
     this.silences = this.sound ? silenceProposalsIn(this.quietOf(this.sound), this.words, this.spacing) : [];
   }
 
-  /** The words the captions show: none taken out, and no "um" when hidden. */
+  /** The words the captions show, as corrected: none taken out, and no "um" when hidden. */
   get captionWords(): Word[] {
     const hideFillers = this.hideFillersInCaptions && this.english;
     const states = this.wordStates();
-    return this.words.filter((_, index) => states[index] === "kept" && !(hideFillers && isFiller(this.heardWords[index]!.text)));
+    return this.words.filter((word, index) => states[index] === "kept" && !(hideFillers && isFiller(word.text)));
   }
 
   cutWords(firstIndex: number, lastIndex: number): WordCutRefusal | null {
@@ -183,8 +193,8 @@ export class ClipEditor implements WordEditing {
     const after = mergedStretches([...this.cuts, stretch]);
     // Token times can overlap, so a word inside another leaves only a sliver beside it: a cut no selected word would read
     // as, which would hide a jump in the video (gate 3's fresh review, 2026-12-03).
-    const states = wordStatesOf(this.heardWords, after, this.fillerCutsByWord(this.fillers));
-    if (!states.slice(firstIndex, lastIndex + 1).includes("cut")) return "nothing-selected";
+    const states = wordStatesOf(this.heardWords, after, this.fillerCutsByWord(this.heardFillers));
+    if (!states.slice(firstIndex, lastIndex + 1).includes("cut")) return "no-time-to-cut";
     if (secondsOf(this.duration) - secondsSaved(after) < SHORTEST_LEFT_SECONDS) return "too-little-left";
     // One word cut where cuts of words meet, so Put back and undo treat what reads as one cut as one.
     const joined = new Set<number>();
@@ -233,7 +243,7 @@ export class ClipEditor implements WordEditing {
    * the own cut of an "um" among them that reads as cut by it. */
   private placesCovering(firstIndex: number, lastIndex: number): Set<number> {
     if (!this.isWordRange(firstIndex, lastIndex)) return new Set();
-    const fillerCuts = this.fillerCutsByWord(this.fillers);
+    const fillerCuts = this.fillerCutsByWord(this.heardFillers);
     let start = this.heardWords[firstIndex]!.start;
     let end = this.heardWords[lastIndex]!.end;
     for (let index = firstIndex; index <= lastIndex; index++) {

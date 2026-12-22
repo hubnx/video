@@ -98,7 +98,7 @@ it("reports a codec-specific error when no encoder supports the chosen codec", a
     .rejects.toThrow("EXPORT_NO_HEVC_ENCODER");
 });
 
-it("resets to H.264 and holds Export while probing a new size after HEVC was chosen", async () => {
+it("keeps HEVC through a size that can't take it, and holds Export while each new size is asked about", async () => {
   const probe1080p = deferred<ExportCodec[]>();
   const probe4k = deferred<ExportCodec[]>();
   let changes = 0;
@@ -118,12 +118,11 @@ it("resets to H.264 and holds Export while probing a new size after HEVC was cho
   choice.select("hevc");
   expect(choice.codec).toBe("hevc");
 
-  // Changing size immediately resets the selection to H.264 and pauses Export until the 4K probe answers.
+  // A new size holds Export until its probe answers, and nothing can be chosen meanwhile.
   choice.update(target4k);
   expect(choice.probing).toBe(true);
-  expect(choice.codec).toBe("avc");
-  choice.select("hevc");
-  expect(choice.codec).toBe("avc");
+  choice.select("avc");
+  expect(choice.codec).toBe("hevc");
 
   probe4k.resolve(["avc"]);
   await flush();
@@ -132,6 +131,14 @@ it("resets to H.264 and holds Export while probing a new size after HEVC was cho
   expect(choice.showChoice).toBe(false);
   expect(choice.codec).toBe("avc");
   expect(changes).toBe(2);
+
+  // Back at a size that takes HEVC, it's HEVC again; the dialog opened afresh starts at H.264.
+  choice.update(target1080p);
+  expect(choice.probing).toBe(true);
+  await flush();
+  expect(choice.codec).toBe("hevc");
+  choice.reset();
+  expect(choice.codec).toBe("avc");
 });
 
 it("drops an older probe's answer when two probes resolve out of order", async () => {
@@ -190,7 +197,7 @@ it("drops an older probe's answer when two probes resolve out of order", async (
 it("uses plain labels for the file type row and plain codec names with the bitrate in detailsText", () => {
   expect(words.export.codec).toBe("File type:");
   expect(words.export.codecs).toEqual({ avc: "Plays everywhere (H.264)", hevc: "Smaller file (HEVC)" });
-  expect(words.export.hevcHint).toBe("A smaller file at about the same quality. Some Windows computers can't play it without an add-on.");
+  expect(words.export.hevcHint).toBe("Up to 40% smaller. Some Windows computers can't play it without an add-on.");
   expect(words.export.detailsText(1920, 1080, 30, exportBitrate("1080p", 30, "avc") / 1_000_000)).toMatch(/^H\.264 video, .* and 8 Mb\/s;/);
   expect(words.export.detailsText(1920, 1080, 30, exportBitrate("1080p", 30, "avc") / 1_000_000, "avc")).toMatch(/^H\.264 video, .* and 8 Mb\/s;/);
   expect(words.export.detailsText(1920, 1080, 30, exportBitrate("1080p", 30, "hevc") / 1_000_000, "hevc")).toMatch(/^HEVC video, .* and 4\.8 Mb\/s;/);

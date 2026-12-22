@@ -4,7 +4,6 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { isEdit } from "../electron/project-check.ts";
 import { openProject, saveProject } from "../electron/project-file.ts";
-import { isFiller } from "../src/edit/cleanup.ts";
 import { ClipEditor } from "../src/edit/clip-editor.ts";
 import { emptyEdit } from "../src/edit/timeline.ts";
 import { srt } from "../src/export/srt.ts";
@@ -101,28 +100,44 @@ describe("correcting a misheard word", () => {
     expect(editor.words).toEqual([{ ...again, text: "hubnx" }]);
   });
 
-  it("keeps filler marks and caption hiding tied to the heard words through a fix, undo and redo", () => {
+  it("takes the um mark off a word corrected to another, and shows it in the captions, through undo and redo", () => {
     const words = wordsOf("um", ...Array(30).fill("the"));
     const editor = talk(words);
     const check = (text: string, { filler }: { filler: boolean }) => {
       const first = editor.words[0]!;
       expect(first.text).toBe(text);
-      expect(isFiller(first.text)).toBe(filler);
-      expect(editor.fillers.map((each) => each.word)).toEqual([words[0]]);
-      expect(editor.captionWords).not.toContain(first);
+      expect(editor.fillers.map((each) => each.word)).toEqual(filler ? [words[0]] : []);
+      expect(editor.captionWords.includes(first)).toBe(!filler);
     };
     check("um", { filler: true });
     editor.fixWord(0, "hum");
     check("hum", { filler: false });
+    expect(srt(editor.captionWords, editor.segments)).toContain("hum the");
     editor.undo();
     check("um", { filler: true });
     editor.redo();
     check("hum", { filler: false });
-    editor.fixWord(0, "uh");
+    editor.fixWord(0, "uh"); // still an um, spelled another way
     check("uh", { filler: true });
+  });
+
+  it("hides a word corrected to an um from the captions while ums are hidden", () => {
+    const editor = talk(wordsOf(...Array(31).fill("the")));
     editor.fixWord(1, "um");
-    check("uh", { filler: true });
-    expect(editor.captionWords[0]).toBe(editor.words[1]);
+    expect(editor.captionWords).not.toContain(editor.words[1]);
+    editor.setHideFillers(false);
+    expect(editor.captionWords[1]).toBe(editor.words[1]);
+  });
+
+  it("puts back an um that was cut before it was corrected", () => {
+    const editor = talk(wordsOf("um", ...Array(30).fill("the")));
+    editor.toggle(editor.fillers[0]!.cut);
+    editor.fixWord(0, "hum");
+    expect(editor.wordStates()[0]).toBe("cut");
+    expect(editor.captionWords).not.toContain(editor.words[0]);
+    editor.putBack(0, 0);
+    expect(editor.wordStates()[0]).toBe("kept");
+    expect(editor.captionWords[0]!.text).toBe("hum");
   });
 });
 

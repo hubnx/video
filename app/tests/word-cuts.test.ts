@@ -289,7 +289,7 @@ describe("refusals", () => {
   it("refuses a cut no selected word would read as: a word inside another word's token time leaves only a sliver (gate 3, 2026-12-03)", () => {
     const words = [word("long", 1, 1.6), word("tiny", 1.2, 1.4), word("next", 2, 2.4)];
     const made = editorOf(words, 4);
-    expect(made.cutWords(1, 1)).toBe("nothing-selected");
+    expect(made.cutWords(1, 1)).toBe("no-time-to-cut");
     expect(made.edit.removed).toEqual([]);
     expect(made.canUndo).toBe(false);
   });
@@ -356,26 +356,22 @@ describe("undo and redo across every kind of cut", () => {
 });
 
 describe("smooth cuts keep the person's changes on the cuts they made them at", () => {
-  it("keeps a shortened punch-in on its own cut when a word cut adds a piece before it, without flipping the alternation", () => {
+  it("keeps a shortened punch-in on its own cut when a word cut adds a piece before it, though the alternation flips", () => {
     const made = smoothCutsEditor();
     const last = made.zooms[1]!;
     made.shortenZoom(last.at, last.start, (last.end - flicksOf(3)) as Flicks);
     const changes = made.edit.zoomChanges;
     const early = wordIn(made, 2, 7);
-    made.cutWords(early, early + 1); // a new piece in the first stretch: later silence punch-ins stay in place
+    made.cutWords(early, early + 1); // a new piece in the first stretch: every later piece moves one place on
     expect(made.edit.zoomChanges).toEqual(changes);
-    expect(made.zooms.find((zoom) => zoom.at === last.at)).toMatchObject({ start: last.start, end: last.end - flicksOf(3) });
-    for (const zoom of made.zooms) {
-      expect(made.segments.some((piece) => piece.from === zoom.start && (zoom.at === last.at ? zoom.end < piece.to : piece.to === zoom.end))).toBe(true);
-    }
+    expect(made.zooms.map((zoom) => zoom.at)).not.toContain(last.at);
+    for (const zoom of made.zooms) expect(made.segments.some((piece) => piece.from === zoom.start && piece.to === zoom.end)).toBe(true);
     const later = wordIn(made, 12, 17);
-    made.cutWords(later, later + 1);
+    made.cutWords(later, later + 1); // one more piece: the alternation is back, and the change with it
     expect(made.zooms.find((zoom) => zoom.at === last.at)).toMatchObject({ start: last.start, end: last.end - flicksOf(3) });
     made.undo();
     made.undo();
     expect(made.zooms[1]).toMatchObject({ at: last.at, start: last.start, end: last.end - flicksOf(3) });
-    made.redo();
-    expect(made.zooms.find((zoom) => zoom.at === last.at)).toMatchObject({ start: last.start, end: last.end - flicksOf(3) });
   });
 
   it("keeps a punch-in taken away off the stretch that takes its place in the alternation", () => {

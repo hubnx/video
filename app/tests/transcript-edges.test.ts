@@ -1,6 +1,6 @@
 /**
  * The four small transcript edges (docs/plan.md › Debt; docs/design/1.2-edit-by-transcript.md › Gate 3):
- * 1. A double-click on a pause pill or possible "um" toggles it once, never back on the second click.
+ * 1. A double-click on a pause pill or possible "um" toggles it once, never back on the second click, and selects a word.
  * 2. Shift-click on a pause pill extends the selection across the pill instead of toggling it (including before word 0).
  * 3. Clicking a struck pause pill or "um" covered by a timeline-deleted piece leaves that piece intact, with no empty
  *    undo step and a clear hint, while silence and word cuts still come back.
@@ -194,6 +194,7 @@ function mountView(editor: ClipEditor) {
   return {
     view,
     cutMarks,
+    bar: findElements(root, (each) => each.classList.contains("selection-bar"))[0]!,
     findInput: findElements(root, (each) => each.classList.contains("find-input"))[0]!,
     pills: () => findElements(root, (each) => each.classList.contains("pause")),
     words: () => findElements(root, (each) => each.classList.contains("word")),
@@ -222,10 +223,10 @@ const TALK_SECONDS = 22;
 afterEach(() => vi.unstubAllGlobals());
 
 describe("correcting words in the transcript", () => {
-  it("keeps a cut um struck and out of captions until Put back restores the corrected hum", () => {
+  it("keeps a cut um struck and out of captions once it's corrected, and the bar's Put back brings the word back", () => {
     const editor = editorOf(englishTalk(), TALK_SECONDS);
     editor.setHideFillers(false);
-    const { view, words } = mountView(editor);
+    const { view, words, bar } = mountView(editor);
     editor.onChange(view.render);
     mouseClick(words()[UM]!);
     expect(editor.wordStates()[UM]).toBe("cut");
@@ -234,11 +235,13 @@ describe("correcting words in the transcript", () => {
     const hum = words()[UM]!;
     expect(hum.textContent).toBe("hum");
     expect(hum.classList.contains("removed")).toBe(true);
-    expect(hum.title).toBe(wordsShown.transcript.putBack);
+    expect(hum.classList.contains("filler")).toBe(false); // no longer a possible um: a click selects it, as any cut word
     expect(editor.wordStates()[UM]).toBe("cut");
     expect(editor.captionWords).not.toContain(editor.words[UM]);
     expect(editor.cutsCovering(UM, UM)).toEqual(editor.edit.removed);
     mouseClick(hum);
+    expect(hum.getAttribute("aria-selected")).toBe("true");
+    findElements(bar, (each) => each.textContent === wordsShown.transcript.putBackWords)[0]!.onclick!();
     expect(editor.edit.removed).toEqual([]);
     expect(editor.captionWords[UM]!.text).toBe("hum");
   });
@@ -272,7 +275,7 @@ describe("correcting words in the transcript", () => {
   });
 });
 
-describe("double-click on a pause pill or possible um", () => {
+describe("double-click in the transcript", () => {
   const paused = [word("a", 0.5, 1), word("b", 1.2, 1.6), word("c", 3.6, 4), word("d", 4.2, 4.6)];
 
   it("toggles on the first click and ignores the second click of a double-click", () => {
@@ -310,6 +313,21 @@ describe("double-click on a pause pill or possible um", () => {
     expect(cutMarks).toHaveLength(1);
     expect(made.wordStates()[UM]).toBe("cut");
     expect(made.edit.removed).toHaveLength(1);
+    expect(umSpan.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("selects any other word, so the bar offers to cut or correct it; one click only moves there", () => {
+    const { words, bar } = mountView(editorOf(englishTalk(), TALK_SECONDS));
+    const word = words()[3]!;
+    mouseClick(word, { detail: 1 });
+    expect(word.getAttribute("aria-selected")).toBe("false");
+    expect(bar.hidden).toBe(true);
+
+    mouseClick(word, { detail: 2 });
+    expect(words().filter((each) => each.getAttribute("aria-selected") === "true")).toEqual([word]);
+    expect(bar.hidden).toBe(false);
+    const offered = findElements(bar, (each) => each.tagName === "button" && !each.hidden).map((each) => each.textContent);
+    expect(offered).toEqual([wordsShown.transcript.cutWords, wordsShown.transcript.correct]);
   });
 });
 

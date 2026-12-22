@@ -3,9 +3,9 @@
  * (../../../docs/brand.md › Every app site carries), by the shared builder (@hubnx/web-parts › electron-notices):
  * - the packages each Vite build reads (the window, the main process, the preload, the two speech workers), the
  *   packages electron-builder packs (package.json's dependencies, with theirs), Electron and Chromium;
- * - what no bundle shows: FFmpeg, with x264 and zimg inside it, and GPL's offer of their sources; ONNX Runtime inside
- *   sherpa-onnx; the face detector's model the app carries and the three models it downloads; and the app itself, under
- *   the AGPL-3.0.
+ * - what no bundle shows: FFmpeg, with x264 and zimg inside it, and GPL's offer of their sources; ONNX Runtime and the
+ *   other libraries inside sherpa-onnx; the face detector's model the app carries and the three models it downloads; and
+ *   the app itself, under the AGPL-3.0.
  * Written to dist/licenses-list.html, which the in-app view shows (electron/licenses.ts) and the website's /licenses/
  * page carries (site/vite.config.ts). A package under a copyleft license with no decision below stops the build, so
  * none ships unseen.
@@ -44,6 +44,16 @@ const AT_SOURCE = {
   ...Object.fromEntries(["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win-arm64", "win-x64", "win-ia32"].map((system) => [`sherpa-onnx-${system}`, SHERPA])),
 };
 
+/** The sherpa-onnx version whose libraries `inEngine` lists, read from its own build files (its repository's cmake/ and
+ * sherpa-onnx/csrc/CMakeLists.txt): its packages name none of them. A newer one stops the build until it's read again. */
+const ENGINE_READ = "2.0.1";
+const { dependencies } = JSON.parse(readFileSync(path.join(app, "package.json"), "utf8")) as { dependencies: Record<string, string> };
+if (dependencies["sherpa-onnx-node"] !== ENGINE_READ) {
+  throw new Error(`NOTICES_ENGINE_UNREAD: sherpa-onnx is ${dependencies["sherpa-onnx-node"]}, its libraries were read at ${ENGINE_READ}; read what this one builds in (and its ONNX Runtime's notices), then set ENGINE_READ`);
+}
+const inEngine = (name: string, license: string, source: string, file: string) =>
+  ({ name: `${name}, inside sherpa-onnx`, license, source, text: read("sherpa-onnx", file) });
+
 const { version: ffmpegVersion, release: ffmpegRelease } = JSON.parse(readFileSync(path.join(app, "..", "ffmpeg", "builds.json"), "utf8")) as { version: string; release: string };
 const ffmpegSources = `${WEBSITE_PAGES.source}/releases/tag/${ffmpegRelease}`;
 
@@ -61,7 +71,16 @@ const extras = [
   { name: "zimg, inside FFmpeg", license: "WTFPL", source: "https://github.com/sekrit-twc/zimg", text: read("ffmpeg", "zimg.COPYING") },
   // Each system's own engine package (pnpm keeps them out of node_modules' top level, so the builder can't list them).
   { name: "sherpa-onnx's engine for each system (sherpa-onnx-darwin-arm64, -darwin-x64, -win-x64, -linux-x64)", license: "Apache-2.0", source: "https://github.com/k2-fsa/sherpa-onnx", text: SHERPA },
-  { name: "ONNX Runtime, inside sherpa-onnx", license: "MIT", source: "https://github.com/microsoft/onnxruntime", text: read("onnxruntime", "LICENSE") },
+  { name: "ONNX Runtime, inside sherpa-onnx", license: "MIT", source: "https://github.com/microsoft/onnxruntime",
+    text: `${read("onnxruntime", "LICENSE")}\n\n${read("onnxruntime", "ThirdPartyNotices.txt")}` },
+  inEngine("OpenFst, kaldifst, kaldi-decoder, kaldi-native-fbank and simple-sentencepiece", "Apache-2.0", "https://github.com/k2-fsa", "apache.txt"),
+  inEngine("KISS FFT", "BSD-3-Clause", "https://github.com/mborgerding/kissfft", "kissfft.txt"),
+  inEngine("Eigen", "MPL-2.0", "https://gitlab.com/libeigen/eigen", "eigen.txt"),
+  inEngine("JSON for Modern C++", "MIT", "https://github.com/nlohmann/json", "json.txt"),
+  inEngine("utf8proc", "MIT", "https://github.com/JuliaStrings/utf8proc", "utf8proc.txt"),
+  inEngine("hclust-cpp (fastcluster)", "BSD-2-Clause", "https://github.com/csukuangfj/hclust-cpp", "hclust-cpp.txt"),
+  inEngine("Darts-clone", "BSD-2-Clause", "https://github.com/s-yata/darts-clone", "darts-clone.txt"),
+  inEngine("ThreadPool", "Zlib", "https://github.com/progschj/ThreadPool", "threadpool.txt"),
   modelNotice(`NVIDIA Parakeet TDT 0.6B v3, downloaded at first use (${PARAKEET_V3.id})`, PARAKEET_V3.licence, "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3",
     "The speech model, NVIDIA's Parakeet TDT 0.6B v3 (https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), as converted to ONNX and quantized to int8 for sherpa-onnx by its maintainers (https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8), under the Creative Commons Attribution 4.0 International License (https://creativecommons.org/licenses/by/4.0/). Changed by the converter: converted to ONNX and quantized to int8. Not changed by us."),
   modelNotice("MediaPipe BlazeFace (short range), the face detector shorts follow the speaker with, in the app", "Apache-2.0",

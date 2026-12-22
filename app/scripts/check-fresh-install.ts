@@ -6,8 +6,9 @@
  *   2. downloads the speech model and writes the captions, which must hear most of the sentence;
  *   3. cleans up the silences it proposes;
  *   4. exports with the captions in the picture, through its own dialog;
- * then the file is read: H.264 and AAC at 48 kHz, and the flash and the beep still within a frame of each other with
- * this system's own AAC encoder. The minutes from launch to the export's end, and each step's, are printed as one
+ * then its data must hold no spelling dictionary, which Chromium would fetch from Google (/privacy/ names all the app
+ * fetches), and the file is read: H.264 and AAC at 48 kHz, and the flash and the beep still within a frame of each
+ * other with this system's own AAC encoder. The minutes from launch to the export's end, and each step's, are printed as one
  * FRESH_INSTALL_RESULT line (GitHub's runs keep results in their logs: the project's rules › Traps). Run by
  * .github/workflows/fresh-install.yml on GitHub's Windows, Ubuntu and Apple-chip Mac, and here for the Intel Mac.
  *
@@ -15,7 +16,7 @@
  *     [--ffmpeg <an FFmpeg to make and read the clip>] [--out <folder>]
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -106,6 +107,10 @@ try {
 } finally {
   await app.close();
 }
+
+const dictionaries = path.join(out, "data", "Dictionaries");
+const fetched = existsSync(dictionaries) ? readdirSync(dictionaries) : [];
+expect(fetched.length === 0, `no spelling dictionary was downloaded (${fetched.join(", ") || "none"})`);
 
 let sync: { flash: number; beepAt: number } | null = null;
 if (existsSync(exported)) {

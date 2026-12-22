@@ -5,6 +5,7 @@
  */
 import type { VideoSample } from "mediabunny";
 import { logProblem } from "../problems.ts";
+import { FLICKS_PER_SECOND } from "../shared/time.ts";
 import type { Clock } from "./clock.ts";
 import type { Compositor, QuarterTurns, View } from "./compositor.ts";
 import type { Frames } from "./frames.ts";
@@ -275,7 +276,8 @@ export class Player {
 
   private latestKept(): number {
     const last = this.skips.at(-1);
-    return last && last.end >= this.duration ? Math.max(0, last.start - BEFORE_CUT_SECONDS) : this.duration;
+    // Cuts end on a whole flick (shared/time.ts), so one that reaches the clip's end can stop just short of it.
+    return last && last.end >= this.duration - 1 / FLICKS_PER_SECOND ? Math.max(0, last.start - BEFORE_CUT_SECONDS) : this.duration;
   }
 
   /** Advances `from` by `delta` seconds of kept clip time, jumping over every cut crossed without losing speed. */

@@ -3,7 +3,9 @@
  * drives it, on a real talk (a minute of AMI talk, local/transcript-check/talk-60s.mp4, unless --talk names another):
  *   - words selected by dragging and by the keys (Shift+arrow, ⌥⇧ by sentence, ⌘A, Esc), with the bar over them;
  *   - Delete cutting only those words, never a timeline piece, even held; Put back from the bar and with Enter;
- *   - Correct and C editing one word, Find seeing the correction and undo restoring the heard word;
+ *   - a double-click selecting one word; Correct and C editing it, Find seeing the correction and undo restoring the
+ *     heard word;
+ *   - L and K playing and stopping from the words, and Space right after a click on the position bar;
  *   - ⌘F finding a phrase, Enter selecting it, Esc then Delete cutting it; undo and redo;
  *   - after each step, the transcript's states: the words struck, the bar's buttons, what a screen reader is told;
  *   - the export's length equal to the preview's (the timeline's `data-length`), within 0.1 s;
@@ -98,6 +100,11 @@ async function heard(page: Page, expected: string): Promise<boolean> {
     .then(() => true, () => false);
 }
 
+/** Whether the preview's button comes to say `name`: Pause while it plays, Play once it has stopped. */
+async function playButtonSays(page: Page, name: string): Promise<boolean> {
+  return page.getByRole("button", { name, exact: true }).waitFor({ timeout: 5000 }).then(() => true, () => false);
+}
+
 async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
   await from.scrollIntoViewIfNeeded();
   const [start, end] = [await from.boundingBox(), await to.boundingBox()];
@@ -179,6 +186,25 @@ try {
     expect((await struck(page)) === 0, "Enter put it back");
     await page.keyboard.press("Escape");
     expect((await selected(page)) === 0, "Esc cleared the selection");
+
+    // A double-click selects its word, so the bar offers Correct, as the hint over the words says.
+    const doubled = await plainWord(page, 30);
+    await doubled.dblclick();
+    expect((await selected(page)) === 1 && (await doubled.getAttribute("aria-selected")) === "true" && (await bar(page).getByRole("button", { name: words.transcript.correct }).isVisible()),
+      "a double-click selected its word, the bar offering Correct");
+    // L and K go on to the player from the words, where a click leaves the focus.
+    await page.keyboard.press("l");
+    expect(await playButtonSays(page, words.preview.pause), "L plays with the words focused");
+    await page.keyboard.press("k");
+    expect(await playButtonSays(page, words.preview.play), "K stops");
+    // The position bar keeps none of the window's keys.
+    await page.locator(".preview-bar").click();
+    await page.keyboard.press("Space");
+    expect(await playButtonSays(page, words.preview.pause), "Space plays right after a click on the position bar");
+    await page.keyboard.press("Space");
+    expect(await playButtonSays(page, words.preview.play), "and stops it");
+    await page.locator(".transcript-words").focus();
+    await page.keyboard.press("Escape");
     // A press on the timeline drops the transcript's selection, so the next Delete is plainly the timeline's.
     await page.keyboard.press("Shift+ArrowRight");
     const timelineBox = (await page.locator(".timeline-canvas").boundingBox())!;

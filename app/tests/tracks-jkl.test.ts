@@ -107,10 +107,10 @@ describe("J, K and L key routing", () => {
     }
   });
 
-  it("still swallows J, K and L in the transcript so typing never shuttles", () => {
+  it("lets J, K and L go on from the transcript's words, where a click on a word leaves the focus", () => {
     for (const key of ["j", "k", "l", "J", "K", "L"]) {
-      expect(transcriptCommand(press(key), transcriptNone, true)).toEqual({ kind: "nothing" });
-      expect(transcriptCommand(press(key), transcriptNone, false)).toEqual({ kind: "nothing" });
+      expect(transcriptCommand(press(key), transcriptNone, true)).toBeNull();
+      expect(transcriptCommand(press(key), transcriptNone, false)).toBeNull();
     }
   });
 });

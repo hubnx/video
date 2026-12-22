@@ -107,6 +107,7 @@ export function exportView(clip: Clip, editor: ClipEditor,
     sizeRow.hidden = editor.shorts;
     shortsSizeRow.hidden = !editor.shorts;
     note.textContent = editor.shorts ? words.export.shortsNote : words.export.youtube;
+    note.hidden = !editor.shorts && selectedCodec !== "avc"; // YouTube recommends H.264
     const seconds = editor.segments.reduce((sum, segment) => sum + secondsOf(segment.to) - secondsOf(segment.from), 0);
     lengthNote.hidden = !editor.shorts || seconds <= SHORTS_LONGEST_SECONDS;
     lengthNote.textContent = words.export.tooLong(clockTime(seconds));

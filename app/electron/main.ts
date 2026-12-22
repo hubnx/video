@@ -409,6 +409,8 @@ async function start(): Promise<void> {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      // On Windows and Linux, Chromium's spelling checker downloads its dictionaries from Google; macOS has its own.
+      spellcheck: process.platform === "darwin",
       // The checks' window is unseen but must play at full pace, as a person's does in front.
       backgroundThrottling: !BEHIND,
     },

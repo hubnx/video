@@ -5,7 +5,7 @@
  * part is played through as the view plays it, against a stand-in for the edit.
  */
 import { describe, expect, it } from "vitest";
-import { findCommand, onMac, timelineDeleteTarget, transcriptCommand, windowCommand, type KeyPress, type TranscriptCommand, type TranscriptState,
+import { controlKeeps, findCommand, onMac, timelineDeleteTarget, transcriptCommand, windowCommand, type KeyPress, type TranscriptCommand, type TranscriptState,
   type WindowState } from "../src/key-routing.ts";
 import { holdingOf, moveTo, selectAll, selectedRange, singleWord, START, type CursorLayout, type WordCursor } from "../src/transcript-selection.ts";
 import { FakeWordEditing, wordsOf } from "./fake-word-editing.ts";
@@ -158,7 +158,7 @@ describe("the transcript's other keys", () => {
   });
 
   it("does nothing when a letter is typed: typing never cuts, corrects or plays", () => {
-    for (const key of ["a", "k", "1", "."]) expect(transcriptCommand(press(key), { ...none, holding: "kept" }, true)).toEqual({ kind: "nothing" });
+    for (const key of ["a", "b", "1", "."]) expect(transcriptCommand(press(key), { ...none, holding: "kept" }, true)).toEqual({ kind: "nothing" });
   });
 
   it("extends by sentence with ⌥⇧ on the Mac and Ctrl+Shift elsewhere", () => {
@@ -180,5 +180,17 @@ describe("the transcript's other keys", () => {
   it("knows the Mac by its user agent", () => {
     expect(onMac("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)")).toBe(true);
     expect(onMac("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")).toBe(false);
+  });
+});
+
+describe("a focused control's own keys", () => {
+  it("are all of a text box's, a checkbox's Space, and none on the position bar", () => {
+    for (const key of [" ", "s", "j", "k", "l", "Delete"]) {
+      expect(controlKeeps("text", key)).toBe(true);
+      expect(controlKeeps("textarea", key)).toBe(true);
+      expect(controlKeeps("checkbox", key)).toBe(key === " ");
+      expect(controlKeeps("range", key)).toBe(false);
+      expect(controlKeeps(null, key)).toBe(false);
+    }
   });
 });

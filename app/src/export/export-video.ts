@@ -199,15 +199,15 @@ export function shouldShowCodecChoice(codecs: readonly ExportCodec[]): boolean {
   return codecs.length > 1;
 }
 
-/** Tracks the export dialog's codec choice across size changes: while a new size is being probed, the choice resets to
- * H.264 and `probing` stays true so Export waits; an answer from an older probe is dropped. */
+/** The export dialog's file type through its size changes. The person's choice is kept, and H.264 stands in at a size that
+ * can't take it. While a new size is asked about, `probing` holds Export; an older question's answer is dropped. */
 export function codecChoice(
   onChange: () => void,
   probe: (target: VideoProbeTarget) => Promise<readonly ExportCodec[]> = availableVideoCodecs,
   onError: (error: unknown) => void = () => undefined,
 ) {
   const fallback: ExportCodec = EXPORT_CODECS[0];
-  let codec: ExportCodec = fallback;
+  let chosen: ExportCodec = fallback;
   let available: readonly ExportCodec[] = [fallback];
   let probing = false;
   let probeId = 0;
@@ -215,7 +215,7 @@ export function codecChoice(
 
   return {
     get codec(): ExportCodec {
-      return codec;
+      return available.includes(chosen) ? chosen : fallback;
     },
     get available(): readonly ExportCodec[] {
       return available;
@@ -228,12 +228,12 @@ export function codecChoice(
     },
     select(next: ExportCodec) {
       if (probing || !available.includes(next)) return;
-      codec = next;
+      chosen = next;
     },
     reset() {
       probeId++;
       targetKey = "";
-      codec = fallback;
+      chosen = fallback;
       available = [fallback];
       probing = false;
     },
@@ -242,19 +242,16 @@ export function codecChoice(
       if (key === targetKey) return;
       targetKey = key;
       const check = ++probeId;
-      codec = fallback;
       probing = true;
       void probe(target).then((supported) => {
         if (check !== probeId) return;
         available = supported.length ? supported : [fallback];
-        if (!available.includes(codec)) codec = fallback;
         probing = false;
         onChange();
       }, (error: unknown) => {
         if (check !== probeId) return;
         onError(error);
         available = [fallback];
-        codec = fallback;
         probing = false;
         onChange();
       });
