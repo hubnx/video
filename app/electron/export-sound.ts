@@ -57,17 +57,22 @@ export function aacEncoder(platform: NodeJS.Platform): string {
   return "aac";
 }
 
-/** FFmpeg's arguments for the final file; `filterFile` is soundFilter's, unused for a clip with no sound. MP4 whatever
- * the name, and the index first, so it plays as it downloads. */
-export function muxArguments(video: string, plan: SoundPlan, filterFile: string, output: string, platform: NodeJS.Platform): string[] {
+/** Both video exports take the same picture and optional filtered sound. Silent clips skip the filter and encoder. */
+export function videoInputsAndSound(video: string, plan: SoundPlan, filterFile: string, audioEncoder: string[]): string[] {
   requireStretches(plan);
   // The window writes `video`'s bytes, so name its format rather than letting FFmpeg probe it (a playlist disguised as
   // an MP4 could otherwise make FFmpeg read other files on disk).
   const start = ["-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats", "-f", "mp4", "-i", video];
-  const end = ["-c:v", "copy", "-movflags", "+faststart", "-f", "mp4", output];
-  if (plan.source === null) return [...start, "-map", "0:v:0", ...end];
+  if (plan.source === null) return [...start, "-map", "0:v:0"];
   return [...start, "-i", plan.source, "-/filter_complex", filterFile, "-map", "0:v:0", "-map", "[sound]",
-    "-c:a", aacEncoder(platform), "-b:a", AUDIO_BITRATE_ARG, "-ar", AUDIO_RATE_ARG, "-ac", AUDIO_CHANNELS_ARG, "-shortest", ...end];
+    ...audioEncoder, "-ar", AUDIO_RATE_ARG, "-ac", AUDIO_CHANNELS_ARG, "-shortest"];
+}
+
+/** FFmpeg's arguments for the final file; `filterFile` is soundFilter's, unused for a clip with no sound. MP4 whatever
+ * the name, and the index first, so it plays as it downloads. */
+export function muxArguments(video: string, plan: SoundPlan, filterFile: string, output: string, platform: NodeJS.Platform): string[] {
+  const start = videoInputsAndSound(video, plan, filterFile, ["-c:a", aacEncoder(platform), "-b:a", AUDIO_BITRATE_ARG]);
+  return [...start, "-c:v", "copy", "-movflags", "+faststart", "-f", "mp4", output];
 }
 
 /** FFmpeg's arguments for exporting the sound alone (AAC in an MP4/M4A container, or uncompressed 16-bit WAV).
