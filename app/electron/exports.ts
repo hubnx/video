@@ -25,6 +25,8 @@ export interface Finished {
 export interface Agreed {
   video: FileSeen;
   captions: FileSeen | null;
+  /** Whether a file is the video being exported, asked again as a file is replaced: that one always stays. */
+  isOriginal: (file: string) => boolean;
 }
 
 /** What the save dialog, opened at `opened` (milliseconds), asked about when it gave `file`: null when nothing was there
@@ -32,7 +34,7 @@ export interface Agreed {
  * the video being exported, whatever that one is called. */
 export async function agreedAt(file: string, opened: number, isOriginal: (file: string) => boolean): Promise<Agreed | null> {
   const [video, captions] = [await seen(file, opened), captionsFileOf(file)];
-  return video && { video, captions: isOriginal(captions) ? null : await seen(captions, opened) };
+  return video && { video, captions: isOriginal(captions) ? null : await seen(captions, opened), isOriginal };
 }
 
 /** An export's own folder, beside the destination, and the file in it that takes the window's MP4: picture only. */
@@ -103,9 +105,10 @@ export class Exports {
     const session = this.session(id);
     const finishing = nameless(() => this.end(id, session, async (made) => {
       const video = await this.mux(session, made, plan, durationSeconds, progress);
-      const { place, replaced } = await put(video, session.destination, session.agreed?.video ?? null, () => session.cancelled);
+      const isOriginal = session.agreed?.isOriginal ?? (() => false);
+      const { place, replaced } = await put(video, session.destination, session.agreed?.video ?? null, isOriginal, () => session.cancelled);
       // The video is saved: a Cancel from here on comes too late, and captions that can't be saved don't undo it.
-      return { video: place, captions: captions === null ? null : await saveCaptions(captions, place, replaced ? session.agreed!.captions : null, made.folder) };
+      return { video: place, captions: captions === null ? null : await saveCaptions(captions, place, replaced ? session.agreed!.captions : null, isOriginal, made.folder) };
     }));
     session.ending = finishing;
     return finishing;
@@ -187,12 +190,17 @@ export class Exports {
 /** A new folder beside `destination` for an export, with its files in it, the picture's open. */
 async function makeFolder(destination: string): Promise<Made> {
   const folder = await mkdtemp(path.join(path.dirname(destination), `${APP_NAME} export `));
-  const picture = path.join(folder, OWN.picture);
+  const made: string[] = [];
+  const make = async (name: string) => {
+    const handle = await open(path.join(folder, name), "wx");
+    made.push(name);
+    return handle;
+  };
   try {
-    for (const name of [OWN.filter, OWN.video, OWN.captions]) await (await open(path.join(folder, name), "wx")).close();
-    return { folder, picture, handle: await open(picture, "wx") };
+    for (const name of [OWN.filter, OWN.video, OWN.captions]) await (await make(name)).close();
+    return { folder, picture: path.join(folder, OWN.picture), handle: await make(OWN.picture) };
   } catch (error) {
-    await removeFolder(folder);
+    await removeFolder(folder, made);
     throw error;
   }
 }
@@ -200,22 +208,22 @@ async function makeFolder(destination: string): Promise<Made> {
 /** Saves the captions beside the finished `video`, in the place of the captions file `agreed` to go with the video it
  * replaced; any other already there could be the person's own, and is kept. Returns where they went, or null when they
  * can't be saved, which the export window says. */
-async function saveCaptions(captions: string, video: string, agreed: FileSeen | null, folder: string): Promise<string | null> {
+async function saveCaptions(captions: string, video: string, agreed: FileSeen | null, isOriginal: (file: string) => boolean, folder: string): Promise<string | null> {
   const file = path.join(folder, OWN.captions);
   try {
     await writeFile(file, captions);
-    return (await put(file, captionsFileOf(video), agreed, () => false)).place;
+    return (await put(file, captionsFileOf(video), agreed, isOriginal, () => false)).place;
   } catch (error) {
     logError("export_captions_unsaved", errorName(error));
     return null;
   }
 }
 
-/** Removes an export's own folder: the files the export made, with what Finder and Explorer leave in a folder they show, then
+/** Removes an export's own folder: the files the export `made`, with what Finder and Explorer leave in a folder they show, then
  * the folder itself, which goes only when it's empty: anything someone put in it meanwhile is there to find. A folder left is
  * only logged: the export itself is done, or has failed for its own reason. */
-async function removeFolder(folder: string): Promise<void> {
-  const names = [...Object.values(OWN), ".DS_Store", "Thumbs.db"];
+async function removeFolder(folder: string, made: readonly string[] = Object.values(OWN)): Promise<void> {
+  const names = [...made, ".DS_Store", "Thumbs.db"];
   await Promise.all(names.map((name) => removeSoon(path.join(folder, name)))); // together: each may have to wait for a lock
   await patiently(() => rmdir(folder)).catch((error: unknown) => logError("export_folder_left", errorName(error)));
 }

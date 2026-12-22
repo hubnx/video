@@ -176,6 +176,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
       for (const index of changed) spans[index]!.textContent = words[index]!.text;
     } else if (kept < drawnWords.length) {
       if (!sameTimes) cursor = rebase(cursor, drawnWords, words);
+      press = null; // the word it was on has gone
       list.replaceChildren();
       [spans, states, pills, pillsBefore, fillerAt, fillerCanPutBack] = [[], [], [], new Map(), new Map(), new Map()];
       [lastParagraph, caretElement, drawnRange, sentRange, lit] = [null, null, null, null, null];
@@ -190,6 +191,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
 
   /** The pills drawn again, the proposals being new (a spacing chosen, the sound map arrived): a few hundred an hour. */
   const drawPills = () => {
+    if (press?.option.kind === "pause") press = null; // and so has the pill it was on
     for (const pill of pills) {
       pill.element.remove();
       pill.space.remove();

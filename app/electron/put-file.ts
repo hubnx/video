@@ -4,7 +4,8 @@
  * when no other has it, or when the one that has it is still the one the person agreed to replace. That one goes in the
  * step that puts the new one in its place, which the system does whole: whatever fails, one of the two is there.
  */
-import { link, lstat, open, rename, rm, type FileHandle } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { link, lstat, open, readFile, rename, rm, type FileHandle } from "node:fs/promises";
 import { numbered } from "./export-destination.ts";
 
 /** A file as it was when it was looked at, to know it again later. */
@@ -29,11 +30,12 @@ export async function seen(file: string, since = Infinity): Promise<FileSeen | n
 const same = (one: FileSeen | null, other: FileSeen) => one !== null && one.number === other.number && one.size === other.size
   && one.made === other.made && one.changed === other.changed;
 
-/** Puts `file` at `wanted`: in the place of the file the person `agreed` to replace there, or under the first of that name,
- * " 2", " 3" and on that no file has. Stopped, or failed, it leaves what was there as it was. Says where the file went, and
- * whether it replaced the one agreed to. */
-export async function put(file: string, wanted: string, agreed: FileSeen | null, stopped: () => boolean): Promise<{ place: string; replaced: boolean }> {
-  if (agreed && await replace(file, wanted, agreed, stopped)) return { place: wanted, replaced: true };
+/** Puts `file` at `wanted`: in the place of the file the person `agreed` to replace there, unless that has come to be the
+ * original (`isOriginal`), or under the first of that name, " 2", " 3" and on that no file has. Stopped, or failed, it leaves
+ * what was there as it was. Says where the file went, and whether it replaced the one agreed to. */
+export async function put(file: string, wanted: string, agreed: FileSeen | null, isOriginal: (file: string) => boolean,
+  stopped: () => boolean): Promise<{ place: string; replaced: boolean }> {
+  if (agreed && await replace(file, wanted, agreed, isOriginal, stopped)) return { place: wanted, replaced: true };
   for (let number = 1; ; number++) {
     if (stopped()) throw new Error("EXPORT_CANCELLED");
     const place = numbered(wanted, number);
@@ -43,8 +45,8 @@ export async function put(file: string, wanted: string, agreed: FileSeen | null,
 
 /** Puts `file` in the place of the one at `wanted` if that's still the one agreed to. Any other stays, and so does one that
  * can't be replaced: on Windows, a player may still have it open. */
-const replace = (file: string, wanted: string, agreed: FileSeen, stopped: () => boolean): Promise<boolean> =>
-  renameSoon(file, wanted, stopped, async () => same(await seen(wanted), agreed)).catch(() => false);
+const replace = (file: string, wanted: string, agreed: FileSeen, isOriginal: (file: string) => boolean, stopped: () => boolean): Promise<boolean> =>
+  renameSoon(file, wanted, stopped, async () => same(await seen(wanted), agreed) && !isOriginal(wanted)).catch(() => false);
 
 /** A second name for the file, which the system gives only if nothing has that name; then its first name goes. */
 async function moveIfFree(file: string, place: string, stopped: () => boolean): Promise<boolean> {
@@ -57,9 +59,10 @@ async function moveIfFree(file: string, place: string, stopped: () => boolean): 
   return true;
 }
 
-/** The same on a disk whose files can't have two names (a memory card's exFAT, some network folders): an empty file holds
- * the name, made only if nothing has it, and the rename goes over that file while it's still empty. A disk that can't say
- * what's in it ends the export: the next name would only leave another empty file. */
+/** The same on a disk whose files can't have two names (a memory card's exFAT, some network folders): a small file holds the
+ * name, made only if nothing has it, and the rename goes over that file while it's still the one made here: known by the mark
+ * written in it, since an empty file has no number there. A disk that can't say what's in it ends the export: the next name
+ * would only leave another one. */
 async function renameIfFree(file: string, place: string, stopped: () => boolean): Promise<boolean> {
   let holder: FileHandle;
   try {
@@ -68,13 +71,25 @@ async function renameIfFree(file: string, place: string, stopped: () => boolean)
     if (codeOf(error) === "EEXIST") return false;
     throw error;
   }
-  const stillHeld = () => lstat(place).then((found) => found.isFile() && found.size === 0, (error: unknown) => {
-    if (codeOf(error) === "ENOENT") return false;
-    throw error;
-  });
+  let mark = ""; // nothing's in it yet
+  const stillHeld = async () => {
+    try {
+      const found = await lstat(place);
+      return found.isFile() && found.size === mark.length && await readFile(place, "utf8") === mark;
+    } catch (error) {
+      if (codeOf(error) === "ENOENT") return false;
+      throw error;
+    }
+  };
   let moved = false;
   try {
-    await holder.close();
+    try {
+      const own = randomUUID();
+      await holder.writeFile(own);
+      mark = own;
+    } finally {
+      await holder.close();
+    }
     moved = await renameSoon(file, place, stopped, stillHeld);
     return moved;
   } finally {

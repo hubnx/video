@@ -154,6 +154,16 @@ describe.skipIf(process.platform === "win32").each([["", true], [" on a disk who
     expect(held()).toEqual({ ...after, "talk.mp4": "another video", "talk 3.mp4": "exported" });
   });
 
+  it.each([["talk.mp4", ["talk 2.mp4", "talk 2.srt"]], ["talk.srt", ["talk.mp4", "talk 2.srt"]]] as const)(
+    "never replace the video being exported, though the %s agreed to has come to be it", async (name, places) => {
+      put(earlier);
+      let original = "";
+      const id = await exports.begin(place("talk.mp4"), await agreedAt(place("talk.mp4"), Infinity, (file) => file === original));
+      original = place(name); // the name it was opened under leads there now, say
+      expect(await finish(id, "captions")).toEqual(places);
+      expect(held()[name]).toBe(earlier[name]);
+    });
+
   it.skipIf(!twoNames)("replace no file that's only like the one agreed to, in its size and times", async () => {
     disk.tellsBirths = false;
     put({ "talk.mp4": "an earlier export", "other.mp4": "a different video" }); // as long as it is
@@ -176,7 +186,24 @@ describe.skipIf(process.platform === "win32").each([["", true], [" on a disk who
     expect(held()).toEqual({ "talk.mp4": "another video" });
   });
 
-  it.skipIf(twoNames)("take the next free name when the empty file that held theirs has gone", async () => {
+  it.skipIf(twoNames)("leave another program's empty file that has come in the place of the one that held theirs", async () => {
+    const theirs = (name: string) => {
+      rmSync(place(name));
+      put({ [name]: "" });
+    };
+    const id = await begin("talk.mp4");
+    justBefore("lstat", (file) => file === place("talk.mp4"), () => theirs("talk.mp4"));
+    expect(await finish(id, null)).toEqual(["talk 2.mp4", null]);
+    const cancelled = await begin("next.mp4");
+    justBefore("lstat", (file) => file === place("next.mp4"), () => {
+      theirs("next.mp4");
+      void exports.cancel(cancelled);
+    });
+    await expect(finish(cancelled, null)).rejects.toThrow(/^EXPORT_CANCELLED$/);
+    expect(held()).toEqual({ "talk.mp4": "", "talk 2.mp4": "exported", "next.mp4": "" });
+  });
+
+  it.skipIf(twoNames)("take the next free name when the file that held theirs has gone", async () => {
     let looks = 0;
     disk.before = (call, file) => {
       if (call === "lstat" && file === place("talk.mp4") && looks++ === 0) rmSync(file);
@@ -185,7 +212,7 @@ describe.skipIf(process.platform === "win32").each([["", true], [" on a disk who
     expect(held()).toEqual({ "talk 2.mp4": "exported" });
   });
 
-  it.skipIf(twoNames)("leave no empty file behind when the disk fails just as one is made to hold their name", async () => {
+  it.skipIf(twoNames)("leave no file behind when the disk fails just as one is made to hold their name", async () => {
     disk.opened = (handle, file) => {
       if (file !== place("talk.mp4")) return;
       const close = handle.close.bind(handle);
@@ -281,6 +308,15 @@ describe.skipIf(process.platform === "win32").each([["", true], [" on a disk who
     expect(logged).toEqual([["export_folder_left", expect.anything()]]);
   });
 
+  it("remove nothing but their own when someone else's file is in the way as their folder is made", async () => {
+    disk.before = (call, file) => {
+      if (call === "open" && path.basename(file!) === "video.mp4") writeFileSync(file!, "the person's own");
+    };
+    await expect(exports.begin(place("talk.mp4"), null)).rejects.toThrow(/^EXPORT_FILE_FAILED EEXIST$/);
+    expect(readdirSync(place(readdirSync(folder)[0]!))).toEqual(["video.mp4"]);
+    expect(logged).toEqual([["export_folder_left", expect.anything()]]);
+  });
+
   it("leave nothing behind when it's cancelled, before the sound, during it or while a file is held", async () => {
     await exports.cancel(await begin("talk.mp4"));
     expect(readdirSync(folder)).toEqual([]);
@@ -289,7 +325,7 @@ describe.skipIf(process.platform === "win32").each([["", true], [" on a disk who
     const id = await begin("talk.mp4");
     const cancelled = expect(finish(id, "captions")).rejects.toThrow(/^EXPORT_CANCELLED$/);
     const half = path.join(place(readdirSync(folder)[0]!), "video.mp4");
-    while (!existsSync(half)) await new Promise((resolve) => setImmediate(resolve));
+    while (readFileSync(half, "utf8") !== "half") await new Promise((resolve) => setImmediate(resolve)); // FFmpeg is at work
     await exports.cancel(id);
     await cancelled;
     expect(readdirSync(folder)).toEqual([]);

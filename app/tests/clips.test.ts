@@ -1,5 +1,5 @@
 /** A clip's original is known on the disk by the file itself (electron/clips.ts), so an export never goes over it. */
-import { copyFileSync, linkSync, mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { copyFileSync, linkSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -41,6 +41,17 @@ it("knows a clip's original by another name of its own, and once it's been renam
   expect(isOriginal("talk.mov")).toBe(false);
   video("talk.mov", "another video"); // now with the name it was opened under, which it's protected by as well
   expect(isOriginal("talk.mov")).toBe(true);
+});
+
+it.skipIf(process.platform === "win32")("counts the file that the original's name has come to lead to: that's the one read now", async () => {
+  video("talk.mov");
+  video("later.mov", "another video");
+  const clips = new Clips(place("made"));
+  const id = await clips.add(place("talk.mov"));
+  expect(clips.isOriginal(id, place("later.mov"))).toBe(false);
+  rmSync(place("talk.mov"));
+  symlinkSync(place("later.mov"), place("talk.mov"));
+  expect(clips.isOriginal(id, place("later.mov"))).toBe(true);
 });
 
 it.skipIf(process.platform === "win32")("counts a file it can't look at as the original", async () => {

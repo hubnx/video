@@ -3,7 +3,7 @@
  * to read, a caption running on through a pause, a sentence's end and the next one's start on one card.
  */
 import { describe, expect, it } from "vitest";
-import { captionLines, captionText, SUBTITLES, type Word } from "../src/shared/transcript.ts";
+import { captionLines, captionText, SHORTS_CAPTIONS, SUBTITLES, type Word } from "../src/shared/transcript.ts";
 import { flicksOf } from "../src/shared/time.ts";
 
 /** Words said one after another, `gap` seconds apart, each lasting `length`. */
@@ -30,6 +30,16 @@ describe("cutting words into captions", () => {
   it("starts a new caption after a pause long enough to hear", () => {
     const words = [...said("before the pause"), ...said("after it", 3)];
     expect(captionLines(words).map((caption) => caption.words.length)).toEqual([3, 2]);
+  });
+
+  it("shows a word that starts at the same moment as the next one with it, whatever would part them: alone it has no time", () => {
+    const [yes, ...rest] = said("Yes. That's the first idea.");
+    const words = [{ ...yes!, start: rest[0]!.start, end: rest[0]!.start }, ...rest];
+    for (const shape of [SUBTITLES, SHORTS_CAPTIONS, { ...SHORTS_CAPTIONS, wordsPerCaption: 1 }, { ...SHORTS_CAPTIONS, charactersPerLine: 3 }]) {
+      const captions = captionLines(words, shape);
+      expect(captions.every((caption) => caption.end > caption.start)).toBe(true);
+      expect(captions.flatMap((caption) => caption.words)).toEqual(words);
+    }
   });
 
   it("never holds more than two lines of 42 characters, nor stays on screen past 7 seconds", () => {

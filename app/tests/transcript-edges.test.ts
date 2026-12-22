@@ -17,6 +17,7 @@ import { extendToPause, pauseSelected, select, selectedRange, shouldToggleMark, 
 import { transcriptView } from "../src/transcript-view.ts";
 import { words as wordsShown } from "../src/words.ts";
 import { FakeWordEditing, wordsOf } from "./fake-word-editing.ts";
+import { dispatch, FakeElement, FakeNode, findElements, scrolledTo } from "./helpers/fake-dom.ts";
 import { soundOf, word } from "./helpers/sound.ts";
 
 function editorOf(words: Word[], length: number, saved = emptyEdit()): ClipEditor {
@@ -25,158 +26,12 @@ function editorOf(words: Word[], length: number, saved = emptyEdit()): ClipEdito
   return made;
 }
 
-/** Minimal DOM node for driving transcriptView's real listeners and attributes without a browser. */
-class FakeNode {
-  parent: FakeElement | null = null;
-  remove(): void {
-    if (!this.parent) return;
-    const index = this.parent.childNodes.indexOf(this);
-    if (index >= 0) this.parent.childNodes.splice(index, 1);
-    this.parent = null;
-  }
-}
-
-/** What was brought into view, in order. */
-const scrolledTo: FakeElement[] = [];
-
-class FakeElement extends FakeNode {
-  readonly tagName: string;
-  readonly childNodes: FakeNode[] = [];
-  readonly dataset: Record<string, string> = {};
-  readonly attributes = new Map<string, string>();
-  readonly listeners = new Map<string, ((event: Record<string, unknown>) => void)[]>();
-  private readonly classes = new Set<string>();
-  id = "";
-  title = "";
-  hidden = false;
-  tabIndex = -1;
-  textContent = "";
-  type = "";
-  placeholder = "";
-  value = "";
-  onclick: (() => void) | null = null;
-
-  constructor(tagName: string) {
-    super();
-    this.tagName = tagName.toLowerCase();
-  }
-
-  get className(): string {
-    return [...this.classes].join(" ");
-  }
-
-  set className(value: string) {
-    this.classes.clear();
-    for (const part of value.split(/\s+/).filter(Boolean)) this.classes.add(part);
-  }
-
-  readonly classList = {
-    add: (...names: string[]) => names.forEach((name) => this.classes.add(name)),
-    remove: (...names: string[]) => names.forEach((name) => this.classes.delete(name)),
-    toggle: (name: string, force?: boolean) => {
-      const on = force ?? !this.classes.has(name);
-      if (on) this.classes.add(name);
-      else this.classes.delete(name);
-      return on;
-    },
-    contains: (name: string) => this.classes.has(name),
-  };
-
-  setAttribute(name: string, value: string): void {
-    this.attributes.set(name, value);
-  }
-
-  getAttribute(name: string): string | null {
-    return this.attributes.get(name) ?? null;
-  }
-
-  removeAttribute(name: string): void {
-    if (name === "title") this.title = "";
-    this.attributes.delete(name);
-  }
-
-  append(...children: (FakeNode | string)[]): void {
-    for (const child of children) {
-      const node = typeof child === "string" ? new FakeNode() : child;
-      node.remove();
-      node.parent = this;
-      this.childNodes.push(node);
-    }
-  }
-
-  before(...nodes: (FakeNode | string)[]): void {
-    if (!this.parent) return;
-    const at = this.parent.childNodes.indexOf(this);
-    if (at < 0) return;
-    const inserted = nodes.map((each) => {
-      const node = typeof each === "string" ? new FakeNode() : each;
-      node.remove();
-      node.parent = this.parent;
-      return node;
-    });
-    this.parent.childNodes.splice(at, 0, ...inserted);
-  }
-
-  replaceChildren(): void {
-    for (const child of this.childNodes) child.parent = null;
-    this.childNodes.length = 0;
-  }
-
-  contains(other: FakeNode | null): boolean {
-    for (let current = other; current; current = current.parent) if (current === this) return true;
-    return false;
-  }
-
-  closest(selector: string): FakeElement | null {
-    const parts = selector.split(",").map((part) => part.trim());
-    for (let current: FakeElement | null = this; current; current = current.parent) {
-      if (parts.some((part) => (part.startsWith(".") ? current.classList.contains(part.slice(1)) : current.tagName === part))) return current;
-    }
-    return null;
-  }
-
-  addEventListener(type: string, listener: (event: Record<string, unknown>) => void): void {
-    const list = this.listeners.get(type) ?? [];
-    list.push(listener);
-    this.listeners.set(type, list);
-  }
-
-  focus(): void {}
-  select(): void {}
-  setCustomValidity(): void {}
-  reportValidity(): void {}
-  setPointerCapture(): void {}
-  scrollIntoView(): void {
-    scrolledTo.push(this);
-  }
-  querySelectorAll(tagName: string): FakeElement[] {
-    return findElements(this, (each) => each.tagName === tagName);
-  }
-}
-
-function dispatch(target: FakeElement, type: string, init: Record<string, unknown> = {}): void {
-  const event = { type, target, preventDefault() {}, stopPropagation() {}, ...init };
-  for (let current: FakeElement | null = target; current; current = current.parent) {
-    for (const listener of current.listeners.get(type) ?? []) listener(event);
-  }
-}
-
 /** Dispatches the Chromium pointerdown → mousedown → pointerup click sequence on `target`. */
 function mouseClick(target: FakeElement, { detail = 1, shiftKey = false } = {}): void {
   // Chromium delivers detail: 0 on pointerdown and the click count on the matching mousedown.
   dispatch(target, "pointerdown", { button: 0, detail: 0, shiftKey, pointerId: 1 });
   dispatch(target, "mousedown", { button: 0, detail, shiftKey });
   dispatch(target, "pointerup", { button: 0, pointerId: 1 });
-}
-
-function findElements(root: FakeElement, predicate: (each: FakeElement) => boolean): FakeElement[] {
-  const found: FakeElement[] = [];
-  const walk = (node: FakeElement) => {
-    if (predicate(node)) found.push(node);
-    for (const child of node.childNodes) if (child instanceof FakeElement) walk(child);
-  };
-  walk(root);
-  return found;
 }
 
 function mountView(editor: ClipEditor) {
@@ -190,8 +45,9 @@ function mountView(editor: ClipEditor) {
     return 0;
   });
   const cutMarks: Cut[] = [];
+  const sought: number[] = [];
   const view = transcriptView(editor, editor, {
-    seek: () => {},
+    seek: (seconds) => sought.push(seconds),
     playOrPause: () => {},
     cutMark: (cut) => {
       cutMarks.push(cut);
@@ -205,6 +61,8 @@ function mountView(editor: ClipEditor) {
   return {
     view,
     cutMarks,
+    sought,
+    list: findElements(root, (each) => each.getAttribute("role") === "listbox")[0]!,
     bar: findElements(root, (each) => each.classList.contains("selection-bar"))[0]!,
     findInput: findElements(root, (each) => each.classList.contains("find-input"))[0]!,
     correction: findElements(root, (each) => each.classList.contains("word-correction"))[0]!,
@@ -398,6 +256,32 @@ describe("correcting words in the transcript", () => {
     press(wordsShown.transcript.cutWords);
     expect(editor.words.map((each) => each.text)).toEqual(["so", "now", "go"]);
     expect(editor.wordStates()).toEqual(["cut", "kept", "kept"]);
+  });
+});
+
+describe("a press in the transcript when what it's on is drawn again", () => {
+  const down = { button: 0, detail: 0, shiftKey: false, pointerId: 1 };
+
+  it.each([["a word that has gone", 3, ["so"]], ["another word in its place", 1, ["oh", "yes", "we", "go", "on"]]])(
+    "does nothing to %s once the finished transcript has replaced the words", (_what, index, heard) => {
+      const editor = editorOf(wordsOf("so", "we", "go", "on"), 5);
+      const { view, words, list, sought } = mountView(editor);
+      editor.onChange(view.render);
+      dispatch(words()[index]!, "pointerdown", down);
+      editor.setHeard(wordsOf(...heard), null);
+      dispatch(list, "pointerup", { button: 0, pointerId: 1 });
+      expect(sought).toEqual([]);
+    });
+
+  it("cuts no pause once the pauses have changed", () => {
+    const paused = [word("a", 0.5, 1), word("b", 1.2, 1.6), word("c", 3.6, 4), word("d", 4.2, 4.6)];
+    const editor = editorOf(paused, 5);
+    const { view, pills, list, cutMarks } = mountView(editor);
+    editor.onChange(view.render);
+    dispatch(pills()[0]!, "pointerdown", down);
+    editor.setSpacing("relaxed");
+    dispatch(list, "pointerup", { button: 0, pointerId: 1 });
+    expect(cutMarks).toEqual([]);
   });
 });
 

@@ -74,10 +74,12 @@ export function captionLines(words: readonly Word[], shape: CaptionShape = SUBTI
     const tooLong = current.length > 0 && (word.end - current[0]!.start) / FLICKS_PER_SECOND > shape.longestSeconds;
     const paused = last !== undefined && (word.start - last.end) / FLICKS_PER_SECOND >= shape.pauseSeconds;
     const full = shape.wordsPerCaption !== undefined && current.length >= shape.wordsPerCaption;
-    if (current.length && (characters + added > room || tooLong || paused || full)) close();
+    if (last && last.end > current[0]!.start && (characters + added > room || tooLong || paused || full)) close();
     current.push(word);
     characters += (characters ? 1 : 0) + word.text.length;
-    if (/[.!?…]["”’)]?$/.test(word.text)) close(); // a sentence's end ends its caption
+    // A sentence's end ends its caption, unless its words have no time of their own, the next one starting at the same
+    // moment: alone they'd never show.
+    if (/[.!?…]["”’)]?$/.test(word.text) && word.end > current[0]!.start) close();
   }
   close();
   return captions;
