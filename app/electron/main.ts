@@ -56,6 +56,10 @@ protocol.registerSchemesAsPrivileged([
 // web pages' WebGL running in software: this window loads only the app's own files.
 app.commandLine.appendSwitch("enable-unsafe-swiftshader");
 
+// On Windows and Linux, Chromium's spelling checker fetches its dictionaries from Google as soon as there's a session,
+// whatever a window's own setting says. Without a language it has none to fetch. macOS has a checker of its own.
+if (process.platform !== "darwin") app.on("session-created", (session) => session.setSpellCheckerLanguages([]));
+
 // One copy at a time: a second launch brings the first window forward instead.
 if (!app.requestSingleInstanceLock()) app.quit();
 else void start();
@@ -408,8 +412,7 @@ async function start(): Promise<void> {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
-      // On Windows and Linux, Chromium's spelling checker downloads its dictionaries from Google; macOS has its own.
-      spellcheck: process.platform === "darwin",
+      spellcheck: process.platform === "darwin", // elsewhere it has no language (above)
       // The checks' window is unseen but must play at full pace, as a person's does in front.
       backgroundThrottling: !BEHIND,
     },
