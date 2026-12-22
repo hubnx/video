@@ -15,7 +15,7 @@ export const EXPORT_CODECS = ["avc", "hevc"] as const;
 export type ExportCodec = (typeof EXPORT_CODECS)[number];
 
 const MEGABITS: Record<ExportSize, number> = { "720p": 5, "1080p": 8, "4K": 40 };
-/** HEVC holds roughly the same quality at 60% of H.264's bitrate, so its files are actually smaller. */
+/** HEVC needs fewer bits than H.264 for the same picture, so it gets 60% of its bitrate and makes a smaller file. */
 const CODEC_BITRATE_SHARE: Record<ExportCodec, number> = { avc: 1, hevc: 0.6 };
 const BITRATE_SCALE = { recommended: 1, lower: 0.75, higher: 1.25 };
 export type BitrateChoice = { kind: keyof typeof BITRATE_SCALE } | { kind: "custom"; kbps: number };

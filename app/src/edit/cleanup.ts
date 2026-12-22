@@ -61,9 +61,10 @@ const SEARCH_SECONDS = 0.1;
 const MARGIN_SECONDS = 0.08;
 const SHORTEST_FILLER_CUT_SECONDS = 0.1;
 
-/** A possible "um" and the cut it would make. */
+/** A possible "um", its place in the transcript (another word can start when it does) and the cut it would make. */
 export interface FillerCut {
   word: Word;
+  index: number;
   cut: Cut;
 }
 
@@ -78,7 +79,7 @@ export function fillerCuts(words: readonly Word[], sound: SoundMap): FillerCut[]
     const near = (seconds: number) => quietestIn(sound.levels, seconds - SEARCH_SECONDS, seconds + SEARCH_SECONDS);
     const start = near(secondsOf(word.start)) + MARGIN_SECONDS;
     const end = near(secondsOf(next ? next.start : word.end)) - MARGIN_SECONDS;
-    if (end - start >= SHORTEST_FILLER_CUT_SECONDS) cuts.push({ word, cut: { kind: "filler", start: flicksOf(start), end: flicksOf(end) } });
+    if (end - start >= SHORTEST_FILLER_CUT_SECONDS) cuts.push({ word, index, cut: { kind: "filler", start: flicksOf(start), end: flicksOf(end) } });
   });
   return cuts;
 }

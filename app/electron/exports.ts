@@ -1,136 +1,234 @@
 /**
  * Exports, from the main process's side: the window encodes the picture (src/export/export-video.ts) and streams the MP4
- * here a piece at a time, each written at its place in a file beside the destination; then FFmpeg adds the sound and
- * writes the final file (export-sound.ts), and the captions file beside it when asked. Nothing appears at the
- * destination until it's whole: a cancelled or failed export leaves no half-file behind.
+ * here a piece at a time, each written at its place in the file; then FFmpeg adds the sound and writes the whole video
+ * (export-sound.ts), with the captions file beside it when asked. All of it is made in a new folder beside the
+ * destination, so nothing that's already there can be written over, and only finished files are moved out of it
+ * (put-file.ts): a cancelled or failed export leaves nothing behind.
  */
 import { spawn } from "node:child_process";
-import { open, rename, rm, writeFile, type FileHandle } from "node:fs/promises";
+import { mkdtemp, open, readdir, rm, writeFile, type FileHandle } from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
+import { APP_NAME } from "../src/shared/app-api.ts";
 import { errorName, logError } from "./app-log.ts";
 import { captionsFileOf } from "./export-destination.ts";
 import { muxArguments, soundFilter, type SoundPlan } from "./export-sound.ts";
+import { put, seen, type FileSeen } from "./put-file.ts";
+
+/** A finished export: where its video is and its captions file, null when it has none or it couldn't be saved. */
+export interface Finished {
+  video: string;
+  captions: string | null;
+}
+
+/** What the person agreed to replace at an export's destination: the video there, and with it its captions file. */
+export interface Agreed {
+  video: FileSeen;
+  captions: FileSeen | null;
+}
+
+/** What the save dialog, opened at `opened` (milliseconds), asked about when it gave `file`: null when nothing was there
+ * then. It says nothing of captions, so the export window names a captions file that would go too (export-view.ts). */
+export async function agreedAt(file: string, opened: number): Promise<Agreed | null> {
+  const video = await seen(file, opened);
+  return video && { video, captions: await seen(captionsFileOf(file)) };
+}
+
+/** An export's own folder, beside the destination, and the file in it that takes the window's MP4: picture only. */
+interface Made {
+  folder: string;
+  picture: string;
+  handle: FileHandle;
+}
 
 interface Session {
   destination: string;
-  video: string; // the window's MP4, picture only
-  handle: FileHandle;
+  agreed: Agreed | null;
+  made: Promise<Made>;
   cancelled: boolean;
   child: ReturnType<typeof spawn> | null;
-  finishing: Promise<void> | null; // finish(), until its files are tidied away
+  ending: Promise<unknown> | null; // finish() or cancel(), until the folder is gone
 }
+
+/** Where the files an export replaces wait inside its folder until the new ones have their places. */
+const [ASIDE_VIDEO, ASIDE_CAPTIONS] = ["replaced.mp4", "replaced.srt"];
+
+/** Where FFmpeg stopped and why, in its own words: only these are logged when it fails, since its lines name the files
+ * and the log can go out with a problem report. */
+const FFMPEG_TROUBLES = ["Error opening input", "Error opening output", "Error while opening decoder", "Error while opening encoder", "Error while filtering",
+  "Error muxing a packet", "Error writing trailer", "No space left on device", "File too large", "Read-only file system", "Permission denied",
+  "Operation not permitted", "No such file or directory", "Input/output error", "Cannot allocate memory", "Invalid data found when processing input",
+  "Invalid argument", "Generic error in an external library"];
 
 export class Exports {
   private readonly sessions = new Map<number, Session>();
   private next = 1;
+  private quitting = false;
   private readonly ffmpeg: string;
 
   constructor(ffmpeg: string) {
     this.ffmpeg = ffmpeg;
   }
 
-  /** Starts an export to `destination` (chosen by the person); returns its number. */
-  async begin(destination: string): Promise<number> {
-    const video = `${destination}.picture.mp4`;
-    const handle = await open(video, "w");
+  /** Starts an export to `destination`, chosen by the person; returns its number. Only what they `agreed` to replace is
+   * replaced: any other file found there at the end is kept, and the export takes the next free name. */
+  begin(destination: string, agreed: Agreed | null): Promise<number> {
+    if (this.quitting) return Promise.reject(new Error("EXPORT_CANCELLED"));
     const id = this.next++;
-    this.sessions.set(id, { destination, video, handle, cancelled: false, child: null, finishing: null });
-    return id;
+    // Under way before its folder is made: quitting at that moment waits for the folder, and removes it.
+    const session: Session = { destination, agreed, made: makeFolder(destination), cancelled: false, child: null, ending: null };
+    this.sessions.set(id, session);
+    return nameless(() => session.made.then(() => id, (error: unknown) => {
+      this.sessions.delete(id);
+      throw error;
+    }));
   }
 
   /** A piece of the window's MP4, at its place in the file (the MP4's index is written last, near the start). */
-  async write(id: number, position: number, data: Uint8Array): Promise<void> {
-    const session = this.session(id);
-    await session.handle.write(data, 0, data.length, position);
+  write(id: number, position: number, data: Uint8Array): Promise<void> {
+    return nameless(async () => {
+      const { handle } = await this.session(id).made;
+      // One write may take only part of it.
+      for (let taken = 0; taken < data.length;) {
+        const { bytesWritten } = await handle.write(data, taken, data.length - taken, position + taken);
+        if (bytesWritten === 0) throw new Error("EXPORT_WRITE_STOPPED");
+        taken += bytesWritten;
+      }
+    });
   }
 
-  /** Adds the sound and writes the destination; `progress` hears how far FFmpeg has got. */
-  finish(id: number, plan: SoundPlan, durationSeconds: number, captions: string | null, progress: (fraction: number) => void): Promise<void> {
+  /** Adds the sound and puts the files in place; `progress` hears how far FFmpeg has got. */
+  finish(id: number, plan: SoundPlan, durationSeconds: number, captions: string | null, progress: (fraction: number) => void): Promise<Finished> {
     const session = this.session(id);
-    session.finishing = this.mux(id, session, plan, durationSeconds, captions, progress);
-    return session.finishing;
+    const finishing = nameless(() => this.end(id, session, async (made) => {
+      const video = await this.mux(session, made, plan, durationSeconds, progress);
+      const { place, replaced } = await put(video, session.destination,
+        { agreed: session.agreed?.video ?? null, aside: path.join(made.folder, ASIDE_VIDEO), stopped: () => session.cancelled });
+      // The video is saved: a Cancel from here on comes too late, and captions that can't be saved don't undo it.
+      return { video: place, captions: captions === null ? null : await saveCaptions(captions, place, replaced ? session.agreed!.captions : null, made.folder) };
+    }));
+    session.ending = finishing;
+    return finishing;
   }
 
-  private async mux(id: number, session: Session, plan: SoundPlan, durationSeconds: number, captions: string | null, progress: (fraction: number) => void): Promise<void> {
-    await session.handle.close();
-    const filter = `${session.destination}.sound-filter.txt`;
-    const writing = `${session.destination.slice(0, -path.extname(session.destination).length)}.writing${path.extname(session.destination)}`;
-    try {
-      if (plan.source !== null) await writeFile(filter, soundFilter(plan));
-      const code = await new Promise<number | null>((resolve) => {
-        const child = spawn(this.ffmpeg, muxArguments(session.video, plan, filter, writing, process.platform), { windowsHide: true });
-        session.child = child;
-        const log: string[] = [];
-        child.stderr.on("data", (chunk: Buffer) => log.push(chunk.toString()));
-        readline.createInterface({ input: child.stdout }).on("line", (line) => {
-          const reached = /^out_time_us=(\d+)$/.exec(line);
-          if (reached && durationSeconds > 0) progress(Math.min(1, Number(reached[1]) / 1e6 / durationSeconds));
-        });
-        child.on("error", (error) => {
-          logError("export_mux_failed_to_start", errorName(error));
-          resolve(null);
-        });
-        child.on("close", (exit) => {
-          if (exit !== 0 && !session.cancelled) logError("export_mux_failed", `exit ${exit}`, log.join("").split("\n").filter(Boolean).slice(-3).join(" | ").slice(0, 400));
-          resolve(exit);
-        });
+  /** Adds the sound to the picture, in the export's own folder; returns the whole video. */
+  private async mux(session: Session, made: Made, plan: SoundPlan, durationSeconds: number, progress: (fraction: number) => void): Promise<string> {
+    const [filter, video] = [path.join(made.folder, "sound-filter.txt"), path.join(made.folder, "video.mp4")];
+    await made.handle.close();
+    if (plan.source !== null) await writeFile(filter, soundFilter(plan));
+    if (session.cancelled) throw new Error("EXPORT_CANCELLED");
+    const code = await new Promise<number | null>((resolve) => {
+      const child = spawn(this.ffmpeg, muxArguments(made.picture, plan, filter, video, process.platform), { windowsHide: true });
+      session.child = child;
+      const log: string[] = [];
+      child.stderr.on("data", (chunk: Buffer) => log.push(chunk.toString()));
+      readline.createInterface({ input: child.stdout }).on("line", (line) => {
+        const reached = /^out_time_us=(\d+)$/.exec(line);
+        if (reached && durationSeconds > 0) progress(Math.min(1, Number(reached[1]) / 1e6 / durationSeconds));
       });
-      if (session.cancelled) throw new Error("EXPORT_CANCELLED");
-      if (code !== 0) throw new Error("EXPORT_MUX_FAILED");
-      await renameSoon(writing, session.destination);
-      if (captions !== null) await writeFile(captionsFileOf(session.destination), captions);
+      child.on("error", (error) => {
+        logError("export_mux_failed_to_start", errorName(error));
+        resolve(null);
+      });
+      child.on("close", (exit) => {
+        const said = log.join("");
+        if (exit !== 0 && !session.cancelled) logError("export_mux_failed", `exit ${exit}`, FFMPEG_TROUBLES.filter((trouble) => said.includes(trouble)).join(", "));
+        resolve(exit);
+      });
+    });
+    if (session.cancelled) throw new Error("EXPORT_CANCELLED");
+    if (code !== 0) throw new Error("EXPORT_MUX_FAILED");
+    return video;
+  }
+
+  /** An export's last step, whichever it is; after it the export's folder goes and it's no longer under way. */
+  private async end<Result>(id: number, session: Session, step: (made: Made) => Promise<Result>): Promise<Result> {
+    try {
+      const made = await session.made;
+      try {
+        return await step(made);
+      } finally {
+        await made.handle.close().catch(() => undefined);
+        await removeFolder(made.folder);
+      }
     } finally {
-      await rm(writing, { force: true });
-      await rm(filter, { force: true });
-      await rm(session.video, { force: true });
       this.sessions.delete(id);
     }
   }
 
-  /** Stops an export and removes what it wrote so far. */
+  /** Stops an export and waits until what it wrote is gone. One whose video already has its place is finished instead. */
   async cancel(id: number): Promise<void> {
     const session = this.sessions.get(id);
     if (!session) return;
     session.cancelled = true;
     session.child?.kill();
-    if (!session.child) {
-      await session.handle.close().catch(() => undefined);
-      await rm(session.video, { force: true });
-      this.sessions.delete(id);
-    }
+    session.ending ??= this.end(id, session, async () => undefined);
+    await session.ending.catch(() => undefined);
   }
 
-  /** Stops every export and waits until each has tidied its files away: the app is quitting. */
   /** Whether an export is under way, which quitting (an update's restart) would stop. */
   busy(): boolean {
     return this.sessions.size > 0;
   }
 
+  /** Stops every export and waits until each has removed its folder: the app is quitting, so none starts from here on. */
   async cancelAll(): Promise<void> {
-    const finishing = [...this.sessions.values()].map((session) => session.finishing);
+    this.quitting = true;
     await Promise.all([...this.sessions.keys()].map((id) => this.cancel(id)));
-    await Promise.all(finishing.map((each) => each?.catch(() => undefined)));
   }
 
   private session(id: number): Session {
     const session = this.sessions.get(id);
-    if (!session || session.cancelled) throw new Error(`no export ${id} under way`);
+    if (!session || session.ending) throw new Error(`no export ${id} under way`);
     return session;
   }
 }
 
-/** A rename that waits out a brief lock: on Windows an antivirus or the search indexer may hold a file FFmpeg has just
- * written for a moment, and the export would otherwise fail at its last step. */
-async function renameSoon(from: string, to: string): Promise<void> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      await rename(from, to);
-      return;
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (attempt >= 10 || (code !== "EPERM" && code !== "EBUSY" && code !== "EACCES")) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
-    }
+/** A new folder beside `destination` for an export, with the picture's file open in it. */
+async function makeFolder(destination: string): Promise<Made> {
+  const folder = await mkdtemp(path.join(path.dirname(destination), `${APP_NAME} export `));
+  const picture = path.join(folder, "picture.mp4");
+  try {
+    return { folder, picture, handle: await open(picture, "w") };
+  } catch (error) {
+    await removeFolder(folder);
+    throw error;
+  }
+}
+
+/** Saves the captions beside the finished `video`, in the place of the captions file `agreed` to go with the video it
+ * replaced; any other already there could be the person's own, and is kept. Returns where they went, or null when they
+ * can't be saved, which the export window says. */
+async function saveCaptions(captions: string, video: string, agreed: FileSeen | null, folder: string): Promise<string | null> {
+  const file = path.join(folder, "captions.srt");
+  try {
+    await writeFile(file, captions);
+    return (await put(file, captionsFileOf(video), { agreed, aside: path.join(folder, ASIDE_CAPTIONS), stopped: () => false })).place;
+  } catch (error) {
+    logError("export_captions_unsaved", errorName(error));
+    return null;
+  }
+}
+
+/** Removes an export's own folder with all that's in it, waiting out a brief lock on a file. One that can't be removed is
+ * only logged: the export itself is done, or has failed for its own reason. A folder still holding a file of the person's
+ * that couldn't be put back is left, so the file is there to find, and so is one that can't be looked into. */
+async function removeFolder(folder: string): Promise<void> {
+  const holds = await readdir(folder).catch(() => null);
+  if (!holds || holds.includes(ASIDE_VIDEO) || holds.includes(ASIDE_CAPTIONS)) {
+    logError("export_folder_left", holds ? "it still holds a file that was to be replaced" : "it can't be looked into");
+    return;
+  }
+  await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch((error: unknown) => logError("export_folder_left", errorName(error)));
+}
+
+/** Does part of an export, telling a file error by its code alone: its message names the video, and what the window
+ * hears goes into the log (src/problems.ts). */
+async function nameless<Result>(work: () => Promise<Result>): Promise<Result> {
+  try {
+    return await work();
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    throw code ? new Error(`EXPORT_FILE_FAILED ${code}`) : error;
   }
 }

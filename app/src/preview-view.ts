@@ -10,6 +10,7 @@ import { Compositor } from "./preview/compositor.ts";
 import { Frames } from "./preview/frames.ts";
 import { Player, type ViewAt } from "./preview/player.ts";
 import type { ShuttleKey, ShuttleSpeed } from "./preview/shuttle.ts";
+import { logProblem } from "./problems.ts";
 import type { CaptionLine } from "./shared/transcript.ts";
 import { flicksOf } from "./shared/time.ts";
 import { words } from "./words.ts";
@@ -63,25 +64,27 @@ export async function previewView(address: string, duration: number): Promise<Pr
   const bar = element("input", { type: "range", className: "preview-bar", min: "0", max: String(duration), step: "any", value: "0",
     attributes: { "aria-label": words.preview.position } });
   const timeListeners: ((seconds: number) => void)[] = [];
-  // The bar's played part, drawn by styles.css › .preview-bar from this share.
-  const showPlayed = () => bar.style.setProperty("--played", `${duration > 0 ? (Number(bar.value) / duration) * 100 : 0}%`);
 
+  const showTime = () => {
+    time.textContent = `${clockTime(player.time)} / ${clockTime(duration)}`;
+    if (!bar.matches(":active")) bar.value = String(player.time); // held, it's where the person has it
+    // Its played part, drawn by styles.css › .preview-bar from this share.
+    bar.style.setProperty("--played", `${duration > 0 ? (Number(bar.value) / duration) * 100 : 0}%`);
+    for (const listener of timeListeners) listener(player.time);
+  };
   const update = () => {
     playButton.textContent = player.playing ? words.preview.pause : words.preview.play;
-    time.textContent = `${clockTime(player.time)} / ${clockTime(duration)}`;
-    if (document.activeElement !== bar) bar.value = String(player.time);
-    showPlayed();
     canvas.dataset.drawn = String(player.drawnTimestamp ?? "");
     canvas.dataset.clock = String(player.time);
     canvas.dataset.view = player.drawnView ? JSON.stringify(player.drawnView) : "";
-    for (const listener of timeListeners) listener(player.time);
+    showTime();
   };
   const player = new Player(frames, clock, compositor, duration, update);
+  const moving = (move: Promise<void>) => void move.catch((error: unknown) => logProblem("frame_undecoded", error));
   playButton.addEventListener("click", () => (player.playing ? player.pause() : player.play()));
-  bar.addEventListener("input", () => {
-    showPlayed();
-    void player.seek(Number(bar.value));
-  });
+  bar.addEventListener("input", () => moving(player.seek(Number(bar.value))));
+  // Let go, it goes back to where the player is, which may have stopped meanwhile (:active is gone by the next frame).
+  bar.addEventListener("pointerup", () => requestAnimationFrame(showTime));
 
   // The captions' own canvas, the picture's size, laid over each frame (compositor.ts › drawOverlay).
   const overlay = new OffscreenCanvas(1, 1);
@@ -100,7 +103,7 @@ export async function previewView(address: string, duration: number): Promise<Pr
   return {
     element: element("div", { className: "preview" }, canvas, element("div", { className: "preview-controls" }, playButton, bar, time)),
     canvas,
-    seek: (seconds) => void player.seek(seconds),
+    seek: (seconds) => moving(player.seek(seconds)),
     setCaptions,
     setView: (viewAt) => player.setView(viewAt),
     onTime: (listener) => timeListeners.push(listener),
@@ -115,6 +118,6 @@ export async function previewView(address: string, duration: number): Promise<Pr
     pause: () => player.pause(),
     shuttle: (key) => player.shuttle(key),
     useSound: async (other) => player.replaceClock(await soundOf(other ?? address)),
-    playStretch: (seconds, until) => void player.playStretch(seconds, until),
+    playStretch: (seconds, until) => moving(player.playStretch(seconds, until)),
   };
 }

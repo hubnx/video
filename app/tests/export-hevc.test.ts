@@ -138,6 +138,9 @@ it("keeps HEVC through a size that can't take it, and holds Export while each ne
   await flush();
   expect(choice.codec).toBe("hevc");
   choice.reset();
+  choice.update(target1080p);
+  await flush();
+  expect(choice.available).toEqual(["avc", "hevc"]);
   expect(choice.codec).toBe("avc");
 });
 

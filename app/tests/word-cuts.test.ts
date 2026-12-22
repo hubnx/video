@@ -148,6 +148,9 @@ describe("zero-length and touching words", () => {
     const made = editorOf(words, 4);
     expect(made.cutWords(1, 1)).toBe("no-time-to-cut");
     expect(made.canUndo).toBe(false);
+    made.cutWords(2, 2); // b, which it touches: its stretch is now inside a cut, and it still can't go
+    expect(made.cutWords(1, 1)).toBe("no-time-to-cut");
+    expect(made.wordStates()[1]).toBe("kept");
   });
 
   it("puts back a zero-length word's cut where two cuts meet at it", () => {
@@ -272,6 +275,21 @@ describe("possible ums and word cuts", () => {
     expect(made.isCovered(filler!.cut)).toBe(true);
     made.toggle(filler!.cut); // the um's press: it reads as cut, so it's put back
     expect(made.edit.removed).toEqual([]);
+  });
+
+  it("reads an um corrected to another word as any other word, cut only by a cut made for the um before that", () => {
+    const made = editorOf(talk(), TALK_SECONDS);
+    const { cut } = made.fillers[0]!;
+    made.fixWord(UM, "hum");
+    made.toggle({ ...cut, kind: "silence" }); // the same stretch, which lies after the word's middle, cut for its quiet
+    expect(made.wordStates()[UM]).toBe("kept");
+    expect(made.cutsCovering(UM, UM)).toEqual([]);
+    made.undo();
+    made.undo();
+    made.toggle(cut);
+    made.fixWord(UM, "hum");
+    expect(made.wordStates()[UM]).toBe("cut");
+    expect(made.cutsCovering(UM, UM)).toHaveLength(1);
   });
 });
 

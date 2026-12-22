@@ -9,19 +9,20 @@ import type { Frames } from "../src/preview/frames.ts";
 import { Player } from "../src/preview/player.ts";
 import { flicksOf, secondsOf } from "../src/shared/time.ts";
 
-/** Ten seconds of the clip go by in each real second, so a stretch plays in a fraction of a second. */
-const SPEED = 10;
+/** Each frame of the window shows the clip this much further on, however late a busy computer runs it. */
+const STEP = 0.04;
+let windowFrames = 0;
 
 class FastClock implements Clock {
   playing = false;
   private from = 0;
   private started = 0;
   now(): number {
-    return this.playing ? this.from + ((performance.now() - this.started) / 1000) * SPEED : this.from;
+    return this.playing ? this.from + (windowFrames - this.started) * STEP : this.from;
   }
   play(fromSeconds: number): void {
     this.from = fromSeconds;
-    this.started = performance.now();
+    this.started = windowFrames;
     this.playing = true;
   }
   pause(): void {
@@ -40,14 +41,18 @@ const sample = (timestamp: number) => ({ timestamp, duration: 1 / 30, rotation: 
 const shownAt: number[] = [];
 const frames = { at: async (seconds: number) => (shownAt.push(seconds), sample(seconds)), async *from() {}, close() {} } as unknown as Frames;
 const compositor = { draw() {}, drawOverlay() {}, pictureSize: { width: 16, height: 9 } } as unknown as Compositor;
-const stopped = async (player: Player) => {
-  for (let waited = 0; player.playing && waited < 3000; waited += 10) await new Promise((resolve) => setTimeout(resolve, 10));
-  return !player.playing;
+const until = async (reached: () => boolean) => {
+  for (let tries = 0; !reached() && tries < 800; tries++) await new Promise((resolve) => setTimeout(resolve, 5));
+  return reached();
 };
+const stopped = (player: Player) => until(() => !player.playing);
 
 describe("the preview's player", () => {
   beforeEach(() => {
-    vi.stubGlobal("requestAnimationFrame", (tick: () => void) => setTimeout(tick, 4));
+    vi.stubGlobal("requestAnimationFrame", (tick: () => void) => setTimeout(() => {
+      windowFrames++;
+      tick();
+    }, 4));
     shownAt.length = 0;
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -85,13 +90,31 @@ describe("the preview's player", () => {
     expect(player.time).toBeLessThan(8);
   });
 
+  it("tells where it is as soon as it jumps a cut or seeks, before the frame there is decoded", async () => {
+    const { promise: decoded, resolve } = Promise.withResolvers<void>();
+    const slow = { ...frames, at: async (seconds: number) => {
+      if (seconds >= 5) await decoded;
+      return sample(seconds);
+    } } as unknown as Frames;
+    const told: number[] = [];
+    const player: Player = new Player(slow, new FastClock(), compositor, 60, () => told.push(player.time));
+    player.setSkips([{ start: 3, end: 5 }]);
+    await player.seek(2);
+    player.play();
+    expect(await until(() => told.includes(5))).toBe(true);
+    expect(told.at(-1)).toBe(5);
+    void player.seek(9);
+    expect(told.at(-1)).toBe(9);
+    player.pause();
+    resolve();
+  });
+
   it("ends the stretch when the person seeks while it plays", async () => {
     const player = new Player(frames, new FastClock(), compositor, 60, () => {});
     await player.playStretch(1, 3);
     await player.seek(10); // playing on from 10, past where the stretch would have stopped
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(await until(() => player.time > 13)).toBe(true);
     expect(player.playing).toBe(true);
-    expect(player.time).toBeGreaterThan(10.5);
     player.pause();
   });
 });

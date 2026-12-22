@@ -1,8 +1,7 @@
 # Recording: screen and camera, Loom-style (sized 2026-12-08)
 
-Apps HQ asked for a size (12-08): a Chrome extension that records the screen and camera and opens the recording in
-hubnx Video. The Chrome Web Store account is paid for. This is the sizing, before a brief; roadmap 17's inventory
-ranks it against the other gaps (plan.md › *Not ranked until the inventory*).
+The size of a Chrome extension that records the screen and camera and opens the recording in hubnx Video, before a brief;
+plan.md › *The major gaps, ranked* places it among the others.
 
 ## The market, in one table
 
@@ -11,7 +10,7 @@ ranks it against the other gaps (plan.md › *Not ranked until the inventory*).
 | Loom (extension, desktop) | Starter: 5 min a video, 25 videos (archived count), 720p; Business $18 a user a month removes them | Trim, AI titles; the video lives on Loom's servers | [Loom's Starter FAQ](https://support.atlassian.com/loom/docs/starter-plan-faq/), [pricing](https://www.loom.com/pricing), read 12-08 |
 | Screenity (extension) | None: free, open source (GPLv3), local | Trim, crop, its own small editor | [roundup](https://supademo.com/blog/free-screen-recorder-no-watermark), read 12-08 |
 | Many small extensions (RecordKit, SnapRec, Recnoble, …) | "No limit, no watermark" by their store listings, *unverified* | Little or none | [Chrome Web Store search](https://www.movavi.com/learning-portal/best-screen-recorder-chrome-extensions.html), read 12-08 |
-| Descript, Clipchamp, Riverside, Kapwing, VEED | Each records inside its editor (web or desktop) | Their full editor, mostly paid | Their sites; detail in roadmap 17's inventory |
+| Descript, Clipchamp, Riverside, Kapwing, VEED | Each records inside its editor (web or desktop) | Their full editor, mostly paid | Their sites; detail in [the inventories](../research/inventory/) |
 
 **So a recorder alone is no gap:** free, local, unlimited ones exist. Ours wins only as the start of the edit:
 record → captions, pauses and "um"s marked, edit by transcript, a short → export, all free and on the computer,

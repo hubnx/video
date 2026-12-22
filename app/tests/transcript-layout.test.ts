@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { Cut } from "../src/shared/cuts.ts";
 import { flicksOf } from "../src/shared/time.ts";
 import type { Word } from "../src/shared/transcript.ts";
-import { changedIndexes, nearestWord, pausesByWord, sameStretches, sharedWords, startsParagraph, wordStartingAt } from "../src/transcript-layout.ts";
+import { changedIndexes, nearestWord, pausesByWord, sameStretches, sharedWords, startsParagraph } from "../src/transcript-layout.ts";
 import { wordsOf } from "./fake-word-editing.ts";
 
 const word = (text: string, start: number, end: number): Word => ({ text, start: flicksOf(start), end: flicksOf(end) });
@@ -57,16 +57,9 @@ describe("redrawing", () => {
   });
 });
 
-describe("finding a word by its time", () => {
+it("finds the word starting nearest a time, at either end too", () => {
   const words = wordsOf("a", "b", "c", "d");
-  it("finds a possible um's word by its exact start, and none at another time", () => {
-    expect(wordStartingAt(words, words[2]!.start)).toBe(2);
-    expect(wordStartingAt(words, words[2]!.start + 1)).toBe(-1);
-  });
-
-  it("finds the word starting nearest a time, at either end too", () => {
-    expect(nearestWord(words, flicksOf(1.3))).toBe(2);
-    expect(nearestWord(words, flicksOf(-5))).toBe(0);
-    expect(nearestWord(words, flicksOf(50))).toBe(3);
-  });
+  expect(nearestWord(words, flicksOf(1.3))).toBe(2);
+  expect(nearestWord(words, flicksOf(-5))).toBe(0);
+  expect(nearestWord(words, flicksOf(50))).toBe(3);
 });

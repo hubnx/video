@@ -44,10 +44,10 @@ it("refuses an export with no positive stretch, even for a silent clip", () => {
 it("keeps the original .mov and earlier exports safe when suggesting a name or choosing the original", () => {
   const original = path.join("clips", "talk.mov");
   const existing = [original, path.join("clips", "talk edited.mov"), path.join("clips", "talk edited 2.srt")];
-  const disk: Disk = { writable: () => true, exists: (file) => existing.includes(file) };
+  const disk: Disk = { writable: () => true, exists: (file) => existing.includes(file), same: (one, other) => one === other };
   const next = path.join("clips", "talk edited 3.mov");
 
   expect(suggestedDestination(original, "Movies", disk, PRORES_EXTENSION)).toBe(next);
-  expect(destinationFromChoice(path.join("clips", "talk"), original, disk, "linux", PRORES_EXTENSION)).toBe(next);
-  expect(destinationFromChoice("final", original, disk, "linux", PRORES_EXTENSION)).toBe("final.mov");
+  expect(destinationFromChoice(path.join("clips", "talk"), original, disk, PRORES_EXTENSION)).toBe(next);
+  expect(destinationFromChoice("final", original, disk, PRORES_EXTENSION)).toBe("final.mov");
 });

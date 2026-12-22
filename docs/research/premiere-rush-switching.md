@@ -1,7 +1,6 @@
 # Premiere Rush's users: what they had, what they need, who's answering them
 
-The research behind the switching page at 1.1 (`../product.md` › scoreboard, the Premiere row; `../plan.md` › Build
-order, row 9). Read 2026-11-25 by `video`. Adobe's help pages refuse automated reading (403), so their lines below come
+The research behind the switching page at 1.1 (`../plan.md` › Build order, row 9). Read 2026-11-25 by `video`. Adobe's help pages refuse automated reading (403), so their lines below come
 from search snippets of those pages, marked *(snippet)*; Reddit couldn't be read at all, so users' words come from
 Adobe's own forums and the App Store.
 

@@ -192,17 +192,59 @@ try {
     await doubled.dblclick();
     expect((await selected(page)) === 1 && (await doubled.getAttribute("aria-selected")) === "true" && (await bar(page).getByRole("button", { name: words.transcript.correct }).isVisible()),
       "a double-click selected its word, the bar offering Correct");
-    // L and K go on to the player from the words, where a click leaves the focus.
-    await page.keyboard.press("l");
-    expect(await playButtonSays(page, words.preview.pause), "L plays with the words focused");
+    // What's typed is kept when another word is clicked, as it is with Enter.
+    const heardAs = await doubled.innerText();
+    const typing = page.getByRole("textbox", { name: words.transcript.correctionLabel });
+    await bar(page).getByRole("button", { name: words.transcript.correct }).click();
+    await typing.fill("hubnx");
+    await (await plainWord(page, 60)).click(); // some lines down: the field covers the words after its own
+    expect((await doubled.innerText()) === "hubnx" && (await typing.isHidden()), "a click on another word kept the correction being typed");
+    await page.keyboard.press("ControlOrMeta+z");
+    expect((await doubled.innerText()) === heardAs, "and undo took it back");
+    // L and K go on to the player from the words, where a click leaves the focus. K first: the cut heard above may still
+    // be playing.
     await page.keyboard.press("k");
-    expect(await playButtonSays(page, words.preview.play), "K stops");
-    // The position bar keeps none of the window's keys.
-    await page.locator(".preview-bar").click();
+    expect(await playButtonSays(page, words.preview.play), "K stops with the words focused");
+    await page.keyboard.press("l");
+    expect(await playButtonSays(page, words.preview.pause), "L plays");
+    await page.keyboard.press("k");
+    expect(await playButtonSays(page, words.preview.play), "and K stops it");
+    // The position bar keeps none of the window's keys, and moves with what plays while it has the focus.
+    const position = page.locator(".preview-bar");
+    await position.click();
     await page.keyboard.press("Space");
     expect(await playButtonSays(page, words.preview.pause), "Space plays right after a click on the position bar");
+    const moves = await page.waitForFunction((from) => Number(document.querySelector<HTMLInputElement>(".preview-bar")!.value) > from + 0.5,
+      Number(await position.inputValue()), { timeout: 5000 }).then(() => true, () => false);
+    expect(moves, "the position bar follows what plays");
     await page.keyboard.press("Space");
-    expect(await playButtonSays(page, words.preview.play), "and stops it");
+    expect(await playButtonSays(page, words.preview.play), "and Space stops it");
+    // Held while the talk plays to its end under it, the bar goes to the end once it's let go.
+    const barBox = (await position.boundingBox())!;
+    await page.mouse.move(barBox.x + barBox.width * 0.97, barBox.y + barBox.height / 2);
+    await page.mouse.click(barBox.x + barBox.width * 0.97, barBox.y + barBox.height / 2);
+    await page.keyboard.press("Space");
+    await playButtonSays(page, words.preview.pause);
+    await page.mouse.down();
+    const [ended, heldAt] = [await playButtonSays(page, words.preview.play), Number(await position.inputValue())];
+    await page.mouse.up();
+    const atEnd = await page.waitForFunction(() => {
+      const bar = document.querySelector<HTMLInputElement>(".preview-bar")!;
+      return Number(bar.max) - Number(bar.value) < 0.1;
+    }, undefined, { timeout: 5000 }).then(() => true, () => false);
+    expect(ended && heldAt < lengthBefore - 0.5 && atEnd, `let go after the talk had ended under it, the bar goes to the end (held at ${heldAt.toFixed(2)} s)`);
+    // S in the same moment as a move splits at the new place, though the frame there isn't decoded yet: Delete then takes
+    // everything after it.
+    const quarter = lengthBefore / 4;
+    await position.evaluate((input: HTMLInputElement, seconds) => {
+      input.value = String(seconds);
+      input.dispatchEvent(new Event("input"));
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "s", bubbles: true, cancelable: true }));
+    }, quarter);
+    await page.keyboard.press("Delete");
+    expect(Math.abs((await editSeconds(page)) - quarter) < 0.01, `S right after a move of the bar split there (${(await editSeconds(page)).toFixed(2)} s left, ${quarter.toFixed(2)} s expected)`);
+    for (let undone = 0; undone < 2; undone++) await page.keyboard.press("ControlOrMeta+z");
+    expect(Math.abs((await editSeconds(page)) - lengthBefore) < 0.001, "two undos bring it all back");
     await page.locator(".transcript-words").focus();
     await page.keyboard.press("Escape");
     // A press on the timeline drops the transcript's selection, so the next Delete is plainly the timeline's.

@@ -274,11 +274,10 @@ export function clipView(clip: Clip, saved: { edit: Edit; choices: Choices } | n
     }
     return mediaAddress(clip.id, "editCopy");
   };
-  // A short, or an export with smooth jump cuts (their punch-ins come from the faces), waits for the speaker before it
-  // starts, with the search's progress shown: otherwise a 1.1 project reopened, its faces being found again, would export
-  // without its punch-ins (gate 3's review, 2026-12-01).
+  // An export that follows the speaker waits for them before it starts, with the search's progress shown: otherwise a 1.1
+  // project reopened, its faces being found again, would export without its punch-ins (gate 3's review, 2026-12-01).
   const speakerForExport = async (progress: (fraction: number) => void) => {
-    if (!editor.shorts && !editor.smoothCuts) return;
+    if (!editor.followsSpeaker) return;
     const listen = () => {
       if (search.state.state === "finding") progress(search.state.fraction);
     };

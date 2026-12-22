@@ -15,7 +15,7 @@ import { captionShape, type CaptionLook } from "./preview/captions.ts";
 import { clockTime } from "./preview-view.ts";
 import { framing } from "./shorts/framing.ts";
 import { srt } from "./export/srt.ts";
-import type { ExportDestination } from "./shared/app-api.ts";
+import type { ExportDestination, Exported } from "./shared/app-api.ts";
 import { uprightSize, type Clip } from "./shared/media.ts";
 import { steadyRate } from "./shared/frame-rate.ts";
 import { secondsOf } from "./shared/time.ts";
@@ -24,7 +24,7 @@ import { words } from "./words.ts";
 
 /** The dialog, opened by `open()`. `picture` gives the address the picture is read from once it's ready (the original,
  * or its edit copy when this computer can't use the original), telling `progress` how the wait is going; `speaker`
- * settles once the speaker's face has been looked for, which a short waits on. */
+ * settles once the speaker's face has been looked for, at once when the edit doesn't follow it. */
 export function exportView(clip: Clip, editor: ClipEditor,
   picture: (progress: (fraction: number, secondsLeft: number | null) => void) => Promise<string>,
   speaker: (progress: (fraction: number) => void) => Promise<void>): { element: HTMLDialogElement; open: () => void } {
@@ -62,20 +62,36 @@ export function exportView(clip: Clip, editor: ClipEditor,
   };
   // Where it saves, said before it saves, with the way to change it (gate 7).
   let destination: ExportDestination | null = null;
+  /** While the save dialog is open, and until what it answered is shown: Export goes to no place that isn't on screen. */
+  let choosing = false;
   const placeName = element("span", { className: "export-place-name" });
   const change = element("button", { type: "button", className: "quiet", textContent: words.export.change, onclick: async () => {
-    if (!destination) return;
-    const picked = await window.video.changeExportDestination(clip.id, destination.path);
-    if (picked) showDestination(picked);
+    if (!destination || choosing) return;
+    choosing = true;
+    updateStart();
+    try {
+      const picked = await window.video.changeExportDestination(clip.id, destination.path);
+      if (picked) showDestination(picked);
+    } finally {
+      choosing = false;
+      updateStart();
+    }
   } });
   const updateStart = () => {
-    start.disabled = !destination || codecs.probing;
+    start.disabled = !destination || choosing || codecs.probing;
   };
   const showDestination = (shown: ExportDestination | null) => {
     destination = shown;
     placeName.textContent = shown ? words.export.place(shown.folderName, shown.fileName) : "";
+    showReplaced();
     updateStart();
     change.disabled = !shown;
+  };
+  // The save dialog asks about the video being replaced, never about its captions file: said here, before Export is pressed.
+  const replaced = element("p", { className: "export-note export-replaces", id: "export-replaces" });
+  const showReplaced = () => {
+    const file = captions === "file" ? destination?.replacesCaptions : null;
+    replaced.textContent = file ? words.export.replacesCaptions(file) : "";
   };
   // The output's size and rate: a short's 1080 × 1920 at the 1080p rate, or the size chosen in the clip's own shape.
   const outputSize = (): ExportSize => (editor.shorts ? "1080p" : size);
@@ -117,13 +133,16 @@ export function exportView(clip: Clip, editor: ClipEditor,
     choice(words.export.for, ["video", "shorts"] as const, words.export.destinations, () => (editor.shorts ? "shorts" : "video"),
       (value) => editor.setShorts(value === "shorts")),
     sizeRow, shortsSizeRow, codecRow, codecHint,
-    choice(words.export.captions, CAPTION_OUTPUTS, words.export.captionOutputs, () => captions, (value) => (captions = value)),
+    choice(words.export.captions, CAPTION_OUTPUTS, words.export.captionOutputs, () => captions, (value) => {
+      captions = value;
+      showReplaced();
+    }),
     row(words.export.savesTo, element("span", { className: "export-place" }, placeName, change)),
-    note, lengthNote,
+    replaced, note, lengthNote,
     element("details", { className: "dialog-details" }, element("summary", { textContent: words.export.details }), detailsText));
   const status = element("p", { className: "dialog-status", attributes: { role: "status" } });
   const bar = element("progress", { max: 1, value: 0, hidden: true });
-  const start = element("button", { type: "button", className: "primary", textContent: words.export.start });
+  const start = element("button", { type: "button", className: "primary", textContent: words.export.start, attributes: { "aria-describedby": "export-replaces" } });
   const cancel = element("button", { type: "button", textContent: words.export.cancel });
   const show = element("button", { type: "button", className: "primary", textContent: words.export.show, hidden: true });
   // The day-7 check-in's one ask, after the first export that works: in this view, never a dialog of its own.
@@ -134,7 +153,7 @@ export function exportView(clip: Clip, editor: ClipEditor,
 
   // One export at a time, each with its own stop switch and number, so nothing of one run can reach another's.
   let running: AbortController | null = null;
-  let exported: ExportDestination | null = null; // the last finished export, for Show in folder
+  let exported: Exported | null = null; // the last finished export, for Show in folder
 
   cancel.addEventListener("click", () => {
     if (running) {
@@ -153,7 +172,7 @@ export function exportView(clip: Clip, editor: ClipEditor,
   start.addEventListener("click", () => void run());
 
   const run = async () => {
-    if (!destination || running || codecs.probing) return;
+    if (!destination || choosing || running || codecs.probing) return;
     const target = destination;
     const controller = new AbortController();
     running = controller;
@@ -187,18 +206,17 @@ export function exportView(clip: Clip, editor: ClipEditor,
       // The edit as it is now, read once, so the picture, the sound and the captions file all agree.
       const segments = joinedSegments(editor.segments);
       if (segments.length === 0) throw new Error("EXPORT_NOTHING_LEFT");
-      // A short follows the speaker, so it waits for their face to have been looked for, with that progress shown
-      // only while the search is still going: a speaker already found says nothing.
-      if (editor.shorts) {
-        await Promise.race([stopped, speaker((fraction) => {
-          if (signal.aborted) return;
-          status.textContent = words.export.findingSpeaker;
-          bar.value = fraction;
-        })]);
-      }
+      // What follows the speaker waits for their face to have been looked for (clip-view.ts says what does), with that
+      // progress shown only while the search is still going: a speaker already found says nothing.
+      await Promise.race([stopped, speaker((fraction) => {
+        if (signal.aborted) return;
+        status.textContent = words.export.findingSpeaker;
+        bar.value = fraction;
+      })]);
       const captionWords = editor.captionWords;
       const look: CaptionLook = editor.shorts ? "shorts" : "video";
       const lines = captionLines(captionWords, captionShape(look));
+      const captionsFile = captions === "file" ? srt(captionWords, segments) : null;
       const cleanVoice = editor.cleanVoice;
       const style = editor.captionStyle;
       const selectedCodec = codecs.codec;
@@ -217,17 +235,17 @@ export function exportView(clip: Clip, editor: ClipEditor,
         if (progressId === id) say(words.export.sound, fraction, [0.9, 1]);
       });
       try {
-        await window.video.finishExport(id, clip.id, {
+        exported = await window.video.finishExport(id, clip.id, {
           stretches: segments.map((segment) => ({ from: secondsOf(segment.from), to: secondsOf(segment.to) })),
           cleanVoice,
         }, segments.reduce((sum, segment) => sum + secondsOf(segment.to) - secondsOf(segment.from), 0),
-        captions === "file" ? srt(captionWords, segments) : null);
+        captionsFile);
       } finally {
         stopListening();
       }
       // Done: the one thing left is to find the file, so Show in folder is the main button and the choices stay away.
-      exported = target;
-      status.textContent = words.export.done(target.fileName);
+      status.textContent = [words.export.done(exported.fileName, exported.captionsFileName),
+        ...(captionsFile !== null && !exported.captionsFileName ? [words.export.captionsUnsaved] : [])].join(" ");
       cancel.textContent = words.export.close;
       show.hidden = false;
       void offerCheckIn(checkIn);

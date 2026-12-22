@@ -69,12 +69,6 @@ export function sameStretches(one: readonly { start: number; end: number }[], ot
   return one.every((stretch, index) => stretch.start === other[index]!.start && stretch.end === other[index]!.end);
 }
 
-/** The index of the word starting exactly at `start`, or -1; the words are in order of their starts. */
-export function wordStartingAt(words: readonly Word[], start: number): number {
-  const index = firstStartingFrom(words, start);
-  return words[index]?.start === start ? index : -1;
-}
-
 /** The index of the word whose start is nearest `start`: where a caret held on one transcript lands on the next. */
 export function nearestWord(words: readonly Word[], start: number): number {
   if (!words.length) return 0;

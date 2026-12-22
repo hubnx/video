@@ -12,7 +12,7 @@
  *
  *   node scripts/app-notices.ts   (after the Vite builds; `pnpm build` runs it)
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runnerImport } from "vite";
@@ -44,12 +44,17 @@ const AT_SOURCE = {
   ...Object.fromEntries(["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win-arm64", "win-x64", "win-ia32"].map((system) => [`sherpa-onnx-${system}`, SHERPA])),
 };
 
-/** The sherpa-onnx version whose libraries `inEngine` lists, read from its own build files (its repository's cmake/ and
- * sherpa-onnx/csrc/CMakeLists.txt): its packages name none of them. A newer one stops the build until it's read again. */
+/** The sherpa-onnx version whose libraries `inEngine` lists, read from its own build files (its repository's cmake/,
+ * sherpa-onnx/csrc/CMakeLists.txt and scripts/node-addon-api/): its packages name none of them. Another one installed,
+ * for any system, stops the build until it's read again. */
 const ENGINE_READ = "2.0.1";
-const { dependencies } = JSON.parse(readFileSync(path.join(app, "package.json"), "utf8")) as { dependencies: Record<string, string> };
-if (dependencies["sherpa-onnx-node"] !== ENGINE_READ) {
-  throw new Error(`NOTICES_ENGINE_UNREAD: sherpa-onnx is ${dependencies["sherpa-onnx-node"]}, its libraries were read at ${ENGINE_READ}; read what this one builds in (and its ONNX Runtime's notices), then set ENGINE_READ`);
+// pnpm puts each system's engine beside the package that asks for it.
+const enginePackages = path.dirname(realpathSync(path.join(app, "node_modules", "sherpa-onnx-node")));
+for (const name of readdirSync(enginePackages).filter((each) => each.startsWith("sherpa-onnx-"))) {
+  const { version } = JSON.parse(readFileSync(path.join(enginePackages, name, "package.json"), "utf8")) as { version: string };
+  if (version !== ENGINE_READ) {
+    throw new Error(`NOTICES_ENGINE_UNREAD: ${name} is ${version}, its libraries were read at ${ENGINE_READ}; read what this one builds in (and its ONNX Runtime's notices), then set ENGINE_READ`);
+  }
 }
 const inEngine = (name: string, license: string, source: string, file: string) =>
   ({ name: `${name}, inside sherpa-onnx`, license, source, text: read("sherpa-onnx", file) });
@@ -81,6 +86,8 @@ const extras = [
   inEngine("hclust-cpp (fastcluster)", "BSD-2-Clause", "https://github.com/csukuangfj/hclust-cpp", "hclust-cpp.txt"),
   inEngine("Darts-clone", "BSD-2-Clause", "https://github.com/s-yata/darts-clone", "darts-clone.txt"),
   inEngine("ThreadPool", "Zlib", "https://github.com/progschj/ThreadPool", "threadpool.txt"),
+  inEngine("node-addon-api", "MIT", "https://github.com/nodejs/node-addon-api", "node-addon-api.txt"),
+  inEngine("cmake-js's load hook (Windows only)", "MIT", "https://github.com/cmake-js/cmake-js", "cmake-js.txt"),
   modelNotice(`NVIDIA Parakeet TDT 0.6B v3, downloaded at first use (${PARAKEET_V3.id})`, PARAKEET_V3.licence, "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3",
     "The speech model, NVIDIA's Parakeet TDT 0.6B v3 (https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), as converted to ONNX and quantized to int8 for sherpa-onnx by its maintainers (https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8), under the Creative Commons Attribution 4.0 International License (https://creativecommons.org/licenses/by/4.0/). Changed by the converter: converted to ONNX and quantized to int8. Not changed by us."),
   modelNotice("MediaPipe BlazeFace (short range), the face detector shorts follow the speaker with, in the app", "Apache-2.0",

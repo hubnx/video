@@ -37,6 +37,7 @@ describe("smooth jump cuts", () => {
   it("are the same in a project opened again, before and after its sound map arrives", () => {
     const original = smoothCutsEditor();
     const reopened = new ClipEditor("c", flicksOf(PAUSED_TALK_SECONDS), { edit: original.edit, choices: original.choices });
+    expect(reopened.followsSpeaker).toBe(true); // so an export waits for the faces, though it isn't a short
     reopened.setFaces(PAUSED_TALK_FACES); // faces kept from before arrive first
     expect(reopened.zooms).toEqual(original.zooms);
     const words = pausedTalkWords();

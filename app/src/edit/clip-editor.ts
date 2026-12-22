@@ -96,6 +96,7 @@ export class ClipEditor implements WordEditing {
   // Worked out again only when what they're made from is replaced: Immer gives the edit's `removed` a new list only when
   // it changes, and only the displayed words depend on fixes, so a change of caption style, faces or the
   // short switch costs nothing here, and a view can tell by the same list that nothing moved.
+  private readonly ownStarts = remembered(withOwnStarts);
   private readonly correctedWords = remembered((words: readonly Word[], fixes: readonly WordFix[]) => {
     if (!fixes.length) return words;
     const byStart = Map.groupBy(fixes, (fix) => fix.start);
@@ -107,12 +108,18 @@ export class ClipEditor implements WordEditing {
   private readonly englishOf = remembered(isEnglish);
   private readonly fillersOf = remembered((words: readonly Word[], sound: SoundMap | null) =>
     sound && this.englishOf(words) ? fillerCuts(words, sound) : []);
-  private readonly stillFillers = remembered((heard: FillerCut[], fixes: readonly WordFix[]) => {
+  private readonly stillFillers = remembered((heard: FillerCut[], named: readonly Word[], fixes: readonly WordFix[]) => {
     const others = fixes.filter((fix) => !isFiller(fix.text));
-    return others.length ? heard.filter(({ word }) => !others.some((fix) => fix.start === word.start && fix.heard === word.text)) : heard;
+    return others.length ? heard.filter(({ index, word }) => !others.some((fix) => fix.start === named[index]!.start && fix.heard === word.text)) : heard;
   });
   private readonly mergedCuts = remembered(mergedStretches);
-  private readonly fillerCutsByWord = remembered((fillers: readonly FillerCut[]) => new Map(fillers.map(({ word, cut }) => [word, cut])));
+  /** The cut each "um" reads as cut by: the one offered for it or, once it's corrected to another word, only the one made
+   * for it before that, which stays until it's put back. */
+  private readonly ownCuts = remembered((heard: readonly FillerCut[], offered: readonly FillerCut[], removed: readonly Removed[]) => {
+    const still = new Set(offered);
+    const made = ({ cut }: FillerCut) => removed.some(({ reason, start, end }) => reason === "filler" && start === cut.start && end === cut.end);
+    return new Map(heard.filter((each) => still.has(each) || made(each)).map(({ word, cut }) => [word, cut]));
+  });
   private readonly states = remembered(wordStatesOf);
   private readonly quietOf = remembered(quietWithoutVoice);
 
@@ -127,37 +134,45 @@ export class ClipEditor implements WordEditing {
   }
 
   wordStates(): readonly WordState[] {
-    return this.states(this.heardWords, this.cuts, this.fillerCutsByWord(this.heardFillers));
+    return this.states(this.heardWords, this.cuts, this.fillerCutsByWord);
   }
 
   isCovered(stretch: Stretch): boolean {
     return isCoveredBy(this.cuts, stretch);
   }
 
+  /** The words as shown: corrected, and each with a start of its own, by which a correction and the views know it. Cuts go
+   * by the words as heard, whose times are the sound's. */
   get words(): readonly Word[] {
-    return this.correctedWords(this.heardWords, this.edit.wordFixes);
+    return this.correctedWords(this.namedWords, this.edit.wordFixes);
+  }
+
+  private get namedWords(): readonly Word[] {
+    return this.ownStarts(this.heardWords);
   }
 
   get english(): boolean {
     return this.englishOf(this.heardWords);
   }
 
-  /** The "um"s as heard. An "um" cut before its word was corrected stays cut, and only its own cut tells that, so which
-   * words read as cut, and what Put back takes, goes by these. */
   private get heardFillers(): FillerCut[] {
     return this.fillersOf(this.heardWords, this.sound);
   }
 
+  private get fillerCutsByWord(): ReadonlyMap<Word, Cut> {
+    return this.ownCuts(this.heardFillers, this.fillers, this.edit.removed);
+  }
+
   /** The words marked as a possible "um": heard as one, and not corrected to another word. */
   get fillers(): FillerCut[] {
-    return this.stillFillers(this.heardFillers, this.edit.wordFixes);
+    return this.stillFillers(this.heardFillers, this.namedWords, this.edit.wordFixes);
   }
 
   fixWord(index: number, nextText: string): WordFixRefusal | null {
     if (!this.isWordRange(index, index)) return "not-a-word";
     const text = nextText.trim();
     if (!text) return "empty";
-    const { start, text: heard } = this.heardWords[index]!;
+    const { start, text: heard } = this.namedWords[index]!;
     const before = this.edit;
     const place = before.wordFixes.findIndex((fix) => fix.start === start && fix.heard === heard);
     this.history.change(({ wordFixes }) => {
@@ -172,7 +187,7 @@ export class ClipEditor implements WordEditing {
 
   /** Only the silences depend on the spacing, and their quiet stretches don't, so a spacing change re-pads those. */
   private proposeSilences(): void {
-    this.silences = this.sound ? silenceProposalsIn(this.quietOf(this.sound), this.words, this.spacing) : [];
+    this.silences = this.sound ? silenceProposalsIn(this.quietOf(this.sound), this.heardWords, this.spacing) : [];
   }
 
   /** The words the captions show, as corrected: none taken out, and no "um" when hidden. */
@@ -185,16 +200,16 @@ export class ClipEditor implements WordEditing {
   cutWords(firstIndex: number, lastIndex: number): WordCutRefusal | null {
     if (!this.isWordRange(firstIndex, lastIndex)) return "nothing-selected";
     if (!this.sound) return "transcript-not-done";
-    const stretch = wordCutEdges({ words: this.words, states: this.wordStates(), levels: this.sound.levels, quiet: this.quietOf(this.sound), spacing: this.spacing,
+    const stretch = wordCutEdges({ words: this.heardWords, states: this.wordStates(), levels: this.sound.levels, quiet: this.quietOf(this.sound), spacing: this.spacing,
       duration: this.duration }, firstIndex, lastIndex);
     // Zero-length words between words that touch them: no time to cut.
     if (stretch.end <= stretch.start) return "no-time-to-cut";
-    if (this.isCovered(stretch)) return null; // cut already: not a step to undo
     const after = mergedStretches([...this.cuts, stretch]);
     // Token times can overlap, so a word inside another leaves only a sliver beside it: a cut no selected word would read
     // as, which would hide a jump in the video (gate 3's fresh review, 2026-12-03).
-    const states = wordStatesOf(this.heardWords, after, this.fillerCutsByWord(this.heardFillers));
+    const states = wordStatesOf(this.heardWords, after, this.fillerCutsByWord);
     if (!states.slice(firstIndex, lastIndex + 1).includes("cut")) return "no-time-to-cut";
+    if (this.isCovered(stretch)) return null; // cut already: not a step to undo
     if (secondsOf(this.duration) - secondsSaved(after) < SHORTEST_LEFT_SECONDS) return "too-little-left";
     // One word cut where cuts of words meet, so Put back and undo treat what reads as one cut as one.
     const joined = new Set<number>();
@@ -243,7 +258,7 @@ export class ClipEditor implements WordEditing {
    * the own cut of an "um" among them that reads as cut by it. */
   private placesCovering(firstIndex: number, lastIndex: number): Set<number> {
     if (!this.isWordRange(firstIndex, lastIndex)) return new Set();
-    const fillerCuts = this.fillerCutsByWord(this.heardFillers);
+    const fillerCuts = this.fillerCutsByWord;
     let start = this.heardWords[firstIndex]!.start;
     let end = this.heardWords[lastIndex]!.end;
     for (let index = firstIndex; index <= lastIndex; index++) {
@@ -287,6 +302,12 @@ export class ClipEditor implements WordEditing {
   setShorts(on: boolean): void {
     this.shorts = on;
     this.changed();
+  }
+
+  /** Whether what's shown follows the speaker's face, so an export waits until it's been looked for: a short's frame, and
+   * the punch-ins of smooth jump cuts. */
+  get followsSpeaker(): boolean {
+    return this.shorts || this.smoothCuts;
   }
 
   /** Smooth jump cuts on or off: a choice, like the caption style, so its punch-ins follow it whatever is undone. */
@@ -484,6 +505,17 @@ function wordStatesOf(words: readonly Word[], cuts: readonly Stretch[], fillerCu
     states.push(inside || (fillerCut !== undefined && isCoveredBy(cuts, fillerCut)) ? "cut" : "kept");
   }
   return states;
+}
+
+/** The words, each with a start of its own, later than the one before. Token times are coarse, so words said close together
+ * can come with one start: each then starts a flick after the last. */
+function withOwnStarts(words: readonly Word[]): Word[] {
+  let last = -Infinity;
+  return words.map((word) => {
+    const start = Math.max(word.start, last + 1) as Flicks;
+    last = start;
+    return start === word.start ? word : { ...word, start, end: Math.max(start, word.end) as Flicks };
+  });
 }
 
 /** `work`, worked out again only when one of its inputs is a different object from last time. */

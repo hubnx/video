@@ -17,8 +17,8 @@ import { findCommand, keyPress, onMac, transcriptCommand, type TranscriptCommand
 import { secondsSaved, type Cut, type Stretch } from "./shared/cuts.ts";
 import { flicksOf, secondsOf, type Flicks } from "./shared/time.ts";
 import type { Word } from "./shared/transcript.ts";
-import { findPhrase, matchFrom, phraseIndex, type Match, type PhraseIndex } from "./transcript-find.ts";
-import { changedIndexes, endsSentence, pausesByWord, sameStretches, sharedWords, startsParagraph, wordStartingAt } from "./transcript-layout.ts";
+import { findPhrase, matchAt, matchFrom, phraseIndex, type Match, type PhraseIndex } from "./transcript-find.ts";
+import { changedIndexes, endsSentence, pausesByWord, sameStretches, sharedWords, startsParagraph } from "./transcript-layout.ts";
 import { clearSelection, countStates, extendToPause, holdingOf, moveTo, pauseSelected, rebase, samePlace, select, selectAll, selectedRange, sentenceStep, shouldToggleMark, singleWord, START, step, withPauseDrawn,
   type CursorLayout, type Direction, type WordCursor, type WordRange } from "./transcript-selection.ts";
 import { words as wordsShown } from "./words.ts";
@@ -124,6 +124,8 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   /** A press on an option, until it's let go: a drag once it reaches another word. `detail` holds the click count so
    * the second click of a double-click on a pill or possible "um" doesn't toggle it back. */
   let press: { option: Option; dragged: boolean; detail: number } | null = null;
+  /** The word the input corrects, as shown when it opened: the caret can be on another by the time it's saved. */
+  let correcting: Word | null = null;
   /** Why the last cut was refused, said in the bar until the selection changes. */
   let refusal: string | null = null;
   // Find's: the words as plain text (built once per transcript), what's typed, its matches and the one shown.
@@ -133,7 +135,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   let current = -1;
   let litMatches: HTMLElement[] = [];
   let currentMatchSpans: HTMLElement[] = [];
-  /** Where the caret was when the find bar opened: typing finds the first match from there. */
+  /** The start of the word the caret was on when the find bar opened: typing finds the first match from there. */
   let findFrom = 0;
 
   const layout: CursorLayout = {
@@ -165,8 +167,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
    * again, the caret and selection carried over by time. */
   const drawWords = (words: readonly Word[]) => {
     const kept = sharedWords(drawnWords, words);
-    // A finished transcript can replace the word under an open input.
-    if (!correction.hidden && kept <= cursor.caret) list.focus({ preventScroll: true });
+    if (!correction.hidden && placeOfCorrected(words) < 0) closeCorrection(); // a finished transcript can replace its word
     // Keep the spans (including the playing word) for corrections that leave paragraph breaks in place.
     const sameTimes = kept < drawnWords.length && sameStretches(drawnWords, words);
     const changed = sameTimes ? changedIndexes(drawnWords, words) : [];
@@ -212,13 +213,9 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
 
   const drawFillers = () => {
     const before = [...fillerAt.keys()];
-    fillerAt = new Map();
+    fillerAt = new Map(marks.fillers.map((filler) => [filler.index, filler]));
     fillerCanPutBack = new Map();
     drawnFillers = marks.fillers;
-    for (const filler of marks.fillers) {
-      const index = wordStartingAt(drawnWords, filler.word.start);
-      if (index >= 0) fillerAt.set(index, filler);
-    }
     for (const index of [...before, ...fillerAt.keys()]) decorateWord(index);
   };
 
@@ -277,6 +274,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
 
   const render = () => {
     const wordsChanged = editing.words !== drawnWords;
+    const shownBefore = drawnWords[matches[current]?.first ?? -1]?.start;
     if (wordsChanged) drawWords(editing.words);
     const pillsChanged = wordsChanged || marks.silences !== drawnSilences;
     if (pillsChanged) drawPills();
@@ -287,7 +285,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     drawStates();
     showCursor();
     showSelection();
-    if (wordsChanged && !findBar.hidden) findMatches("refresh");
+    if (wordsChanged && !findBar.hidden) findMatchesAgain(shownBefore);
   };
 
   // The caret and the selection.
@@ -370,9 +368,13 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     if (speak) announceSelection();
   };
 
+  const placeOfCorrected = (words: readonly Word[]) => words.findIndex((word) => word.start === correcting?.start && word.text === correcting.text);
+  const fixWord = () => editing.fixWord(placeOfCorrected(drawnWords), correction.value);
+
   // The input sits over the word, outside the listbox so typing keeps its own keys and focus.
   const correct = () => {
-    correction.value = drawnWords[cursor.caret]!.text;
+    correcting = drawnWords[cursor.caret]!;
+    correction.value = correcting.text;
     correction.setCustomValidity("");
     correction.hidden = false;
     correction.scrollIntoView({ block: "nearest" });
@@ -380,13 +382,25 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     correction.select();
   };
 
-  correction.addEventListener("blur", () => (correction.hidden = true));
+  const closeCorrection = () => {
+    correction.hidden = true;
+    list.focus({ preventScroll: true });
+  };
+
+  // Left for something else in the window, it keeps what was typed, as Enter does. When it's the window that's left, to
+  // look up how a name is spelled, it stays as it is.
+  correction.addEventListener("blur", () => {
+    if (correction.hidden || document.activeElement === correction) return;
+    correction.hidden = true;
+    fixWord(); // one left empty changes nothing
+    render();
+  });
   correction.addEventListener("input", () => correction.setCustomValidity(""));
   correction.addEventListener("keydown", (event) => {
     if (event.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
     event.preventDefault();
     if (event.key === "Enter") {
-      const refused = editing.fixWord(cursor.caret, correction.value);
+      const refused = fixWord();
       if (refused) {
         correction.setCustomValidity(shown.fixRefusals[refused]);
         correction.reportValidity();
@@ -394,7 +408,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
       }
       render();
     }
-    list.focus({ preventScroll: true });
+    closeCorrection();
   });
 
   // Cutting and putting back, each said to a screen reader.
@@ -612,27 +626,34 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     for (const span of litMatches) span.classList.add("found");
   };
 
-  /** The match `current` outlined and in view, with its count; selected when asked. */
-  const showMatch = ({ selecting }: { selecting: boolean }) => {
+  /** The match `current` outlined, with its count; and in view, or selected too, when asked. */
+  const showMatch = (how: "outlined" | "in view" | "selected") => {
     for (const span of currentMatchSpans) span.classList.remove("found-current");
     const match = matches[current];
     findCount.textContent = !query ? "" : match ? shown.find.count(current + 1, matches.length) : shown.find.none;
     currentMatchSpans = match ? spans.slice(match.first, match.last + 1) : [];
     for (const span of currentMatchSpans) span.classList.add("found-current");
-    if (match && selecting) setCursor(select(match.first, match.last), { scroll: true });
-    else currentMatchSpans[0]?.scrollIntoView({ block: "nearest" });
+    if (match && how === "selected") setCursor(select(match.first, match.last), { scroll: true });
+    else if (how === "in view") currentMatchSpans[0]?.scrollIntoView({ block: "nearest" });
   };
 
   const matchSelected = (match: Match | undefined, range: WordRange | null) =>
     match !== undefined && range?.first === match.first && range.last === match.last;
 
-  /** Typing starts at the opening caret. When the words change, stay on the same word or follow the next match,
-   * carrying the selection only if the current match was selected. */
-  const findMatches = (reason: "typing" | "refresh") => {
-    const previous = reason === "refresh" ? matches[current] : undefined;
+  /** The matches of what's typed, showing the first from the opening caret on. */
+  const findMatches = () => {
     search();
-    current = matchFrom(matches, previous?.first ?? findFrom, "forward");
-    showMatch({ selecting: matchSelected(previous, selectedRange(cursor)) });
+    current = matchAt(matches, drawnWords, findFrom);
+    showMatch("in view");
+  };
+
+  /** The same once the words have changed, on the match whose first word was said at `shown`, or on the next one if that's
+   * gone. It only counts and outlines: the selection and the view stay where they are, since the words change while the
+   * person reads elsewhere, and as they press the button meant for the words they've selected. */
+  const findMatchesAgain = (shown = findFrom) => {
+    search();
+    current = matchAt(matches, drawnWords, shown);
+    showMatch("outlined");
   };
 
   /** The next or previous match, selected. In the find bar, the first Enter selects the match typing found
@@ -642,15 +663,15 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     if (!phrases) search();
     const range = selectedRange(cursor);
     const shownMatch = matches[current];
-    if (direction === "forward" && shownMatch && !matchSelected(shownMatch, range) && selectShown) return showMatch({ selecting: true });
+    if (direction === "forward" && shownMatch && !matchSelected(shownMatch, range) && selectShown) return showMatch("selected");
     const from = direction === "forward" ? (range ? range.last + 1 : cursor.caret) : (range ? range.first : cursor.caret);
     current = matchFrom(matches, from, direction);
-    showMatch({ selecting: true });
+    showMatch("selected");
   };
 
   findInput.addEventListener("input", () => {
     query = findInput.value;
-    findMatches("typing");
+    findMatches();
   });
   findInput.addEventListener("keydown", (event) => {
     const command = findCommand(keyPress(event), mac);
@@ -663,11 +684,11 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   });
 
   function openFind(): void {
-    if (findBar.hidden) findFrom = cursor.caret;
+    if (findBar.hidden) findFrom = drawnWords[cursor.caret]?.start ?? 0;
     findBar.hidden = false;
     findInput.focus();
     findInput.select();
-    if (query) findMatches("typing");
+    if (query) findMatches();
   }
 
   function closeFind(): void {
