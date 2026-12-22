@@ -121,7 +121,7 @@ try {
 
     // Picture against sound while playing.
     await seekAndWaitForFrame(page, 4);
-    await page.getByRole("button", { name: words.preview.play }).click();
+    await page.getByRole("button", { name: words.preview.play, exact: true }).click();
     const offsets = await page.evaluate(({ rate }) => new Promise<number[]>((resolve) => {
       const canvas = document.querySelector<HTMLCanvasElement>(".preview-canvas")!;
       const found: number[] = [];
@@ -140,7 +140,8 @@ try {
     console.log(`playing: ${offsets.length} refreshes, the drawn frame at most ${worst} frame(s) from the sound's`);
     if (!offsets.length) failures.push("playing showed no frames");
     if (worst > 1) failures.push(`the picture drifted ${worst} frames from the sound`);
-    await page.getByRole("button", { name: words.preview.pause }).click();
+    // Its whole name: "Clean up: 2 pauses", there once the silences are found, holds "pause" too.
+    await page.getByRole("button", { name: words.preview.pause, exact: true }).click();
   });
 
   // A phone held upright: stored landscape, shown upright.
