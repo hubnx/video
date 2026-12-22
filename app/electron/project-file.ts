@@ -9,6 +9,7 @@ import { mkdir, open, readFile, rename } from "node:fs/promises";
 import path from "node:path";
 import { migrate, type Project } from "../src/shared/project.ts";
 import { errorName, logError } from "./app-log.ts";
+import { patiently } from "./put-file.ts";
 
 export async function saveProject(file: string, project: Project): Promise<void> {
   // A clip with no jobs (a screen recording with no sound, decoded as it is) has no folder yet.
@@ -27,15 +28,18 @@ export async function saveProject(file: string, project: Project): Promise<void>
   await rename(writing, file);
 }
 
-/** The project in `file`, brought up to date; the previous save if the file is unreadable; null when neither exists. */
+/** The project in `file`, brought up to date; the previous save if the file is damaged; null when neither exists. One the
+ * system won't read now, as while another program holds it, is waited for and then refused. */
 export async function openProject(file: string): Promise<Project | null> {
   for (const candidate of [file, `${file}.previous`]) {
     try {
-      return migrate(JSON.parse(await readFile(candidate, "utf8")));
+      return migrate(JSON.parse(await patiently(() => readFile(candidate, "utf8"))));
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-      // A newer release's project must not be overwritten by this one: refuse it loudly, never fall back.
-      if (error instanceof Error && error.message === "PROJECT_FROM_A_NEWER_RELEASE") throw error;
+      const { code } = error as NodeJS.ErrnoException;
+      if (code === "ENOENT") continue;
+      // A newer release's project must not be overwritten by this one, nor a good one that can't be read now by the save
+      // before it: refuse it loudly, never fall back. A disk that can no longer read it (EIO) has damaged it.
+      if ((code && code !== "EIO") || (error instanceof Error && error.message === "PROJECT_FROM_A_NEWER_RELEASE")) throw error;
       logError("project_unreadable", candidate === file ? "file" : "previous", errorName(error));
     }
   }
@@ -74,7 +78,7 @@ export class Autosave {
     const project = this.pending;
     if (!project) return;
     try {
-      await saveProject(this.file, project);
+      await patiently(() => saveProject(this.file, project));
     } catch (error) {
       logError("project_unsaved", errorName(error));
       throw error;

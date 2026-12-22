@@ -261,6 +261,20 @@ describe("correcting words in the transcript", () => {
     expect(selected()).toEqual([2]);
   });
 
+  it("looks for the next words typed from where it got to, once ⌘F is pressed again in its field", () => {
+    const { view, words, findInput } = mountView(editorOf(wordsOf("go", "now", "go", "now"), 5));
+    const find = (text: string, presses: number) => {
+      findInput.value = text;
+      dispatch(findInput, "input");
+      for (let press = 0; press < presses; press++) dispatch(findInput, "keydown", { key: "Enter" });
+      return words().findIndex((span) => span.getAttribute("aria-selected") === "true");
+    };
+    view.openFind();
+    expect(find("go", 2)).toBe(2);
+    dispatch(findInput, "keydown", { key: "f", ctrlKey: true });
+    expect(find("now", 1)).toBe(3);
+  });
+
   it("goes on from the match that's selected, though the words have changed since Find was closed", () => {
     const editor = editorOf(wordsOf("no", "go", "go", "go"), 6);
     const { view, words, findInput, list } = mountView(editor);

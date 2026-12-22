@@ -722,7 +722,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     event.preventDefault();
     event.stopPropagation();
     if (command.kind === "match") goToMatch(command.direction);
-    else if (command.kind === "select-text") findInput.select();
+    else if (command.kind === "select-text") openFind();
     else closeFind();
   });
 
