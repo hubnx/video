@@ -280,6 +280,7 @@ try {
     await page.locator(".clip-status").waitFor({ state: "hidden", timeout: 10 * 60_000 });
     // Cancelled partway: it says so, and nothing is left at the destination or beside it.
     const stopped = path.join(folder, "talk-stopped.mp4");
+    const before = readdirSync(folder);
     const dialog = await openExportTo(app, page, talkCopy, stopped);
     await dialog.getByRole("button", { name: words.export.start, exact: true }).click();
     await dialog.locator(".dialog-status").filter({ hasText: /left/ }).waitFor({ timeout: 5 * 60_000 });
@@ -289,7 +290,7 @@ try {
     expect(await dialog.evaluate((element: HTMLDialogElement) => element.open), "Esc mid-export leaves the dialog and its run in place");
     await dialog.getByRole("button", { name: words.export.cancel }).click();
     await dialog.locator(".dialog-status").filter({ hasText: /Stopped/ }).waitFor({ timeout: 60_000 });
-    const left = readdirSync(folder).filter((name) => name.startsWith("talk-stopped"));
+    const left = readdirSync(folder).filter((name) => !before.includes(name));
     expect(left.length === 0, `a cancelled export leaves nothing behind (${left.join(", ") || "nothing"})`);
     await dialog.getByRole("button", { name: words.export.cancel }).click();
     timings.talk = await exportTo(app, page, talkCopy, null, "burnedIn", path.join(local, "screens", "7-export-running-laptop-light.png"));

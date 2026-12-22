@@ -2,7 +2,7 @@
  * The app's main process: one window, and the programs behind it.
  */
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, shell, type SaveDialogOptions } from "electron";
-import { accessSync, constants, existsSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { APP_NAME, CHANNELS, draftRefusal, releaseNotesUrl, WEBSITE_PAGES, type AboutFacts, type ExportDestination, type Exported, type ExportSound, type FeedbackDraft, type MenuCommand, type OpenResult, type WebsitePage } from "../src/shared/app-api.ts";
@@ -22,7 +22,7 @@ import { JobRunner, writingPath } from "./jobs.ts";
 import { downloadModels, DPDFNET, modelsReady, PARAKEET_V3, SILERO_VAD } from "./models.ts";
 import { cleanVoice, transcribe } from "./speech/speech.ts";
 import { mediaResponse } from "./media-response.ts";
-import { captionsFileOf, destinationFromChoice, suggestedDestination, type Disk } from "./export-destination.ts";
+import { captionsFileOf, destinationFromChoice, disk, suggestedDestination } from "./export-destination.ts";
 import { agreedAt, Exports, type Agreed } from "./exports.ts";
 import { afterCheckIn, checkInReady, checkInState, withExport } from "./check-in.ts";
 import { checkInBody, feedbackUrl, logEnd, reportBody, reportDetails, sendCheckIn, sendReport, systemLine, type FeedbackSystem } from "./feedback.ts";
@@ -277,17 +277,6 @@ async function start(): Promise<void> {
   // Each is kept with what the person agreed to replace there, if anything.
   const exports = new Exports(paths.ffmpeg);
   const destinations = new Map<string, Agreed | null>();
-  const disk: Disk = {
-    exists: existsSync,
-    writable: (folder) => {
-      try {
-        accessSync(folder, constants.W_OK);
-        return true;
-      } catch {
-        return false;
-      }
-    },
-  };
   const destinationOf = (file: string, agreed: Agreed | null = null): ExportDestination => {
     destinations.set(file, agreed);
     return { path: file, folderName: path.basename(path.dirname(file)), fileName: path.basename(file),
@@ -306,7 +295,7 @@ async function start(): Promise<void> {
     const opened = Date.now();
     const choice = await (window ? dialog.showSaveDialog(window, options) : dialog.showSaveDialog(options));
     if (choice.canceled || !choice.filePath) return null;
-    const file = destinationFromChoice(choice.filePath, clips.original(clipId), disk, process.platform);
+    const file = destinationFromChoice(choice.filePath, clips.original(clipId), disk);
     return destinationOf(file, file === choice.filePath ? await agreedAt(file, opened) : null); // the dialog asked only about the name it gave
   });
   ipcMain.handle(CHANNELS.beginExport, (_event, destination: unknown) => {

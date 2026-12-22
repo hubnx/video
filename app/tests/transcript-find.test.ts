@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { findPhrase, matchAt, matchFrom, phraseIndex } from "../src/transcript-find.ts";
+import { flicksOf } from "../src/shared/time.ts";
 import { wordsOf } from "./fake-word-editing.ts";
 
 const talk = wordsOf("So,", "we're", "going", "to", "—", "Going", "TO", "start.", "Going", "to", "go.");
@@ -52,6 +53,17 @@ describe("next and previous", () => {
     expect(finished[found[matchAt(found, finished, start)]!.first]).toBe(talk[5]);
     const corrected = talk.map((word, at) => (at === 5 ? { ...word, text: "Gone" } : word));
     expect(matchAt(findPhrase(phraseIndex(corrected), "going to"), corrected, start)).toBe(1); // the one at word 8
+    // The word itself gone, the nearest left being a match before it: on to the next, never back.
+    const [go, , stop] = wordsOf("go", "go", "stop", "go");
+    const last = wordsOf("go", "go", "stop", "go")[3]!;
+    expect(matchAt(findPhrase(phraseIndex([go!, stop!, last]), "go"), [go!, stop!, last], wordsOf("go", "go")[1]!.start)).toBe(1);
+  });
+
+  it("knows a match again when the finished transcript has it a little earlier or later", () => {
+    for (const shift of [-0.1, 0.1]) {
+      const moved = talk.map((word) => ({ ...word, start: (word.start + flicksOf(1) * shift) as typeof word.start, end: (word.end + flicksOf(1) * shift) as typeof word.end }));
+      expect(matchAt(findPhrase(phraseIndex(moved), "going to"), moved, talk[5]!.start)).toBe(1);
+    }
   });
 
   it("has nowhere to go with no match", () => {

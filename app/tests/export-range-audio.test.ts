@@ -1,10 +1,10 @@
 /** Export choices: in–out range slicing, sound-only AAC and WAV settings, FFmpeg arguments, and destinations
  * (src/export/presets.ts, src/export/export-video.ts, electron/export-sound.ts, electron/export-destination.ts). */
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { expect, it, vi } from "vitest";
-import { destinationFromChoice, freeName, suggestedDestination, type Disk } from "../electron/export-destination.ts";
+import { destinationFromChoice, disk as realDisk, freeName, suggestedDestination, type Disk } from "../electron/export-destination.ts";
 import { audioOnlyArguments, muxArguments, soundFilter } from "../electron/export-sound.ts";
 import { exportPicture, pictureSegments } from "../src/export/export-video.ts";
 import {
@@ -270,6 +270,7 @@ it("chooses and protects .m4a and .wav export destinations without overwriting t
   const disk = (existing: string[], readOnly: string[] = []): Disk => ({
     exists: (file) => existing.includes(file),
     writable: (folder) => !readOnly.includes(folder),
+    same: (one, other) => one === other,
   });
   const clips = path.join("/", "Users", "a", "Desktop");
   const movies = path.join("/", "Users", "a", "Movies");
@@ -282,21 +283,20 @@ it("chooses and protects .m4a and .wav export destinations without overwriting t
   expect(freeName(path.join(clips, "talk edited.wav"), disk([path.join(clips, "talk edited.wav")])))
     .toBe(path.join(clips, "talk edited 2.wav"));
 
-  expect(destinationFromChoice(path.join(movies, "soundtrack"), original, disk([]), "darwin", ".m4a"))
+  expect(destinationFromChoice(path.join(movies, "soundtrack"), original, disk([]), ".m4a"))
     .toBe(path.join(movies, "soundtrack.m4a"));
-  expect(destinationFromChoice(path.join(movies, "soundtrack.wav"), original, disk([]), "linux", ".wav"))
+  expect(destinationFromChoice(path.join(movies, "soundtrack.wav"), original, disk([]), ".wav"))
     .toBe(path.join(movies, "soundtrack.wav"));
 
-  // Never overwrites an original audio file of the same name (case-insensitively on Mac/Windows).
+  // Never overwrites an original audio file.
   const originalWav = path.join(clips, "Voice.WAV");
-  expect(destinationFromChoice(path.join(clips, "voice.wav"), originalWav, disk([originalWav]), "darwin", ".wav"))
-    .toBe(path.join(clips, "Voice edited.wav"));
+  expect(destinationFromChoice(originalWav, originalWav, disk([originalWav]), ".wav")).toBe(path.join(clips, "Voice edited.wav"));
   const originalM4a = path.join(clips, "talk.m4a");
-  expect(destinationFromChoice(path.join(clips, "talk"), originalM4a, disk([originalM4a]), "linux", ".m4a"))
+  expect(destinationFromChoice(path.join(clips, "talk"), originalM4a, disk([originalM4a]), ".m4a"))
     .toBe(path.join(clips, "talk edited.m4a"));
 });
 
-it("never overwrites the original when chosen through a symlinked parent folder", () => {
+it("never overwrites the original, however it's reached: through a linked folder, in other letter case, or by its second name", () => {
   const tempRoot = mkdtempSync(path.join(os.tmpdir(), "hubnx-export-dest-"));
   try {
     const realDir = path.join(tempRoot, "real");
@@ -308,18 +308,23 @@ it("never overwrites the original when chosen through a symlinked parent folder"
     const originalWav = path.join(realDir, "Talk.WAV");
     writeFileSync(originalMp4, "");
     writeFileSync(originalWav, "");
-    const realDisk: Disk = { exists: existsSync, writable: () => true };
+    linkSync(originalMp4, path.join(realDir, "second name.mp4"));
 
     // Choosing the same file through the symlinked folder (with or without extension) must pick a free edited name.
-    expect(destinationFromChoice(path.join(linkDir, "talk.mp4"), originalMp4, realDisk, process.platform))
+    expect(destinationFromChoice(path.join(linkDir, "talk.mp4"), originalMp4, realDisk))
       .toBe(path.join(realDir, "talk edited.mp4"));
-    expect(destinationFromChoice(path.join(linkDir, "talk"), originalMp4, realDisk, process.platform))
+    expect(destinationFromChoice(path.join(linkDir, "talk"), originalMp4, realDisk))
       .toBe(path.join(realDir, "talk edited.mp4"));
-    // Case-insensitive platform check still catches a different-cased pick through the symlinked folder.
-    expect(destinationFromChoice(path.join(linkDir, "talk.wav"), originalWav, realDisk, "darwin", ".wav"))
-      .toBe(path.join(realDir, "Talk edited.wav"));
+    expect(destinationFromChoice(path.join(realDir, "second name.mp4"), originalMp4, realDisk))
+      .toBe(path.join(realDir, "talk edited.mp4"));
+    // Where the disk ignores letter case, on any system, other letters are the same file; where it doesn't, another's.
+    const ignoresCase = existsSync(path.join(realDir, "talk.wav"));
+    expect(destinationFromChoice(path.join(linkDir, "talk.wav"), originalWav, realDisk, ".wav"))
+      .toBe(ignoresCase ? path.join(realDir, "Talk edited.wav") : path.join(linkDir, "talk.wav"));
+    // When it can't be told (here, a file stands where a folder should), it isn't risked.
+    expect(destinationFromChoice(path.join(originalMp4, "x.mp4"), originalMp4, realDisk)).toBe(path.join(realDir, "talk edited.mp4"));
     // A different file name in the symlinked folder is still allowed.
-    expect(destinationFromChoice(path.join(linkDir, "final.mp4"), originalMp4, realDisk, process.platform))
+    expect(destinationFromChoice(path.join(linkDir, "final.mp4"), originalMp4, realDisk))
       .toBe(path.join(linkDir, "final.mp4"));
   } finally {
     rmSync(tempRoot, { recursive: true, force: true });

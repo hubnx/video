@@ -64,9 +64,12 @@ export function matchFrom(matches: readonly Match[], from: number, direction: "b
 }
 
 /** The match whose first word is said at `start`, or the next one when there's none: by its time, since a word's place in
- * the list moves when the finished transcript takes over. */
+ * the list moves when the finished transcript takes over. The nearest word can be an earlier one, over by then, when the
+ * one said there is gone. */
 export function matchAt(matches: readonly Match[], words: readonly Word[], start: number): number {
-  return matchFrom(matches, nearestWord(words, start), "forward");
+  const nearest = nearestWord(words, start);
+  const word = words[nearest];
+  return matchFrom(matches, word && word.start < start && word.end <= start ? nearest + 1 : nearest, "forward");
 }
 
 /** The word a character of the text belongs to. */

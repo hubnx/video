@@ -67,12 +67,6 @@ interface Pill {
   selected: boolean;
 }
 
-/** Find's match on show, by its time: its place in the list moves when the finished transcript takes over. */
-interface MatchShown {
-  start: Flicks;
-  selected: boolean;
-}
-
 type Option = { kind: "word"; index: number } | { kind: "pause"; pill: Pill };
 type Mark = { kind: "pause"; pill: Pill } | { kind: "um"; index: number; filler: FillerCut };
 
@@ -280,7 +274,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
 
   const render = () => {
     const wordsChanged = editing.words !== drawnWords;
-    const shownBefore = wordsChanged && !findBar.hidden ? matchShown() : null;
+    const shownBefore = drawnWords[matches[current]?.first ?? -1]?.start;
     if (wordsChanged) drawWords(editing.words);
     const pillsChanged = wordsChanged || marks.silences !== drawnSilences;
     if (pillsChanged) drawPills();
@@ -291,7 +285,7 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     drawStates();
     showCursor();
     showSelection();
-    if (wordsChanged && !findBar.hidden) findMatches(shownBefore);
+    if (wordsChanged && !findBar.hidden) findMatchesAgain(shownBefore);
   };
 
   // The caret and the selection.
@@ -632,32 +626,34 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     for (const span of litMatches) span.classList.add("found");
   };
 
-  /** The match `current` outlined and in view, with its count; selected when asked. */
-  const showMatch = ({ selecting }: { selecting: boolean }) => {
+  /** The match `current` outlined, with its count; and in view, or selected too, when asked. */
+  const showMatch = (how: "outlined" | "in view" | "selected") => {
     for (const span of currentMatchSpans) span.classList.remove("found-current");
     const match = matches[current];
     findCount.textContent = !query ? "" : match ? shown.find.count(current + 1, matches.length) : shown.find.none;
     currentMatchSpans = match ? spans.slice(match.first, match.last + 1) : [];
     for (const span of currentMatchSpans) span.classList.add("found-current");
-    if (match && selecting) setCursor(select(match.first, match.last), { scroll: true });
-    else currentMatchSpans[0]?.scrollIntoView({ block: "nearest" });
+    if (match && how === "selected") setCursor(select(match.first, match.last), { scroll: true });
+    else if (how === "in view") currentMatchSpans[0]?.scrollIntoView({ block: "nearest" });
   };
 
   const matchSelected = (match: Match | undefined, range: WordRange | null) =>
     match !== undefined && range?.first === match.first && range.last === match.last;
 
-  /** The match shown, to find it again once the words are redrawn: its first word's start, and whether it's selected. */
-  const matchShown = (): MatchShown | null => {
-    const match = matches[current];
-    return match ? { start: drawnWords[match.first]!.start, selected: matchSelected(match, selectedRange(cursor)) } : null;
+  /** The matches of what's typed, showing the first from the opening caret on. */
+  const findMatches = () => {
+    search();
+    current = matchAt(matches, drawnWords, findFrom);
+    showMatch("in view");
   };
 
-  /** The matches of what's typed, showing the first from the opening caret on. When the words have changed, it stays on
-   * the match that was `shown`, or goes to the next one if that's gone, selected if that one was. */
-  const findMatches = (shown: MatchShown | null = null) => {
+  /** The same once the words have changed, on the match whose first word was said at `shown`, or on the next one if that's
+   * gone. It only counts and outlines: the selection and the view stay where they are, since the words change while the
+   * person reads elsewhere, and as they press the button meant for the words they've selected. */
+  const findMatchesAgain = (shown = findFrom) => {
     search();
-    current = matchAt(matches, drawnWords, shown?.start ?? findFrom);
-    showMatch({ selecting: shown?.selected ?? false });
+    current = matchAt(matches, drawnWords, shown);
+    showMatch("outlined");
   };
 
   /** The next or previous match, selected. In the find bar, the first Enter selects the match typing found
@@ -667,10 +663,10 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     if (!phrases) search();
     const range = selectedRange(cursor);
     const shownMatch = matches[current];
-    if (direction === "forward" && shownMatch && !matchSelected(shownMatch, range) && selectShown) return showMatch({ selecting: true });
+    if (direction === "forward" && shownMatch && !matchSelected(shownMatch, range) && selectShown) return showMatch("selected");
     const from = direction === "forward" ? (range ? range.last + 1 : cursor.caret) : (range ? range.first : cursor.caret);
     current = matchFrom(matches, from, direction);
-    showMatch({ selecting: true });
+    showMatch("selected");
   };
 
   findInput.addEventListener("input", () => {

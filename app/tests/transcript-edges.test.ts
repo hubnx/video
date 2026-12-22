@@ -311,16 +311,14 @@ describe("correcting words in the transcript", () => {
     expect(words().flatMap((each, index) => (each.classList.contains("filler") ? [index] : []))).toEqual([UM]);
   });
 
-  it("keeps the second Find match selected through corrections and new words until it stops matching", () => {
+  it("stays on Find's match through corrections and new words, by its time, and goes on to the next when it stops matching, never moving the selection", () => {
     const editor = new ClipEditor("c", flicksOf(5), null);
     editor.setHeard(wordsOf("go", "now", "go"), null);
     const { view, words, findInput } = mountView(editor);
     editor.onChange(view.render);
-    const checkMatch = (index: number) => {
-      for (const [at, span] of words().entries()) {
-        expect(span.classList.contains("found-current")).toBe(at === index);
-        expect(span.getAttribute("aria-selected")).toBe(String(at === index));
-      }
+    const checkMatch = (index: number, selected = index) => {
+      expect(words().flatMap((span, at) => (span.classList.contains("found-current") ? [at] : []))).toEqual([index]);
+      expect(words().flatMap((span, at) => (span.getAttribute("aria-selected") === "true" ? [at] : []))).toEqual([selected]);
     };
     view.openFind();
     findInput.value = "go";
@@ -335,8 +333,29 @@ describe("correcting words in the transcript", () => {
     checkMatch(2);
     editor.fixWord(1, "going"); // An earlier match changes the count, but the same word stays current.
     checkMatch(2);
-    editor.fixWord(2, "stop");
-    checkMatch(4);
+    editor.setHeard([word("go", 0, 0), ...wordsOf("go", "now", "go", "again", "go")], null); // and here its place in the list too
+    checkMatch(3);
+    editor.fixWord(3, "stop");
+    checkMatch(5, 3);
+    dispatch(findInput, "keydown", { key: "Enter" });
+    checkMatch(5);
+  });
+
+  it("cuts the word that was corrected when Cut is pressed while it's being typed, though Find has gone on to its next match", () => {
+    const editor = editorOf(wordsOf("go", "now", "go"), 5);
+    const { view, bar, correction, findInput } = mountView(editor);
+    editor.onChange(view.render);
+    const press = (name: string) => findElements(bar, (each) => each.textContent === name)[0]!.onclick!();
+    view.openFind();
+    findInput.value = "go";
+    dispatch(findInput, "input");
+    dispatch(findInput, "keydown", { key: "Enter" }); // selects the first
+    press(wordsShown.transcript.correct);
+    correction.value = "so";
+    dispatch(correction, "blur"); // as the press on Cut takes the focus
+    press(wordsShown.transcript.cutWords);
+    expect(editor.words.map((each) => each.text)).toEqual(["so", "now", "go"]);
+    expect(editor.wordStates()).toEqual(["cut", "kept", "kept"]);
   });
 });
 

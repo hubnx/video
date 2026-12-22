@@ -62,14 +62,23 @@ export function exportView(clip: Clip, editor: ClipEditor,
   };
   // Where it saves, said before it saves, with the way to change it (gate 7).
   let destination: ExportDestination | null = null;
+  /** While the save dialog is open, and until what it answered is shown: Export goes to no place that isn't on screen. */
+  let choosing = false;
   const placeName = element("span", { className: "export-place-name" });
   const change = element("button", { type: "button", className: "quiet", textContent: words.export.change, onclick: async () => {
-    if (!destination) return;
-    const picked = await window.video.changeExportDestination(clip.id, destination.path);
-    if (picked) showDestination(picked);
+    if (!destination || choosing) return;
+    choosing = true;
+    updateStart();
+    try {
+      const picked = await window.video.changeExportDestination(clip.id, destination.path);
+      if (picked) showDestination(picked);
+    } finally {
+      choosing = false;
+      updateStart();
+    }
   } });
   const updateStart = () => {
-    start.disabled = !destination || codecs.probing;
+    start.disabled = !destination || choosing || codecs.probing;
   };
   const showDestination = (shown: ExportDestination | null) => {
     destination = shown;
@@ -163,7 +172,7 @@ export function exportView(clip: Clip, editor: ClipEditor,
   start.addEventListener("click", () => void run());
 
   const run = async () => {
-    if (!destination || running || codecs.probing) return;
+    if (!destination || choosing || running || codecs.probing) return;
     const target = destination;
     const controller = new AbortController();
     running = controller;

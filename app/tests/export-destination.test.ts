@@ -6,6 +6,7 @@ import { captionsFileOf, destinationFromChoice, numbered, suggestedDestination, 
 const disk = (existing: string[], readOnly: string[] = []): Disk => ({
   exists: (file) => existing.includes(file),
   writable: (folder) => !readOnly.includes(folder),
+  same: (one, other) => one === other,
 });
 const clips = path.join("/", "Users", "a", "Desktop");
 const movies = path.join("/", "Users", "a", "Movies");
@@ -26,15 +27,15 @@ it("goes to Movies when the original's folder can't be written", () => {
 });
 
 it("takes the person's pick, adding .mp4, but never the original itself", () => {
-  expect(destinationFromChoice(path.join(movies, "final"), original, disk([]), "darwin")).toBe(path.join(movies, "final.mp4"));
+  expect(destinationFromChoice(path.join(movies, "final"), original, disk([]))).toBe(path.join(movies, "final.mp4"));
   const final = disk([path.join(movies, "final.mp4")]);
-  expect(destinationFromChoice(path.join(movies, "final.mp4"), original, final, "linux")).toBe(path.join(movies, "final.mp4")); // the dialog asked
-  expect(destinationFromChoice(path.join(movies, "final"), original, final, "linux")).toBe(path.join(movies, "final 2.mp4")); // it asked about "final"
+  expect(destinationFromChoice(path.join(movies, "final.mp4"), original, final)).toBe(path.join(movies, "final.mp4")); // the dialog asked
+  expect(destinationFromChoice(path.join(movies, "final"), original, final)).toBe(path.join(movies, "final 2.mp4")); // it asked about "final"
   const captioned = disk(["final.mp4", "final 2.srt"].map((name) => path.join(movies, name)));
-  expect(destinationFromChoice(path.join(movies, "final"), original, captioned, "linux")).toBe(path.join(movies, "final 3.mp4"));
+  expect(destinationFromChoice(path.join(movies, "final"), original, captioned)).toBe(path.join(movies, "final 3.mp4"));
   const mp4 = path.join(clips, "Talk.MP4");
-  expect(destinationFromChoice(path.join(clips, "talk.mp4"), mp4, disk([mp4]), "darwin")).toBe(path.join(clips, "Talk edited.mp4"));
-  expect(destinationFromChoice(path.join(clips, "talk.mp4"), mp4, disk([mp4]), "linux")).toBe(path.join(clips, "talk.mp4"));
+  expect(destinationFromChoice(mp4, mp4, disk([mp4]))).toBe(path.join(clips, "Talk edited.mp4"));
+  expect(destinationFromChoice(path.join(clips, "talk.mp4"), mp4, disk([mp4]))).toBe(path.join(clips, "talk.mp4")); // another file, where case counts
 });
 
 it("puts the captions file beside the video", () => {

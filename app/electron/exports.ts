@@ -6,7 +6,7 @@
  * (put-file.ts): a cancelled or failed export leaves nothing behind.
  */
 import { spawn } from "node:child_process";
-import { lstat, mkdtemp, open, rm, writeFile, type FileHandle } from "node:fs/promises";
+import { mkdtemp, open, readdir, rm, writeFile, type FileHandle } from "node:fs/promises";
 import path from "node:path";
 import readline from "node:readline";
 import { APP_NAME } from "../src/shared/app-api.ts";
@@ -63,6 +63,7 @@ const FFMPEG_TROUBLES = ["Error opening input", "Error opening output", "Error w
 export class Exports {
   private readonly sessions = new Map<number, Session>();
   private next = 1;
+  private quitting = false;
   private readonly ffmpeg: string;
 
   constructor(ffmpeg: string) {
@@ -72,6 +73,7 @@ export class Exports {
   /** Starts an export to `destination`, chosen by the person; returns its number. Only what they `agreed` to replace is
    * replaced: any other file found there at the end is kept, and the export takes the next free name. */
   begin(destination: string, agreed: Agreed | null): Promise<number> {
+    if (this.quitting) return Promise.reject(new Error("EXPORT_CANCELLED"));
     const id = this.next++;
     // Under way before its folder is made: quitting at that moment waits for the folder, and removes it.
     const session: Session = { destination, agreed, made: makeFolder(destination), cancelled: false, child: null, ending: null };
@@ -169,8 +171,9 @@ export class Exports {
     return this.sessions.size > 0;
   }
 
-  /** Stops every export and waits until each has removed its folder: the app is quitting. */
+  /** Stops every export and waits until each has removed its folder: the app is quitting, so none starts from here on. */
   async cancelAll(): Promise<void> {
+    this.quitting = true;
     await Promise.all([...this.sessions.keys()].map((id) => this.cancel(id)));
   }
 
@@ -209,11 +212,11 @@ async function saveCaptions(captions: string, video: string, agreed: FileSeen | 
 
 /** Removes an export's own folder with all that's in it, waiting out a brief lock on a file. One that can't be removed is
  * only logged: the export itself is done, or has failed for its own reason. A folder still holding a file of the person's
- * that couldn't be put back is left, so the file is there to find. */
+ * that couldn't be put back is left, so the file is there to find, and so is one that can't be looked into. */
 async function removeFolder(folder: string): Promise<void> {
-  const holding = await Promise.all([ASIDE_VIDEO, ASIDE_CAPTIONS].map((name) => lstat(path.join(folder, name)).then(() => true, () => false)));
-  if (holding.includes(true)) {
-    logError("export_folder_left", "it holds a file that couldn't be put back");
+  const holds = await readdir(folder).catch(() => null);
+  if (!holds || holds.includes(ASIDE_VIDEO) || holds.includes(ASIDE_CAPTIONS)) {
+    logError("export_folder_left", holds ? "it still holds a file that was to be replaced" : "it can't be looked into");
     return;
   }
   await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch((error: unknown) => logError("export_folder_left", errorName(error)));
