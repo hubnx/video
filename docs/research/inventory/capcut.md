@@ -1,7 +1,7 @@
 # CapCut desktop (Mac and Windows): every control against ours
 
 Research for hubnx Video's first user (someone who talks to a camera: YouTubers, tutorial and course makers, podcasters
-who film; `docs/product.md`), read 2026-12-10. It builds on [easy-editors.md](../easy-editors.md) (CapCut's prices and
+who film; `docs/plan.md` › *Who it's for*), read 2026-12-10. It builds on [easy-editors.md](../easy-editors.md) (CapCut's prices and
 complaint counts) and [ai-editors.md](../ai-editors.md), and doesn't repeat them; [edit-by-transcript.md](edit-by-transcript.md)
 holds CapCut's transcript-editing rows beside the other six rivals (C1 and C2 mean the same pages there).
 Source keys (C1, T1 …) are in §7. **(3p)**: seen only in a third-party guide. **(search)**: seen only in a search
@@ -282,7 +282,7 @@ desktop (Menu › Layout) and a right-click item (*Transcript-based editing*) on
 | Deleting words cuts the picture and sound together; a play-back jumps over the cut | same; "Cut N words, X seconds" announced; the cut snaps to the quietest point; 10 ms fades; Undo in view | better: snap, fade, announce | unseen | C1 |
 | **Show or hide deleted text** (a toggle; its label is unseen) | cut words stay in place, struck through; no switch to hide them | same; missing: a hide switch, not planned | unseen | C1 |
 | Put a deleted word back | click struck words or **Put back** (Enter, ⇧⌘⌫) | better: one click, per word | unseen | (ours) |
-| **Remove filler words** dropdown, left of the "…" menu | dotted "possible um" words; one click each; "N possible ums: click one in the transcript to cut it" | missing: a one-click list, not planned until fillers measure 80% (`product.md`) | unseen | C2 |
+| **Remove filler words** dropdown, left of the "…" menu | dotted "possible um" words; one click each; "N possible ums: click one in the transcript to cut it" | missing: a one-click list, not planned until fillers measure 80% (`plan.md` › Risks) | unseen | C2 |
 | Filler list window: tabs **All**, **Pause**, **Repeat**, **Filler words**; **Select all**; one row per item (strikethrough text, *Pause 3s* / *Repeat* / *Filler words* pills) | **Clean up** panel: "Clean up: N silences" and **Cut**, one shared setting; no list of ums | same for pauses; missing: *Repeat* (stutters), not planned | list: unseen | C7 (`filler-words-lists.png`) |
 | Filler list: **Create compound clip** (checkbox), **Cancel**, **Delete** | **Cut · X shorter**; **Put all the silences back**; **Cut the rest**; Undo | better: every silence shown on the strip first, reversible one by one | **Pro** badge on Delete in the picture | C7 |
 | Pause length shown as seconds ("Pause 3s"); a threshold control is unseen | **Pauses: Tight / Natural / Relaxed** | better: one setting with three plain names | unseen | C7, C2 |
@@ -447,8 +447,7 @@ Cases, each at the step it matters:
 
 ## 4. Users' pains with CapCut (desktop where stated)
 
-Counts and the top complaint groups for the Apple and Microsoft listings are in [easy-editors.md](../easy-editors.md)
-and [product.md](../../product.md); these rows are quotes read 2026-12-10. **Trustpilot** is capcut.com (1.2 TrustScore,
+Counts and the top complaint groups for the Apple and Microsoft listings are in [easy-editors.md](../easy-editors.md); these rows are quotes read 2026-12-10. **Trustpilot** is capcut.com (1.2 TrustScore,
 1,444 reviews, all platforms). **Apple's feed** is the public customer-review feed (500 newest, 2026-11-21 to 12-08;
 37 are for the Mac app v9.x, 463 for the iPhone app v20.x; **phone quotes are marked** and aren't desktop).
 Reddit refuses the search tool and G2 and Capterra refuse the fetcher, so neither is quoted.
@@ -457,7 +456,7 @@ Reddit refuses the search tool and G2 and Capterra refuse the fetcher, so neithe
 |---|---|---|
 | A paywall at the last step | "Holding a creator's finished project hostage at the export stage is a blatant dark pattern" (Trustpilot, 2026-11-22, 1 star). "This you note only at the moment you want to export, meaning hours and hours of work editing are lost." (Trustpilot, 2026-11-11). "Every time my video looks good with effects it asks me for pro." (Apple, Mac v9.9.0, 2026-12-01, 1 star) | Nothing is locked: 4K, no watermark, every control free. No Pro badge exists to remove |
 | A UI built to push upgrades | "The whole mess of the UI and UX is designed to confuse and tire users into paying extra for everything." (Trustpilot, 2026-12-03, 1 star). "capcut is complicated unclear tricky opaque." (Trustpilot, 2026-12-06) | One path, plain labels, the clarity check on every screen (`docs/brand.md`) |
-| Features moved to paid, layout moved | "less features, more complicated than ever" (Apple, **iPhone**, 2026-12-02). "the dark mode was gone entirely … this new layout is disgusting" (Apple, **iPhone**, 2026-11-21). CapCut's own help: "some tools, buttons, or menus have been moved, redesigned, or reorganized" (C11, 2026-01-07) | No subscription and no feature goes paid later (G14, `product.md`). The overhaul keeps one layout; light and dark both ship |
+| Features moved to paid, layout moved | "less features, more complicated than ever" (Apple, **iPhone**, 2026-12-02). "the dark mode was gone entirely … this new layout is disgusting" (Apple, **iPhone**, 2026-11-21). CapCut's own help: "some tools, buttons, or menus have been moved, redesigned, or reorganized" (C11, 2026-01-07) | No subscription and no feature goes paid later (G14, `plan.md`). The overhaul keeps one layout; light and dark both ship |
 | Icons and thumbnails | "the track icons are ultra small, tracks cannot be renamed, media thumbnails are huge." (Trustpilot, 2026-07-18, 2 stars). "very terrible UI for almost everything." (Trustpilot, 2026-09-11) | Labelled buttons at a readable size; type and spacing scales (`local/ui-research/capcut.md`); tracks arrive in 1.5 and are named |
 | Things are hard to find | "The audio mixer was hard to find… in a side panel" (techbehindit, 2026-04-12). "I couldn't find any Feedback, Help or Support option." (Trustpilot, 2026-11-27, desktop). "Hides X … tiny X … same color as the screen" (Apple, **iPhone**, 2026-12-07) | **Feedback** and **Settings** are in the top bar on every screen; every control carries its label |
 | Account and subscription tangles | "makes it confusing to understand which account or subscription is connected to which email" (Trustpilot, 2026-08-22). "To cancel the subscription you have to go to desktop only." (Trustpilot, 2026-11-15) | No account, no subscription |
@@ -479,7 +478,7 @@ From our code and plan; none of these appears in any CapCut source read.
 
 | What | Where |
 |---|---|
-| Nothing uploaded, no account, no sign-in, and the window can't reach the web (CSP; every web request refused and logged) | `words.ts › start.privacy`, `CLAUDE.md` › Traps |
+| Nothing uploaded, no account, no sign-in, and the window can't reach the web (CSP; every web request refused and logged) | `words.ts › start.privacy`, `electron/main.ts` |
 | Free 4K, no watermark, nothing locked, no export-time prompt | `plan.md` › The promise |
 | Silences found, shown and proposed on the strip with *Tight / Natural / Relaxed*, checked against AMI's words; a one-press **Put all the silences back** | `check-silences.ts`, `cleanup-panel.ts` |
 | Words selected, cut, put back, found, undone and redone by keyboard alone, each announced to a screen reader; typing never cuts | `key-routing.ts`, `transcript-view.ts`, `check-word-cuts.ts` |
@@ -490,7 +489,7 @@ From our code and plan; none of these appears in any CapCut source read.
 | Every export at YouTube's loudness (−14 LUFS), the sound checked in step with the picture | 1.2.1 |
 | The edit saved about a second after each change, written whole, the last save kept | `project-file.ts` |
 | *See exactly what's sent* in the feedback dialog; a counts-once check-in whose body is shown | `feedback-view.ts`, `check-in.ts` |
-| Open source (AGPL-3.0) | `CLAUDE.md` |
+| Open source (AGPL-3.0) | `LICENSE` |
 
 ## 6. Counted, and what's left
 
@@ -520,7 +519,7 @@ Counted by the verdict's first word. **25 rows carry a second verdict** for anot
 word) 4; 1.7 (background removal) 4; 1.9 (online models) 4; 1.6 (translation) 3; 1.8 (music, transitions) 3; 1.3
 (long video to clips) 1; 1.4 (two people) 1; recording, sized but unscheduled 3; **not planned 104**. Most of the 104
 are picture, effect and project controls (keyframes, masks, colour, filters, stickers, speed, crop, markers, groups) that
-don't serve the first user's four jobs (`docs/product.md`); the ranked list below picks the ones that do.
+don't serve the first user's four jobs (`docs/plan.md`); the ranked list below picks the ones that do.
 
 ### Against CapCut's own reference
 
@@ -629,5 +628,5 @@ Skillademia's shortcut list conflicts with the two others and isn't used.
 |---|---|---|---|
 | **What it adds** | Opens by a link, needs no install, Chrome on Windows or macOS recommended and a stable 5 Mbps or more (C12); cloud storage and Spaces; Seedance and credits (with desktop); right-click a clip › **Transcript-based editing** with a one-click **Remove** card for fillers (C2); a brand kit; templates; export 1080p, 2K, 4K with watermark or bit-rate limits on free (C9) | *Auto Cut*, *Beat Cut*, *Smart Edit* and templates (C12); AI features reach the phone first (T4, 3p); the **Standard** plan, mobile only (C10); transcript word removal on iOS v20.3.0 (R2); iPad has a multi-track timeline (C12) | what CapCut names for the desktop alone: **Menu › Layout › Transcript-based editing** (C2), **EditPilot** (PC only, 2026-09-11; T7, C8), a *Performance* tab with hardware acceleration and proxy (C13, T3), the multi-track timeline's magnet, snapping, linkage and preview axis, and *Auto-Clipping* (desktop and phone, not web; C12). Whether web and phone lack each is unseen |
 | **What it lacks** | *Auto Cut* is "not available on CapCut Web" (C12); a long file depends on a connection (C12) | A phone has no multi-track timeline, which CapCut lists as an iPad advantage (C12); "Inconsistency between the iOS app and Windows desktop versions" (R2, 2026-12-08) | n/a |
-| **For our user** | Our own web version is *not ranked* (`plan.md` › Not ranked until the inventory) | A phone app is G12 (`product.md`), later; a phone review calls CapCut's "less features, more complicated than ever" (2026-12-02) | Where the first user's four jobs live; the contest is here |
+| **For our user** | Our own web version is *not ranked* (`plan.md` › Not ranked until the inventory) | A phone app is G12 (`plan.md`), later; a phone review calls CapCut's "less features, more complicated than ever" (2026-12-02) | Where the first user's four jobs live; the contest is here |
 

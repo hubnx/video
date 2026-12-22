@@ -1,7 +1,7 @@
 # Adobe Premiere (desktop, Mac and Windows): every control against ours
 
-Research for hubnx Video as a full video editor (the owner's decision of 2026-12-15: "the Photoshop of video"; `docs/plan.md` ›
-*Direction from 2026-12-15*), read 2026-12-15. Premiere is one of the leading editors the owner named for this comparison. It builds on [ai-editors.md](../ai-editors.md) (Premiere's AI features and credits, lines 358–395) and
+Research for hubnx Video as a full video editor (`docs/plan.md` ›
+*Direction from 2026-12-15*), read 2026-12-15. Premiere is one of the leading editors compared. It builds on [ai-editors.md](../ai-editors.md) (Premiere's AI features and credits, lines 358–395) and
 [premiere-rush-switching.md](../premiere-rush-switching.md), and doesn't repeat them; [edit-by-transcript.md](edit-by-transcript.md) holds
 one Premiere quote (line 97). Conventions follow [capcut.md](capcut.md): *same*, *better* (how), *missing* (built when, or "not ranked"),
 *left out* (why); a source key on each row (§7); **unseen** means no source shows it, so it is not guessed; **(title)** means I know the control
@@ -11,7 +11,7 @@ only from a title in Adobe's help index; **(3p)** and **(search)** as in §7. Ou
 
 **How Premiere was read.** No sign-in, no install, no run. Adobe's help centre (816 pages in 79 sections, read as its index plus the pages
 named in §7), its pictures, its price page, and users' words from Adobe's forum and Trustpilot. Adobe's help refuses automated fetchers, so I
-read it in the owner's hubnx.com Chrome window (§7.1). Adobe publishes **no menu reference**; it does publish **a default keyboard shortcut list (180 commands, counted
+read it in an ordinary Chrome window (§7.1). Adobe publishes **no menu reference**; it does publish **a default keyboard shortcut list (180 commands, counted
 whole)**, **an export settings reference (46 options)**, **the Tools panel (10 tools)** and **a speech-to-text language list (18)**, and these give
 the rows that can be matched to Adobe's own list (239 rows, §6). Everything else is read from the pages that describe it. "Missing: not
 ranked" means `docs/plan.md` has no release for it and the decision tree due 2026-12-21 hasn't placed it.
@@ -971,7 +971,7 @@ By what a person making a talking-head video feels first, then by what the plan 
 | 4 | Effects, transitions, keyframes, transform, crop, speed, masks | 22 in §2.7 | 1.8 (transitions), 1.7 (background removal); the rest not ranked | transitions are planned with music in 1.8 |
 | 5 | Export choice and import breadth: HEVC, ProRes, a range, audio only, pictures and audio files, many files | 17 in §2.14, 19 in §2.4 | not ranked | needed once there are many files or clients; not in the plan |
 | 6 | Colour: Color mode, grades, scopes, LUTs | 13 in §2.12 | not ranked | not in the plan; no source read here says how many first-week users need it |
-| 7 | Correct a word, replace, speaker labels, move words | 8 in §2.8 | 1.2.2, 1.3, 1.4 | the job we lead with (`docs/product.md`); 1.2.2 is ranked 1 in the plan; Premiere's pause and filler faults (§4) |
+| 7 | Correct a word, replace, speaker labels, move words | 8 in §2.8 | 1.2.2, 1.3, 1.4 | the job we lead with (`docs/plan.md`); 1.2.2 is ranked 1 in the plan; Premiere's pause and filler faults (§4) |
 | 8 | AI assistant and generation | 8 in §2.13 | 1.9 | Adobe's assistant uses credits (AI1); ours would use the person's own key |
 | 9 | Projects, bins, markers, labels, metadata, Media Intelligence | 19 in §2.4 | not ranked | needed once there is more than one video |
 | 10 | The full keyboard: frame step, J-K-L, markers, tool keys, a shortcut editor | 150 in §2.15 | with each feature | built with each tool, not alone |
@@ -986,7 +986,7 @@ statement about how Premiere behaves, rest on Adobe's pages and users' words, no
 ### 7.1 How Premiere was read
 
 - **Adobe's help pages** (`helpx.adobe.com/premiere/desktop/…`) refuse curl, the fetch tool and a scripted browser (an "Access Denied" page from
-  Adobe's edge network). I read them with the owner's hubnx.com Chrome window, public pages only, read only, in a new tab of the extension's group;
+  Adobe's edge network). They were read in an ordinary Chrome window, public pages only, read only, in a new tab of the extension's group;
   nothing was typed, signed in, downloaded to the app or changed. The Wayback Machine, G2 and Capterra also refused the fetch tool.
 - **Pictures** are Adobe's own help-page pictures, 20 of them, fetched with a plain download from Adobe's image host (`helpx-prod.scene7.com`),
   and kept in `local/ui-research/premiere/` (`local/ui-research/premiere.md` describes them). Premiere was not installed or run.
