@@ -49,6 +49,14 @@ describe("cutting words into captions", () => {
     expect(sentence.map((caption) => captionText(caption))).toEqual([["I said yes."], ["That's the first idea."]]);
   });
 
+  it("starts no caption before a pause for such a word, when the word said with it isn't shown", () => {
+    const later = said("That's the first idea.", 9);
+    const yes = { text: "Yes.", start: flicksOf(1), end: flicksOf(1) }; // said with an "um" that's hidden, or a word that's cut
+    for (const shape of [SUBTITLES, SHORTS_CAPTIONS]) {
+      expect(captionLines([yes, ...later], shape).map((caption) => caption.start).slice(0, 2)).toEqual([yes.start, later[0]!.start]);
+    }
+  });
+
   it("never holds more than two lines of 42 characters, nor stays on screen past 7 seconds", () => {
     const fast = said(Array.from({ length: 60 }, (_, index) => `word${index}`).join(" "));
     for (const caption of captionLines(fast)) {

@@ -33,6 +33,10 @@ describe("matching", () => {
     expect(findPhrase(fruit, "an an")).toEqual([{ first: 1, last: 2 }]);
   });
 
+  it("finds each place a phrase stands, though it starts inside the one before", () => {
+    expect(findPhrase(phraseIndex(wordsOf("go", "go", "go", "stop")), "go go")).toEqual([{ first: 0, last: 1 }, { first: 1, last: 2 }]);
+  });
+
   it("finds nothing for an empty or punctuation-only query", () => {
     expect(findPhrase(index, "")).toEqual([]);
     expect(findPhrase(index, " ,. ")).toEqual([]);

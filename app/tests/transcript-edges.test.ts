@@ -211,9 +211,28 @@ describe("correcting words in the transcript", () => {
     expect(scrolledTo).not.toEqual([]);
   });
 
+  it("stays on Find's match when a correction makes the phrase before it one too, and goes to each in turn", () => {
+    const editor = editorOf(wordsOf("no", "go", "go", "go"), 6);
+    const { view, words, findInput } = mountView(editor);
+    editor.onChange(view.render);
+    const outlined = () => words().flatMap((span, at) => (span.classList.contains("found-current") ? [at] : []));
+    view.openFind();
+    findInput.value = "go go";
+    dispatch(findInput, "input");
+    dispatch(findInput, "keydown", { key: "Enter" });
+    expect(outlined()).toEqual([1, 2]);
+    editor.fixWord(0, "go");
+    expect(outlined()).toEqual([1, 2]);
+    const went = [1, 2, 3, 4].map((press) => {
+      dispatch(findInput, "keydown", { key: "Enter", shiftKey: press > 2 });
+      return outlined();
+    });
+    expect(went).toEqual([[2, 3], [0, 1], [2, 3], [1, 2]]);
+  });
+
   it.each(["pointerup", "pointercancel"])("saves what was typed only at the %s of the press that left the field, so nothing moves from under the mouse", (end) => {
     const editor = editorOf(englishTalk(), TALK_SECONDS);
-    const { view, words, bar, correction } = mountView(editor);
+    const { view, words, bar, correction, list } = mountView(editor);
     editor.onChange(view.render);
     const page = new EventTarget();
     let pressed = false;
@@ -239,6 +258,17 @@ describe("correcting words in the transcript", () => {
     expect(shown()).toEqual([false, "our"]);
     dispatch(correction, "blur"); // left by a key
     expect(shown()).toEqual([true, "their"]);
+
+    type("his");
+    pressed = true;
+    dispatch(correction, "blur");
+    dispatch(list, "keydown", { key: "c" }); // while the mouse is still down on another word
+    expect([...shown(), correction.value]).toEqual([false, "his", "his"]);
+    correction.value = "hers";
+    page.dispatchEvent(new Event(end));
+    expect([...shown(), correction.value]).toEqual([false, "his", "hers"]); // the field just opened isn't the one that was left
+    dispatch(correction, "keydown", { key: "Enter" });
+    expect(shown()).toEqual([true, "hers"]);
   });
 
   it("cuts the word that was corrected when Cut is pressed while it's being typed, though Find has gone on to its next match", () => {

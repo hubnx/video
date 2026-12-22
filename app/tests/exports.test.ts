@@ -186,21 +186,22 @@ describe.skipIf(process.platform === "win32").each([["", true], [" on a disk who
     expect(held()).toEqual({ "talk.mp4": "another video" });
   });
 
-  it.skipIf(twoNames)("leave another program's empty file that has come in the place of the one that held theirs", async () => {
-    const theirs = (name: string) => {
+  it.skipIf(twoNames)("leave another program's file that has come in the place of the one that held theirs, an empty one or one as long", async () => {
+    const asLong = "x".repeat(36); // as the mark is, in the file that holds the name
+    const theirs = (name: string, text = "") => {
       rmSync(place(name));
-      put({ [name]: "" });
+      put({ [name]: text });
     };
     const id = await begin("talk.mp4");
     justBefore("lstat", (file) => file === place("talk.mp4"), () => theirs("talk.mp4"));
     expect(await finish(id, null)).toEqual(["talk 2.mp4", null]);
     const cancelled = await begin("next.mp4");
     justBefore("lstat", (file) => file === place("next.mp4"), () => {
-      theirs("next.mp4");
+      theirs("next.mp4", asLong);
       void exports.cancel(cancelled);
     });
     await expect(finish(cancelled, null)).rejects.toThrow(/^EXPORT_CANCELLED$/);
-    expect(held()).toEqual({ "talk.mp4": "", "talk 2.mp4": "exported", "next.mp4": "" });
+    expect(held()).toEqual({ "talk.mp4": "", "talk 2.mp4": "exported", "next.mp4": asLong });
   });
 
   it.skipIf(twoNames)("take the next free name when the file that held theirs has gone", async () => {

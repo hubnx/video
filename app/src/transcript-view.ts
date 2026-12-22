@@ -376,9 +376,18 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   const placeOfCorrected = (words: readonly Word[]) => words.findIndex((word) => word.start === correcting?.start && word.text === correcting.text);
   const fixWord = () => editing.fixWord(placeOfCorrected(drawnWords), correction.value);
 
+  /** Closes the field and saves what was typed; one left empty changes nothing. */
+  const keepCorrection = () => {
+    if (correction.hidden) return; // its word has gone meanwhile
+    correction.hidden = true;
+    fixWord();
+    render();
+  };
+
   // The input sits over the word, outside the listbox so typing keeps its own keys and focus.
   const correct = () => {
-    correcting = drawnWords[cursor.caret]!;
+    keepCorrection(); // C can come before the press that left the field is let go
+    correcting = { ...drawnWords[cursor.caret]! }; // each opening its own, by which what waits for that press knows it
     correction.value = correcting.text;
     correction.setCustomValidity("");
     correction.hidden = false;
@@ -396,11 +405,9 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
   // look up how a name is spelled, it stays as it is.
   correction.addEventListener("blur", () => {
     if (correction.hidden || document.activeElement === correction) return;
+    const left = correcting;
     afterPress(() => {
-      if (correction.hidden) return; // its word has gone meanwhile
-      correction.hidden = true;
-      fixWord(); // one left empty changes nothing
-      render();
+      if (correcting === left) keepCorrection();
     });
   });
   correction.addEventListener("input", () => correction.setCustomValidity(""));
@@ -672,7 +679,9 @@ export function transcriptView(editing: WordEditing, marks: TranscriptMarks, hos
     const range = selectedRange(cursor);
     const shownMatch = matches[current];
     if (direction === "forward" && shownMatch && !matchSelected(shownMatch, range) && selectShown) return showMatch("selected");
-    const from = direction === "forward" ? (range ? range.last + 1 : cursor.caret) : (range ? range.first : cursor.caret);
+    // The next one after a match can start inside it.
+    const forwardFrom = range ? (matchSelected(shownMatch, range) ? range.first : range.last) + 1 : cursor.caret;
+    const from = direction === "forward" ? forwardFrom : (range ? range.first : cursor.caret);
     current = matchFrom(matches, from, direction);
     showMatch("selected");
   };
