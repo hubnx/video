@@ -107,6 +107,7 @@ Each release goes out to everyone and updates itself.
 | **1.2 (released 2026-12-03)** ([design](design/1.2-edit-by-transcript.md)) | **Edit by transcript**: select words in the transcript and delete them to cut the video; the cut shows struck through, with its own restore, as the pause cuts do; copy, paste and move a sentence if the brief keeps them. Descript's core, in every AI rival (research/ai-editors.md #4), promised in our own first-release list and not built. Once a pause is put back, the clean-up row says what's still cut ("Cut 6 of 7 · 8.0 s shorter" beside *Cut the rest*), not "Clean up: 7 silences · 9.7 s shorter", which reads as if every pause came back (seen filming the pauses Short, 2026-12-01) | Ranked 1 |
 | **1.2.1 (released 2026-12-07: a production incident)** | **Two fixes.** (1) **Every export's sound was stamped out of step** since release 1: loudnorm, fed the joined pieces, stamps its output unevenly (118 packets one sample apart in the first seconds, then a 2.4 s jump), and a player that follows timestamps, as YouTube does, plays glitches (heard in one of our own videos). The sound is stamped again by its samples after loudnorm (`electron/export-sound.ts`); the export and fresh-install checks now fail on any uneven packet (`scripts/sync-clip.ts` › `unevenSoundPackets`). (2) A cut made in the transcript plays a second either side of itself and stops; in 1.2.0 it played on to the clip's end (the jump over the cut left the clock stopped for a moment, and the listener meant to stop it took that for a pause). The stop now lives in the player's own tick (`src/preview/player.ts` › `playStretch`, `tests/player.test.ts`, a step in `check-word-cuts.ts`). Found 2026-12-03 by the film run, the night 1.2.0 shipped | — |
 | **1.2.2 (released 2026-12-22)** ([notes](../release-notes/1.2.2.md)) | A smaller file type (HEVC) where the computer's encoder has it; J, K and L; an edit of a video with no sound is saved, and one a full disk refused is saved on quitting; an export replaces only the file that was agreed to; no spelling dictionary is fetched. **Correct a misheard word** without cutting it, the captions and .srt following (moved out of 1.2 by gate 1's review, 2026-12-03: [design](design/1.2-edit-by-transcript.md)). Its design weighs *replace every match*, for a name misheard all through a talk: FilmCraft opened find and replace across captions on 12-15 (#6487); CapCut and Descript find without replacing | Ranked 1 |
+| **Phone 1.0 (due by 2026-12-31)** ([design](design/phone-1.0.md)) | **hubnx Video on iPhone, iPad and Android**, before 1.3: one video cut, its pauses taken out in one press, made upright or square, saved in up to 4K with no watermark and no account | G12 |
 | **UI overhaul** | **First step: the checks read every label from `app/src/words.ts`, the app's one English text file** (check-package, check-preview, check-cleanup, check-transcript, screens and the rest that type one), with a test that refuses a typed label: the rebuild renames buttons, and a check looking for an old name fails a good build. The same test refuses a fixed wait between an action and the reading that decides a verdict (2026-12-18: half a second after a click, check-transcript read the picture before its caption was drawn under background priority; it and check-cleanup now wait for what the app shows). **Layout, decided 2026-12-17:** the left holds what goes into the video (clips, the transcript, titles), the picture is in the middle, the settings of whatever is selected sit at the right, and the tracks run across the bottom. CapCut and DaVinci Resolve both put those settings at the right (Kdenlive at the left), so that's where someone used to either will look. hubnx Photo keeps a tool's settings at the left, beside its tools: a difference on purpose. If a list of named history steps is built, it's a tab at the right, as in Photo; a track's row takes Photo's parts and words (on or off, name, kind, lock, level), its height set with the timeline. **Its greys, type sizes and icons are the set every hubnx product shares** (agreed 2026-12-17: pure greys, sizes 12 to 48 with 13 for a dense tool, Lucide icons, whose licences go on the licenses page); Video keeps its own accent (`#a21caf`, `#e879f9` in dark) and red. **One design system, every screen rebuilt on it**: decided from how the rivals' screens are made and what their users say of them, then built screen by screen with the old styles deleted in the same change. **Every published picture of a changed screen is re-shot in the same release** (the site's and the README's) | — |
 | 1.5 (was 1.3; swapped 2026-12-21) | **Long video → short clips**: the moments worth a short, found and ranked from the transcript on the computer (a reason for each, never a "virality %"), each opened as a 9:16 short; the user's own online key for better picks | Ranked 2 |
 | 1.4 (was 1.1.2, decided 2026-11-30) | **Two people in a short**: the one speaking followed, or both in a top-and-bottom split, chosen by its brief. | G18 |
@@ -118,7 +119,7 @@ Each release goes out to everyone and updates itself.
 
 If days run short, transitions and music go first, before anything above them. **Later,
 each its own brief:** fast export after cuts (re-encode only around the cuts, so a 30-minute talk exports in seconds; G8),
-driving the app from AI agents (G11; Meta Edits, Shotcut and FilmCraft have it or plan it), a phone app (G12).
+driving the app from AI agents (G11; Meta Edits, Shotcut and FilmCraft have it or plan it).
 
 ### The major gaps, ranked
 
@@ -141,7 +142,7 @@ polishing one we have**. This order comes from our studies (`research/ai-editors
 
 Ranked by the CapCut and Descript inventories (2026-12-14): recording took 5 above. Not ranked yet: text-to-speech, **a voice-over and a misspoken word fixed in the person's own voice** (Descript sells it, as Overdub
 and Regenerate; only ever the person's own voice, recorded live and never uploaded, never anyone else's), eye contact, a
-web version and a phone app (G12).
+web version.
 
 ### The needs, numbered
 
@@ -161,7 +162,7 @@ used all through these documents.
 | G9 | Stays stable on long projects, never loses work | Release 1, and checked in every release |
 | G10 | One switcher for local and online models | 1.9 |
 | G11 | Driven by AI agents | Later |
-| G12 | A phone app | Later (*Why desktop first*) |
+| G12 | A phone app | Its 1.0 by the end of December 2026 ([design/phone-1.0.md](design/phone-1.0.md)) |
 | G13 | Lower thirds and title templates | 1.3 |
 | G14 | No subscription, no credits, nothing free today made paid later | Always (*The promise*) |
 | G15 | AI as tools the person turns on, not generated filler | Always (*The promise*) |
@@ -308,12 +309,12 @@ and desktop widths in both themes.
 
 ## Why desktop first, and the phone
 
-Most CapCut users edit on phones, so this leaves them out for now, on purpose. Our first user records
-and edits on a computer; the models and long 4K files need a computer's memory and disk; and a phone
-app is a separate build and two store reviews. When its turn comes, after the full editor, it's its own build for iPhone
-and Android, with its own rivals' inventory (CapCut, InShot, VN, Edits) first. Tablets count: CapCut has a separate iPad
-app, *CapCut Pad* (announced 2025-12-16: a multi-track timeline, keyframes, chroma key; its App Store listing), and
-FilmCraft has an iPad app as an open pull request (#6111, not merged).
+Our first user records and edits on a computer, and the speech model and long 4K files want a computer's memory and disk.
+But most CapCut users edit on a phone, so the phone's version comes next, before the full editor's tracks: 1.0 by the end
+of December 2026 ([design/phone-1.0.md](design/phone-1.0.md)). It is small on purpose, one video cut, shaped and saved, on
+the desktop's own cuts and rules, and it grows from what its users ask for. Tablets count: CapCut has a separate iPad app,
+*CapCut Pad* (announced 2025-12-16: a multi-track timeline, keyframes, chroma key; its App Store listing), and FilmCraft has
+an iPad app as an open pull request (#6111, not merged).
 
 ## Keep or stop
 
