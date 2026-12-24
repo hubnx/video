@@ -85,6 +85,7 @@ export const words = {
     ready: "Your video is ready.",
     put: "Save or share",
     share: "Share",
+    cannotShare: "Your video is saved. This device can't share it here.",
     done: "Done",
     again: "Try again",
     problems: {
