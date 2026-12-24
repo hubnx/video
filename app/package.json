@@ -13,8 +13,9 @@
   },
   "scripts": {
     "build": "vite build --configLoader runner && vite build --configLoader runner -c electron/vite.config.ts --mode main && vite build --configLoader runner -c electron/vite.config.ts --mode preload && vite build --configLoader runner -c electron/vite.config.ts --mode transcribe && vite build --configLoader runner -c electron/vite.config.ts --mode denoise && node scripts/app-notices.ts",
+    "build:phone": "vite build --configLoader runner -c phone/vite.config.ts",
     "dev": "pnpm build && node scripts/start.ts",
-    "test": "node scripts/import-cycles.mjs src electron ../site/src && vitest run",
+    "test": "node scripts/import-cycles.mjs src electron phone ../site/src && vitest run",
     "public-words": "node scripts/unreleased-claims.mjs --later ../docs/later.txt --released \"$(git describe --tags --abbrev=0)\" ../site ../site/src/*.ts",
     "typecheck": "tsc --noEmit",
     "probe": "node scripts/probe-webcodecs.ts",
@@ -23,6 +24,7 @@
     "check-package": "node scripts/check-package.ts"
   },
   "devDependencies": {
+    "@hubnx/phone": "github:hubnx/web-parts#1a61b0f5c570cbadc5a014b9adc50b8243f7165e&path:/phone",
     "@hubnx/web-parts": "github:hubnx/web-parts#09f3f95b565193eda0088d4065bbdd7df677a506",
     "@mediapipe/tasks-vision": "1.2.3",
     "@types/node": "26.6.6",

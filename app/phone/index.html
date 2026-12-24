@@ -3,8 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <!-- The page loads its own files and the person's film, and can reach nothing else: no film ever leaves the phone. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:" />
+    <!-- The page loads its own files and the person's film, and can reach nothing else: no film ever leaves the phone. What it
+         connects to is the app itself, where the phone lays a film that another app hands over. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src blob:; connect-src 'self'" />
     <meta name="color-scheme" content="light dark" />
     <title>hubnx Video</title>
     <link rel="stylesheet" href="./phone.css" />

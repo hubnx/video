@@ -1,0 +1,12 @@
+/* The pages beside the editor, privacy and licenses: its own look, and a page that scrolls. */
+@import "./phone.css";
+@import "@hubnx/web-parts/licenses.css";
+
+:root { --radius: 12px; }
+main { overflow: auto; max-width: 44rem; margin: auto; padding: 8px 16px 24px; }
+main > a { width: fit-content; }
+h1 { margin: 16px 0 8px; font-size: 1.6rem; }
+main > p { display: block; height: auto; margin-bottom: 12px; -webkit-user-select: text; user-select: text; }
+.license-list { -webkit-user-select: text; user-select: text; }
+.license-list summary { min-height: 44px; }
+.license-list a { display: inline; padding: 0; background: none; color: var(--accent-text); text-decoration: underline; font-weight: 400; }

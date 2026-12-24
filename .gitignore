@@ -1,5 +1,8 @@
 # Outputs kept for later or for an audit.
 /local/
+# What the phone's shell makes, and the steps its check takes (app/scripts/check-phone.ts --write).
+/app/local/
+/app/phone.check.js
 node_modules/
 dist/
 .DS_Store

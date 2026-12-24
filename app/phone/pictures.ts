@@ -18,7 +18,9 @@ export function picturesOf(film: Film, height: number): Pictures {
     async key(time) {
       track ??= await input.getPrimaryVideoTrack();
       if (!track) return null;
-      const packet = await new EncodedPacketSink(track).getKeyPacket(secondsOf(time), { verifyKeyPackets: true });
+      const packets = new EncodedPacketSink(track);
+      const packet = await packets.getKeyPacket(secondsOf(time), { verifyKeyPackets: true })
+        ?? await packets.getFirstPacket(); // a phone's picture often starts a little after its sound
       return packet?.timestamp ?? null;
     },
     async decode(key) {

@@ -55,7 +55,7 @@ it("keeps 62 frames recorded at 60 fps despite rounding at the last packet", () 
 });
 
 it("keeps the steady rate up through 60 and divides faster recordings before snapping", () => {
-  expect([29.94, 60, 100, 119.88, 120, 240].map(filmRate)).toEqual([30000 / 1001, 60, 50, 60000 / 1001, 60, 60]);
+  expect([29.94, 60, 60.05, 100, 119.88, 120, 120.1, 240].map(filmRate)).toEqual([30000 / 1001, 60, 60, 50, 60000 / 1001, 60, 60, 60]);
 });
 
 it("measures exactly the desktop's mono levels across packet boundaries and drops a partial window", async () => {

@@ -39,7 +39,7 @@ beforeEach(() => {
   vi.stubGlobal("cancelAnimationFrame", vi.fn());
   const app = new Control("main");
   body.append(app);
-  vi.stubGlobal("document", Object.assign(new EventTarget(), { body, querySelector: (key: string) => key === "#app" ? app : null,
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { body, documentElement: { dataset: {} }, querySelector: (key: string) => key === "#app" ? app : null,
     createElement: (tag: string) => new Control(tag), createElementNS: (_: string, tag: string) => new Control(tag) }));
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });

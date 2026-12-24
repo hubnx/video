@@ -72,7 +72,7 @@ export async function packageApp(target: Target, options: PackageOptions): Promi
       directories: { output, buildResources: "build-resources" },
       // The window and main process, and only this system's speech engine: every system's is installed here
       // (pnpm-workspace.yaml), each 22 to 38 MB.
-      files: ["dist/**", "package.json", ...SHERPA_SYSTEMS.filter((system) => system !== SHERPA_SYSTEM[target]).map((system) => `!**/node_modules/sherpa-onnx-${system}{,/**}`)],
+      files: ["dist/**", "!dist/phone{,/**}", "package.json", ...SHERPA_SYSTEMS.filter((system) => system !== SHERPA_SYSTEM[target]).map((system) => `!**/node_modules/sherpa-onnx-${system}{,/**}`)],
       // FFmpeg as its own programs beside the app, never inside the archive: the app runs them, and GPL's text and
       // their build's sources list travel with them (../ffmpeg/build.sh).
       extraResources: [{ from: ffmpeg, to: "bin", filter: ["ffmpeg", "ffprobe", "ffmpeg.exe", "ffprobe.exe", "COPYING.GPLv3", "BUILD.txt"] }],

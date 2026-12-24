@@ -8,7 +8,7 @@ import type { Film } from "./film.ts";
 import { SaveFailed, saveFilm, saveSizes, type SaveSize } from "./save-film.ts";
 import { viewOf } from "./shape.ts";
 import { button, sheet } from "./sheet.ts";
-import { save, share } from "./shell.ts";
+import { phone, save, share } from "./shell.ts";
 import { words } from "./words.ts";
 
 export function editedName(name: string) {
@@ -66,7 +66,7 @@ export function saveSheet(film: Film, edit: PhoneEdit, parts: Segment[], saved: 
       } catch { if (stored) cannotShare(); else failed(null); }
       finally { send.disabled = false; }
     }, "primary");
-    display(element("p", { role: "status" }, stored ? text.saved : text.ready), send, button(text.done, close));
+    display(element("p", { role: "status" }, stored ? (phone === "android" ? text.savedInDownloads : text.saved) : text.ready), send, button(text.done, close));
   }
   async function start(size: SaveSize) {
     const controller = new AbortController(), { signal } = controller;
@@ -79,6 +79,7 @@ export function saveSheet(film: Film, edit: PhoneEdit, parts: Segment[], saved: 
     const stop = button(text.stop, () => { stop.disabled = true; controller.abort(); });
     dialog.setAttribute("closedby", "none");
     dialog.oncancel = event => event.preventDefault();
+    document.addEventListener("phone-back", event => event.preventDefault(), { signal }); // a phone's own Back closes a sheet too
     display(status, bar, element("p", {}, text.keepOpen), stop);
     progress(0);
     stayAwake(signal);

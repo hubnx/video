@@ -32,7 +32,6 @@ function menu() {
   const { dialog, body, close } = sheet("menu", text.open);
   body.append(button(text.another, () => { close(); another(() => chooser.click()); }),
     element("a", { href: "mailto:video@hubnx.com?subject=" + encodeURIComponent(words.app + " " + VERSION) }, text.feedback),
-    element("a", { href: "https://video.hubnx.com/privacy", target: "_blank", rel: "noopener" }, text.privacy),
     element("small", {}, text.version(VERSION)), button(text.close, close));
   dialog.showModal();
 }
@@ -44,7 +43,9 @@ async function start(message?: string) {
   choose.disabled = true;
   const page = element("section", { className: "start" }, element("strong", {}, words.app),
     element("h1", {}, text.heading), element("p", {}, text.what),
-    message && element("p", { role: "alert" }, message), choose, element("small", {}, text.promise));
+    message && element("p", { role: "alert" }, message), choose, element("small", {}, text.promise),
+    // Here alone, where leaving the page loses nothing.
+    element("nav", {}, element("a", { href: "./privacy/index.html" }, text.privacy), element("a", { href: "./licenses/index.html" }, text.licenses)));
   root.replaceChildren(page);
   const kept = await keptFilm().catch(() => { console.error("phone-resume"); return null; });
   if (request !== id) return;

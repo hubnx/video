@@ -44,9 +44,9 @@ export async function filmAudio(input: Input) {
 }
 
 export function filmRate(average: number): number {
-  // Divide before snapping: 119.88 would otherwise snap to 120 and lose its fractional rate.
-  // Packet timestamps can put an exact multiple of 60 just above the boundary.
-  const divisor = Math.max(1, Math.ceil(average / 60 - 1e-9));
+  // Divide before snapping: 119.88 would otherwise snap to 120 and lose its fractional rate. A phone's 60 often averages a
+  // little more (60.05) and must not become 30, so it has the 2% that steadyRate allows.
+  const divisor = Math.max(1, Math.ceil(average / 60 - 0.02));
   return steadyRate(average / divisor).value;
 }
 

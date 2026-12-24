@@ -43,7 +43,7 @@ For iPhone, iPad and Android phones and tablets, by the end of December 2026. Pa
 - **Shape**: as filmed, 9:16, 4:5 or 1:1, one place for the whole video, set by dragging the picture.
 - **Save** offers 720p, 1080p and 4K, as far as the video has them and the phone can encode them, 1080p chosen. A cropped
   shape is saved 1080 wide. Then the phone's own photos or share sheet take it.
-- **The menu** (⋯): choose another, feedback, privacy, licenses, version.
+- **The menu** (⋯): choose another, feedback, privacy, version. The licenses are at the foot of the first screen, where leaving the page loses nothing.
 - Words under every tool, 44 px or more to press. Held upright on a phone; a tablet turns, the same column in the middle.
   Light and dark follow the phone.
 
