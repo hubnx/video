@@ -66,6 +66,21 @@ web view.
 **An iPhone's own films** reach the page converted when they come from Photos (H.264, no HDR: WebKit's
 `WKFileUploadPanel.mm` asks for the "compatible" form) and as they are from Files (HEVC, often HDR).
 
+**What an app's page can do**, measured in the app itself on hidden iPhones and an iPad (iOS 26.2, 2026-12-23). A simulator uses
+the computer's processor, so these show what works, never how fast a phone is or how much memory it gives:
+
+| Asked | Found |
+|---|---|
+| Making a film | H.264 up to 4K, HEVC at 1080p; sound as AAC and as Opus. 3 s of 1080 × 1920 with sound in 2.1–2.6 s, 1 s of 4K in 2.8–3.9 s |
+| Reading one | H.264, HEVC, HEVC in 10 bits; not AV1. An HDR picture comes out in ordinary colours, drawn flat or by WebGL alike |
+| Keeping one | 20 MB written in 44–91 ms, room for 10 GB; the phone may still clear it (`persisted` is false) |
+| Two players taking turns at a cut | A jump takes 21–45 ms, playing on 4–73 ms, and neither needs a touch |
+| Keeping the screen on | Only from a press, so it's asked for at *Save video* |
+
+The app is reached at an address of its own, so the page's policy lets it connect to that address alone: there the phone lays a
+film that another app hands over. On an Android phone that address is `video.hubnx.com`, answered by the app itself, which is why
+the app has its own page of privacy: a link to the website's would open the app's first page over the editor.
+
 ## 4. Proof
 
 - Unit tests: the cuts and their limits, the joins to the sample, the player's changes at a cut, a kept film half copied.
