@@ -20,7 +20,7 @@ export interface Film {
 }
 
 /** Why a file can't be opened, for words.ts to say. */
-export type Refusal = "notAVideo" | "cannotPlay";
+export type Refusal = "notAVideo" | "cannotPlay" | "tooLarge";
 
 export class FilmRefused extends Error {
   readonly refusal: Refusal;
@@ -50,6 +50,9 @@ export function filmRate(average: number): number {
   return steadyRate(average / divisor).value;
 }
 
+/** More than 1080p, which every device this app runs on can play, whichever way the film is turned. 1080p is often coded 1088 high. */
+const larger = (width: number, height: number) => Math.max(width, height) > 1920 || Math.min(width, height) > 1088;
+
 /** Reads what a file is, or throws `FilmRefused`. */
 export async function openFilm(file: File): Promise<Film> {
   let input: Input | undefined;
@@ -57,7 +60,7 @@ export async function openFilm(file: File): Promise<Film> {
     input = filmInput(file);
     const track = await input.getPrimaryVideoTrack();
     if (!track) throw new FilmRefused("notAVideo");
-    if (!await track.canDecode()) throw new FilmRefused("cannotPlay");
+    if (!await track.canDecode()) throw new FilmRefused(larger(await track.getCodedWidth(), await track.getCodedHeight()) ? "tooLarge" : "cannotPlay");
     const length = flicksOf(await track.computeDuration());
     const width = await track.getDisplayWidth();
     const height = await track.getDisplayHeight();

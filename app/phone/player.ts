@@ -12,7 +12,9 @@ function deck(video: HTMLVideoElement, url: string) {
     if (video.currentTime !== target) video.currentTime = target;
   }
   video.onloadedmetadata = video.onseeked = seek;
-  Object.assign(video, { playsInline: true, preload: "auto", muted: true, hidden: true, src: url });
+  // An iPhone puts off loading a film, and Safari's engine loads it at a jump only when it is marked "metadata": marked "auto",
+  // the first jump never ends, and nothing is shown or counted (WebKit's HTMLMediaElement::seekWithTolerance).
+  Object.assign(video, { playsInline: true, preload: "metadata", muted: true, hidden: true, src: url });
   return {
     video,
     cue(time: Flicks) {

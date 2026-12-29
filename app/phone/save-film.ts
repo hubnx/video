@@ -1,6 +1,6 @@
 /** Saves the edited film as an MP4, on the phone's own encoders, to a file the page can hand to the phone. */
 import { Mp4OutputFormat, Output, Quality, StreamTarget, VideoSampleSink, VideoSampleSource,
-  type Input, type InputVideoTrack, type VideoSample } from "mediabunny";
+  type EncodedPacket, type Input, type InputVideoTrack, type VideoSample } from "mediabunny";
 import { timelineLength } from "../src/edit/timeline.ts";
 import { canExportCodec, encoderAcceleration } from "../src/export/export-video.ts";
 import { exportBitrate, exportDimensions, SHORTS_DIMENSIONS, sizesFor, type ExportSize } from "../src/export/presets.ts";
@@ -60,9 +60,26 @@ export async function saveSizes(film: Film, shape: Shape): Promise<SaveSize[]> {
   return available;
 }
 
-export function crop({ width, height }: Film, view: View) {
-  return { left: Math.round(width * view.left), top: Math.round(height * view.top),
-    width: Math.round(width * view.width), height: Math.round(height * view.height) };
+/** Draws the chosen part of a frame at the saved size. The whole frame is placed so that the canvas's edges cut it: asked for a
+ *  part of a video frame, Safari's engine squeezes the whole of it in (26.2). */
+export function partDrawer(view: View, { width, height }: Pick<SaveSize, "width" | "height">) {
+  // Never rounded: a part at the film's edge would end before the canvas does, and leave a black line there.
+  const whole = { width: width / view.width, height: height / view.height };
+  const context = new OffscreenCanvas(width, height).getContext("2d", { alpha: false });
+  if (!context) throw new Error("EXPORT_NO_CANVAS");
+  context.imageSmoothingQuality = "high";
+  return (frame: VideoSample) => {
+    context.clearRect(0, 0, width, height); // or a frame that is transparent somewhere shows the one before it
+    frame.draw(context, -view.left * whole.width, -view.top * whole.height, whole.width, whole.height);
+    return context.canvas;
+  };
+}
+
+/** Encoders write a canvas's pictures in limited range. Safari's engine reports the canvas's own full range instead, and players
+ *  believe the file: black turns grey. */
+export function labelRange(_packet: EncodedPacket, meta: EncodedVideoChunkMetadata | undefined) {
+  const config = meta?.decoderConfig;
+  if (config?.colorSpace) config.colorSpace = { ...config.colorSpace, fullRange: false };
 }
 
 // Feed the decoder lazily, even for a long uncut recording.
@@ -174,7 +191,7 @@ export async function saveFilm(plan: SavePlan, options: { progress(fraction: num
     const quality = new Quality({ bitrate, bitrateMode: "variable" });
     const hardwareAcceleration = await encoderAcceleration("avc", width, height, film.frameRate, quality);
     const picture = new VideoSampleSource({ codec: "avc", quality, keyFrameInterval: 2, hardwareAcceleration,
-      transform: { width, height, fit: "fill", force: true, crop: crop(film, plan.view) } });
+      transform: { process: partDrawer(plan.view, { width, height }) }, onEncodedPacket: labelRange });
     signal.throwIfAborted();
     folder = await emptyFolder("saved");
     const handle = await folder.getFileHandle(name, { create: true });

@@ -101,7 +101,7 @@ for (const { name, width, height, scale, dark, whole } of SIZES) {
     if (await page.evaluate(() => history.length) !== entries + 1) problem(`${link} leaves a page behind`);
   }
   const all = await page.evaluate(() => Object.keys((window as unknown as { phoneSteps: object }).phoneSteps));
-  await run(page, name, whole ? all : all.slice(0, all.indexOf("saveSheet") + 1).filter((step) => step !== "played"));
+  await run(page, name, whole ? all : all.slice(0, all.indexOf("saveSheet") + 1).filter((step) => step !== "played" && step !== "crossed"));
   if (whole) {
     const saved = await page.evaluate(() => (window as unknown as { phoneSaved?: string[] }).phoneSaved ?? []);
     const handed = await Promise.all(handedOver);

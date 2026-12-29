@@ -1,10 +1,10 @@
 import { AudioSample, BufferTarget, EncodedPacket, EncodedVideoPacketSource, InputVideoTrack, Output,
-  VideoSampleSink, WebMOutputFormat } from "mediabunny";
+  VideoSampleSink, WebMOutputFormat, type VideoSample } from "mediabunny";
 import { expect, it, vi } from "vitest";
 import { filmRate, openFilm, type Film } from "../phone/film.ts";
 import { levelsOf, measureLevels } from "../phone/levels.ts";
 import { picturesOf } from "../phone/pictures.ts";
-import { crop, moments, saveFilm, saveProblem, sizes } from "../phone/save-film.ts";
+import { labelRange, moments, partDrawer, saveFilm, saveProblem, sizes } from "../phone/save-film.ts";
 import { viewOf } from "../phone/shape.ts";
 import { WHOLE } from "../src/preview/layer-rect.ts";
 import { loudness } from "../src/shared/quiet.ts";
@@ -20,7 +20,7 @@ it("refuses a file without readable video", async () => {
   await expect(openFilm(film.file)).rejects.toMatchObject({ refusal: "notAVideo" });
 });
 
-async function flaggedVideo() {
+async function flaggedVideo(codedWidth = 16, codedHeight = 16) {
   const video = new EncodedVideoPacketSource("vp8");
   const target = new BufferTarget();
   const output = new Output({ target, format: new WebMOutputFormat() });
@@ -28,7 +28,7 @@ async function flaggedVideo() {
   await output.start();
   // The low bit of the VP8 header marks the second packet as a delta despite its container flag.
   await video.add(new EncodedPacket(Uint8Array.of(0), "key", 0, 1),
-    { decoderConfig: { codec: "vp8", codedWidth: 16, codedHeight: 16 } });
+    { decoderConfig: { codec: "vp8", codedWidth, codedHeight } });
   await video.add(new EncodedPacket(Uint8Array.of(1), "key", 1, 1));
   await output.finalize();
   return new File([target.buffer!], "test.webm");
@@ -49,6 +49,12 @@ it("refuses a decodable video track with no packets", async () => {
     .mockResolvedValue({ packetCount: 0, averagePacketRate: 0, averageBitrate: 0 });
   await expect(openFilm(await flaggedVideo())).rejects.toMatchObject({ refusal: "notAVideo" });
 });
+
+it.each([[1920, 1088, "cannotPlay"], [1088, 1920, "cannotPlay"], [3840, 2160, "tooLarge"], [1440, 1920, "tooLarge"]] as const)(
+  "tells a film of %s × %s that the device can't decode apart: %s", async (width, height, refusal) => {
+    using undecodable = vi.spyOn(InputVideoTrack.prototype, "canDecode").mockResolvedValue(false);
+    await expect(openFilm(await flaggedVideo(width, height))).rejects.toMatchObject({ refusal });
+  });
 
 it("keeps 62 frames recorded at 60 fps despite rounding at the last packet", () => {
   expect(filmRate(62 / (61 / 60 + 1 / 60))).toBe(60);
@@ -93,11 +99,50 @@ it("uses the desktop sizes and bitrates as filmed and a single 1080-wide size fo
   }
 });
 
-it("rounds crops in upright pixels on either axis", () => {
-  expect(crop(film, viewOf(3840, 2160, "9:16", { x: 0.25, y: 0.5 })))
-    .toEqual({ left: 353, top: 0, width: 1215, height: 2160 });
-  expect(crop({ ...film, width: 1080, height: 1920 }, viewOf(1080, 1920, "1:1", { x: 0.5, y: 1 })))
-    .toEqual({ left: 0, top: 840, width: 1080, height: 1080 });
+/** Where `partDrawer` puts the whole frame, once it has cleared the canvas. */
+function drawnAt(...[view, size]: Parameters<typeof partDrawer>) {
+  const context = { canvas: "the drawn picture", clearRect: vi.fn() };
+  vi.stubGlobal("OffscreenCanvas", vi.fn(class { getContext = () => context; }));
+  try {
+    const draw = vi.fn();
+    const drawn = partDrawer(view, size);
+    expect(OffscreenCanvas).toHaveBeenCalledWith(size.width, size.height);
+    expect(drawn({ draw } as unknown as VideoSample)).toBe(context.canvas);
+    // Four numbers place the whole frame. Eight would name a part of it, which Safari's engine ignores.
+    const [on, ...place] = draw.mock.calls[0]!;
+    expect(on).toBe(context);
+    expect(context.clearRect.mock.calls).toEqual([[0, 0, size.width, size.height]]);
+    expect(context.clearRect.mock.invocationCallOrder[0]).toBeLessThan(draw.mock.invocationCallOrder[0]!);
+    return place as number[];
+  } finally {
+    vi.unstubAllGlobals();
+  }
+}
+
+it("cuts a part out with the canvas's edges, never by asking for a part of the frame", () => {
+  expect(drawnAt(viewOf(3840, 2160, "9:16", { x: 0.25, y: 0.5 }), { width: 1080, height: 1920 }).map(Math.round)).toEqual([-313, -0, 3413, 1920]);
+  expect(drawnAt(viewOf(1080, 1920, "1:1", { x: 0.5, y: 1 }), { width: 1080, height: 1080 }).map(Math.round)).toEqual([-0, -840, 1080, 1920]);
+  expect(drawnAt(WHOLE, { width: 1280, height: 720 }).map(Math.round)).toEqual([-0, -0, 1280, 720]);
+});
+
+it.each([[1920, 1080], [640, 360], [1080, 1920]])("covers the whole canvas with the last part of a %s × %s film", (width, height) => {
+  for (const [shape, tall] of [["9:16", 1920], ["4:5", 1350], ["1:1", 1080]] as const) {
+    const [left, top, wide, high] = drawnAt(viewOf(width, height, shape, { x: 1, y: 1 }), { width: 1080, height: tall }) as [number, number, number, number];
+    expect([left + wide, top + high]).toEqual([expect.closeTo(1080, 6), expect.closeTo(tall, 6)]);
+    expect(Math.max(left, top)).toBeLessThanOrEqual(0);
+  }
+});
+
+it("labels the saved film with the range its encoder writes, and keeps the other colours it reports", () => {
+  const colours = { primaries: "bt709", transfer: "iec61966-2-1", matrix: "bt709" } as const;
+  const packet = new EncodedPacket(Uint8Array.of(0), "key", 0, 1);
+  const meta: EncodedVideoChunkMetadata = { decoderConfig: { codec: "avc1.64002a", colorSpace: { ...colours, fullRange: true } } };
+  labelRange(packet, meta);
+  expect(meta.decoderConfig!.colorSpace).toEqual({ ...colours, fullRange: false });
+  const none: EncodedVideoChunkMetadata = { decoderConfig: { codec: "avc1.64002a" } };
+  labelRange(packet, none);
+  labelRange(packet, undefined);
+  expect(none.decoderConfig).toEqual({ codec: "avc1.64002a" });
 });
 
 it("holds the first picture and asks at the next piece's own start on a cut", () => {

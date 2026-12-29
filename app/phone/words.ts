@@ -27,6 +27,7 @@ export const words = {
   refused: {
     notAVideo: "That file isn't a video this app can open. Choose another one.",
     cannotPlay: "This device can't play that video, so it can't be edited here. Choose another one.",
+    tooLarge: "That video's picture is too large for this device to play. Choose one filmed or saved in 1080p.",
   } satisfies Record<Refusal, string>,
   soundUnreadable: "This device can't read this video's sound, so it would be saved without it.",
   notKept: "There's no room to keep a copy of this video in the app. Save it before you close the app.",

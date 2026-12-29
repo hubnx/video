@@ -83,12 +83,12 @@
    * much of the picture's width is white there. */
   const seen = async (blob, moments) => {
     const address = URL.createObjectURL(blob);
-    const video = Object.assign(document.createElement("video"), { muted: true, playsInline: true, preload: "auto", src: address });
+    const video = Object.assign(document.createElement("video"), { muted: true, playsInline: true, preload: "metadata", src: address });
     const heard = (type) => new Promise((done, fail) => {
       video.addEventListener(type, done, { once: true });
       video.addEventListener("error", () => fail(new Error(`the saved film doesn't play: ${video.error?.message}`)), { once: true });
     });
-    await heard("loadeddata");
+    await heard("loadedmetadata"); // an iPhone loads the rest at the first jump
     const [width, height] = [video.videoWidth, video.videoHeight];
     const context = new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true });
     const colours = [];
@@ -109,6 +109,16 @@
     return { width, height, duration, colours };
   };
   const alike = (what, one, other) => near(`${what} (${one} and ${other})`, Math.max(...one.map((value, index) => Math.abs(value - other[index]))), 0, 16);
+  /** Holds the player's picture against the film's own at that moment, and says the moment. */
+  const playerShows = async (film) => {
+    const video = [...document.querySelectorAll("video")].find(shown);
+    await until("the player's picture", () => video.readyState >= 2 && !video.seeking);
+    const context = new OffscreenCanvas(20, 20).getContext("2d");
+    context.drawImage(video, 0, 0, 20, 20);
+    const at = video.currentTime;
+    alike(`the player's picture at ${at} s`, [...context.getImageData(4, 10, 1, 1).data].slice(0, 3), (await seen(original(film), [{ at, x: 0.2, y: 0.5 }])).colours[0]);
+    return at;
+  };
   /** How loud the sound is in each 10 ms, 0 to 1. */
   const loudness = async (blob) => {
     const sound = await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(await blob.arrayBuffer());
@@ -120,8 +130,10 @@
     return { duration: sound.duration, levels };
   };
   const original = (film) => new Blob([Uint8Array.from(atob(films[film]), (letter) => letter.charCodeAt(0))], { type: "video/mp4" });
+  let started = false;
   const save = async () => {
-    await press(words.save.start);
+    if (!started) await press(words.save.start);
+    started = false;
     await until("the end of saving", () => named(words.save.done), 90);
     await until("the words that it's saved", () => front().innerText.includes(words.save.saved.slice(0, -1)));
     const file = await savedFilm();
@@ -141,6 +153,7 @@
       await choose("wide");
       near("the video's length", clock().whole, 10, 0);
       await until("the strip's pictures", () => document.querySelectorAll("canvas").length > 2);
+      await playerShows("wide");
       tidy();
     },
     async played() {
@@ -163,6 +176,16 @@
       near("the length without its first second", clock().whole, 7.5, 0.5);
       near("the line after a cut at its left", clock().now, 0, 0);
     },
+    /** Plays over the pause that was cut, where the player's other film takes over. */
+    async crossed() {
+      await moveTo(1 / 7.5);
+      await press(words.player.play);
+      await until("the fourth second", () => clock().now >= 4, 15);
+      await press(words.player.pause);
+      // The film's first second and the pause's 1.5 s are gone, and the clock counts whole seconds.
+      near("the film's own time after the cut", await playerShows("wide"), clock().now + 3, 0.6);
+      await moveTo(0);
+    },
     async shapes() {
       await press(words.tools.shape);
       tidy();
@@ -178,6 +201,12 @@
       await press(words.save.open);
       await until("a size", () => named("1080p", true));
       tidy();
+    },
+    /** A step of its own: a hidden phone on a busy computer needs more than the minute that a step has. */
+    async saving() {
+      await press(words.save.start);
+      started = true;
+      await until("the end of saving", () => named(words.save.done), 45).catch(() => {});
     },
     async saved() {
       const file = await save();

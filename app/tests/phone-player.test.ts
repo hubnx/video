@@ -10,6 +10,7 @@ class Video {
   seeking = false;
   readyState = 4;
   src = "";
+  preload = "auto";
   private time = 0;
   onerror: (() => void) | null = null;
   onseeked: (() => void) | null = null;
@@ -45,6 +46,11 @@ afterEach(() => {
 });
 
 describe("the phone player", () => {
+  it("marks both films so that an iPhone loads them at the first jump", () => {
+    const { first, second } = setup();
+    expect([first.preload, second.preload]).toEqual(["metadata", "metadata"]);
+  });
+
   it("swaps at a cut and prepares the following piece on the first element", () => {
     const { first, second, playback, tick } = setup();
     expect(first.src).toBe(second.src);
