@@ -109,6 +109,15 @@ it("keeps opening the unfinished film when an incoming video is declined", async
   expect(button(words.save.open)).toBeDefined();
 });
 
+it.each([["android", true], ["ios", false], [null, false]] as const)("on %s keeps the phone's own play arrow off a film without a picture yet: %s", async (phone, clear) => {
+  vi.resetModules();
+  vi.doMock("../phone/shell.ts", () => ({ phone }));
+  const { picture } = await import("../phone/picture.ts");
+  vi.doUnmock("../phone/shell.ts");
+  const { videos } = picture(film, untouched, vi.fn(), vi.fn());
+  expect(videos.map(video => String(video.poster).startsWith("data:image/gif;base64,"))).toEqual([clear, clear]);
+});
+
 it("announces unreadable sound again when asked to cut pauses", async () => {
   const screen = editor(document.body, { ...film, sound: "unreadable" }, untouched(), vi.fn());
   vi.advanceTimersByTime(6000);

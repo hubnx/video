@@ -3,7 +3,12 @@ import type { View } from "../src/preview/layer-rect.ts";
 import type { Change, PhoneEdit } from "./edit.ts";
 import type { Film } from "./film.ts";
 import { ASPECTS, viewOf } from "./shape.ts";
+import { phone } from "./shell.ts";
 import { words } from "./words.ts";
+
+// Until a film's first picture has come, Android fills its place with a grey play arrow, unless the film names a picture of its own.
+const CLEAR_PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==";
+const filmPlace = () => element("video", phone === "android" ? { poster: CLEAR_PIXEL } : {});
 
 export function objectPosition(view: View) {
   const percent = (offset: number, size: number) => (size === 1 ? 50 : 100 * offset / (1 - size)) + "%";
@@ -11,7 +16,7 @@ export function objectPosition(view: View) {
 }
 
 export function picture(film: Film, current: () => PhoneEdit, pause: () => void, change: (recipe: Change) => void) {
-  const videos: [HTMLVideoElement, HTMLVideoElement] = [element("video"), element("video")];
+  const videos: [HTMLVideoElement, HTMLVideoElement] = [filmPlace(), filmPlace()];
   const frame = element("div", { className: "frame", ariaLabel: words.shape.drag }, ...videos);
   const hint = element("div", { className: "hint" }, words.shape.drag);
   let dragged = false;

@@ -109,15 +109,22 @@
     return { width, height, duration, colours };
   };
   const alike = (what, one, other) => near(`${what} (${one} and ${other})`, Math.max(...one.map((value, index) => Math.abs(value - other[index]))), 0, 16);
-  /** Holds the player's picture against the film's own at that moment, and says the moment. */
+  /** Holds the player's picture against the film's own at that moment, and says the moment. A slow phone draws it a while after the
+   * player says it is there: at first it is black, and after a pause the one before. */
   const playerShows = async (film) => {
     const video = [...document.querySelectorAll("video")].find(shown);
     await until("the player's picture", () => video.readyState >= 2 && !video.seeking);
-    const context = new OffscreenCanvas(20, 20).getContext("2d");
-    context.drawImage(video, 0, 0, 20, 20);
-    const at = video.currentTime;
-    alike(`the player's picture at ${at} s`, [...context.getImageData(4, 10, 1, 1).data].slice(0, 3), (await seen(original(film), [{ at, x: 0.2, y: 0.5 }])).colours[0]);
-    return at;
+    const context = new OffscreenCanvas(20, 20).getContext("2d", { willReadFrequently: true });
+    const at = video.currentTime, own = (await seen(original(film), [{ at, x: 0.2, y: 0.5 }])).colours[0];
+    for (const end = performance.now() + 5000; ; await rest(100)) {
+      context.drawImage(video, 0, 0, 20, 20);
+      try {
+        alike(`the player's picture at ${at} s`, [...context.getImageData(4, 10, 1, 1).data].slice(0, 3), own);
+        return at;
+      } catch (error) {
+        if (performance.now() > end) throw error;
+      }
+    }
   };
   /** How loud the sound is in each 10 ms, 0 to 1. */
   const loudness = async (blob) => {
