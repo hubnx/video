@@ -59,6 +59,8 @@ const WORDS: Record<string, string> = {
   "%APP_NAME%": APP_NAME,
   "%VERSION%": VERSION,
   "%INSTALLER%": WINDOWS_INSTALLER,
+  // Above both download buttons: a person who came for more finds out before the download, not after it.
+  "%NOT_YET%": "It edits one video at a time: no second clip, music or titles yet.",
   // The GitHub release with FFmpeg's sources, GPL's offer beside the downloads (app/scripts/app-notices.ts says the same).
   "%FFMPEG_RELEASE%": (JSON.parse(readFileSync(new URL("../ffmpeg/builds.json", import.meta.url), "utf8")) as { release: string }).release,
 };

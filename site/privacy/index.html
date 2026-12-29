@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Privacy · %APP_NAME%</title>
-    <meta name="description" content="Your videos stay on your computer. What %APP_NAME% connects to, and what it sends only if you choose." />
+    <meta name="description" content="Your videos stay on your own device. What %APP_NAME% connects to, and what it sends only if you choose." />
     <link rel="canonical" href="%SITE_URL%/privacy/" />
     <!--share-->
     <!--robots-->
@@ -17,19 +17,42 @@
     <main>
       <article class="document">
         <h1>Privacy</h1>
-        <p class="muted">Updated November 29, 2026.</p>
-        <h2>Your videos stay on your computer</h2>
-        <p>%APP_NAME% edits your videos on your own computer. Your videos, their transcripts, your edits and the clean voice it makes are kept there, and go only where you save them. They are never uploaded, and we cannot see them.</p>
+        <p class="muted">Updated December 29, 2026.</p>
+        <h2>Your videos stay with you</h2>
+        <p>%APP_NAME% edits your videos on your own computer, phone or tablet. Your videos, their transcripts, your edits and the clean voice it makes are kept there, and go only where you save or share them. They are never uploaded, and we cannot see them.</p>
+        <p>To frame a video around the person speaking, the app on a computer finds where faces and people are in the picture. It never works out who they are, and what it finds stays on your computer with the rest.</p>
         <h2>No account, tracking or ads</h2>
         <p>There is nothing to sign up for. The app has no analytics or ads, and this website sets no cookies and runs no tracking scripts.</p>
-        <h2>What the app downloads</h2>
-        <p>The first time you open a video, the app downloads its speech model from Hugging Face and its voice detector from GitHub. The first time you turn on <em>Clean voice</em>, it downloads that model from GitHub. Like any download, those services receive your computer's internet address. After that, the app works without the internet.</p>
-        <h2>Updates</h2>
-        <p>The app checks this website for a newer version of itself when it opens and every six hours while it stays open, and downloads it when there is one. The check sends nothing about you or your videos; like any website, this one sees your computer's internet address.</p>
+        <h2 id="phone">The app for phones and tablets</h2>
+        <!-- The app's own page of privacy (app/phone/privacy/index.html), word for word. -->
+        <p>The app for phones and tablets sends nothing over the internet: no account, no ads, no counting, and nothing to download. Your videos are never uploaded, and we cannot see them.</p>
+        <p>You pick the one video it opens. It never looks through your photos. It keeps a copy of that video, your cuts and the last video it saved inside the app, so that you can carry on later. A new one takes the place of the one before, and deleting the app deletes them all. If your device backs up its apps, they may be in that backup.</p>
+        <p>The camera and the microphone are used only if you choose to film a new video while picking one.</p>
+        <p>Send feedback opens your own mail app, and nothing reaches us until you send the mail. We keep it to answer you, and delete it when you ask.</p>
+        <p>When you save a video to your photos, your phone may ask whether the app may add to them; that lets it look at none of them. What you save or share stays where you put it, also after the app is gone.</p>
+        <!-- The next two are every Hub Nexus phone app's, in the same words. -->
+        <p>The store you got the app from tells us how many people installed it and, from phones whose owners allow it, when it crashed. It never says who.</p>
+        <p>If you test the app through Apple's TestFlight, Apple tells us how often you open it, how many times it crashed, the day you installed it and which version you have, and passes its crash logs on to us, with your device's kind and system. TestFlight has no switch for that. If you came by our public link, we see neither your name nor your email address, unless you write it in feedback you send there.</p>
+        <h2>What the app on a computer downloads</h2>
+        <p>The first time you open a video on a computer, the app downloads its speech model from Hugging Face and its voice detector from GitHub. The first time you turn on <em>Clean voice</em>, it downloads that model from GitHub. Like any download, those services receive your computer's internet address. After that, the app works without the internet.</p>
+        <h2>Updates on a computer</h2>
+        <p>The app on a computer checks this website for a newer version of itself when it opens and every six hours while it stays open, and downloads it when there is one. The check sends nothing about you or your videos; like any website, this one sees your computer's internet address.</p>
         <h2 id="check-in">The one check-in, if you agree</h2>
-        <p>After your first export, the app asks once whether it may send us how it's going. It's off unless you say yes, and you can turn it off in Settings. If you agree, a week after you first opened the app it sends three numbers, once: how many videos you exported, how many minutes it took to your first export, and how many times setting up failed, with the app's version and your system. Never your videos, their words, your name or anything that identifies you or your computer.</p>
+        <p>After your first export, the app on a computer asks once whether it may send us how it's going. It's off unless you say yes, and you can turn it off in Settings. If you agree, a week after you first opened the app it sends three numbers, once: how many videos you exported, how many minutes it took to your first export, and how many times setting up failed, with the app's version and your system. It counts these on your computer from the start; without your yes they never leave it. What it sends never holds your videos, their words, your name or anything that identifies you or your computer. It goes to Hub Nexus (hubnx.com); like any web host, Hub Nexus receives your IP address too, and its servers' logs keep it for 30 days.</p>
         <h2 id="feedback">Feedback you send</h2>
-        <p>Feedback you send from the app or the feedback page goes to Hub Nexus (hubnx.com), the company that makes %APP_NAME%. It carries what you write, your email if you give one, the app's version and your system, and a picture of the page only if you leave it attached, with anything you blacked out left blank. A problem report from the app adds its log only if you agree. We read it to fix and improve %APP_NAME% and to answer you, and we don't sell or share it. Mail you send to <strong>video@hubnx.com</strong> we keep to answer you. Ask us there to delete either.</p>
+        <p>A report you send from the app on a computer, or with <a href="/feedback/">Feedback</a> on this website, goes to Hub Nexus (hubnx.com), the team that makes %APP_NAME%. It carries what you write, whether it is a problem or an idea, and your email address if you give one.</p>
+        <p>From the website it also carries the page's title, address and language, the size of its window, your screen's pixel density, light or dark mode, what kind of device you use, and the names and versions of its system and browser. It can also carry a picture of the page as you saw it, with anything you blacked out painted over before it leaves your device.</p>
+        <p>From the app it also carries the app's version, your system's name and version, the kind of chip in your computer, your language, light or dark mode, and what didn't work, if the app had just told you of a problem. The end of the app's log goes along only if you tick it, and the form then shows it to you.</p>
+        <p>Hub Nexus keeps each report for 90 days and emails it to us; the email stays in our mailbox until we no longer need it or you ask us to delete it. Like any web host, Hub Nexus receives your IP address too, and its servers' logs keep it for 30 days. So that we can track what we fix, a copy without your email address, the picture or the app's log also goes to a private list on GitHub that only our team can open, and is deleted after the same 90 days. We use reports to fix and improve %APP_NAME% and to reply if you asked, and we do not sell them or share them with anyone else. You can ask us to <a href="#delete-a-report">delete one</a> at any time; Hub Nexus's <a href="https://www.hubnx.com/about/privacy">privacy policy</a> covers how it keeps them.</p>
+        <p>Mail you send to <strong>video@hubnx.com</strong> we keep to answer you, and delete when you ask.</p>
+        <!-- Every Hub Nexus app's, in the same words; Google Play's form links to it. -->
+        <h2 id="delete-a-report">Delete a report</h2>
+        <p>To have feedback you sent about %APP_NAME% deleted:</p>
+        <ol>
+          <li>Write to <a href="mailto:video@hubnx.com">video@hubnx.com</a>, from the email address you gave with the report, if you gave one.</li>
+          <li>Say which report you mean: when you sent it and what it was about.</li>
+        </ol>
+        <p>We then delete that report with its picture, the email we got about it, and the copy that only our team can open on GitHub, which has neither your email address nor the picture. Without a word from you, the report and the copy are deleted after 90 days, and the email once we no longer need it. Hub Nexus's servers' logs, which hold your IP address, are kept for 30 days either way.</p>
         <h2 id="downloads-counted">Counting downloads</h2>
         <p>To know how many people download %APP_NAME%, this website keeps a log of what it serves. For each page or file asked for, it notes the time, which file, whether it was sent and how much of it, and the name of the browser or app that asked. It also notes the page that linked here, if your browser says, and the ?from= label on our own links, to see which posts bring people; the counts keep only the linking site's name. It never notes your internet address or anything else that tells who you are. Each day's log is deleted after 14 days, and we keep only the counts.</p>
         <h2>Hosting</h2>

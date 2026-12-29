@@ -42,7 +42,7 @@ a {
   color: var(--muted);
 }
 
-/* Centred words break into even lines, never one word alone on the last (`video assistant`, 2026-11-24). */
+/* Centred words break into even lines, never one word alone on the last. */
 .hero,
 .lead,
 .part > h2,
@@ -147,6 +147,10 @@ main {
   max-width: var(--reading);
   margin: 0 auto 24px;
   color: var(--muted);
+}
+
+.hero .note {
+  margin: 0 auto 24px;
 }
 
 .actions {
