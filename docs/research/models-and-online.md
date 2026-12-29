@@ -239,7 +239,7 @@ Model weights are data, not code, so AGPL-3.0 does not reach them. Each set of w
 |---|---|---|---|---|---|
 | **Kokoro-82M** v1.0/v1.1 | Apache-2.0; trained only on permissively licensed or synthetic audio [L49] | **int8 multi-language 140 MiB**; full 347 MiB [L9]. ONNX fp16 163 MB, q8 92.4 MB [L49b] | Not published | sherpa-onnx; `kokoro-js` | 8 languages and 54 voices (v1.0); 24 kHz |
 | **Piper** voices | Engine GPL-3.0 (`piper1-gpl`). Each voice has its own licence; the docs list only voices whose whole training chain allows commercial use, and many were retrained late in 2026 [L50] | Small (per voice, not published) | Not published | sherpa-onnx | Ship each voice's `MODEL_CARD` with it [L50b] |
-| Chatterbox (Turbo 350M, Multilingual 500M, Nano 110M) | MIT [L51] | — | Nano: "3x faster than realtime on 8 CPU cores" [L51] | **Python** | Copies a voice from a short clip and watermarks every output (Perth). **Retired and unmaintained since August 2026** [L51] |
+| Chatterbox (Turbo 350M, Multilingual 500M, Nano 110M) | MIT [L51] | — | Nano: "3x faster than realtime on 8 CPU cores" [L51] | **Python** | Copies a voice from a short clip and watermarks every output (Perth). **Retired and unmaintained since August 2026**, its page says; one change after that, training on your own recordings (2026-12-26) [L51] |
 | Pocket TTS, ZipVoice (voice copying in sherpa-onnx) | *unverified* | — | — | sherpa-onnx [L8] | Read their licences before offering |
 | XTTS-v2 | Coqui Public Model License [L52] | — | — | — | Leave out until the licence is read |
 | F5-TTS | Code MIT; **weights CC-BY-NC** [L53] | — | — | — | **Leave out** |
