@@ -18,7 +18,7 @@
     "screens": "node scripts/screens.ts"
   },
   "dependencies": {
-    "@hubnx/web-parts": "github:hubnx/web-parts#09f3f95b565193eda0088d4065bbdd7df677a506",
+    "@hubnx/web-parts": "github:hubnx/web-parts#385ae9fef62415707c87d4fb4162b2a701038a0d",
     "modern-screenshot": "4.7.0"
   },
   "devDependencies": {
