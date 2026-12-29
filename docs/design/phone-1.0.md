@@ -9,7 +9,9 @@ For iPhone, iPad and Android phones and tablets, by the end of December 2026. Pa
   and is undone in one press. 4K, no watermark, no account, free.
 - **The desktop's own engine where it can be**: the edit and its undo, the pauses, the crop, the sizes, bitrates and frame
   rates are the same files (`src/shared`, `src/edit`, `src/export/presets.ts`, `src/shorts/view.ts`). FFmpeg isn't on
-  phones: there, Mediabunny reads and writes the file, and the phone's own encoders make the picture and the sound.
+  phones: there, Mediabunny reads and writes the file, and the phone's own encoders make the picture and the sound. Its
+  cipher for locked films is left out of the page (`phone/vite.config.ts`): the app opens none, and so brings no encryption
+  of its own, which the stores ask about.
 - **A page in a native shell**, in `phone/`. The page can reach nothing on the web (its content policy), so a video can't
   leave the phone.
 
