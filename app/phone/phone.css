@@ -52,6 +52,7 @@ progress { width: 100%; }
 .editor { height: 100%; display: grid; grid-template-rows: auto minmax(80px, 1fr) auto; }
 header { display: flex; align-items: center; gap: 4px; padding: 2px 6px 2px 14px; }
 header strong { margin-right: auto; }
+header button { flex: none; }
 header button:last-child, .controls button { background: none; padding: 0; }
 .stage { position: relative; container-type: size; display: grid; place-items: center; background: var(--surface); }
 .frame { width: min(100cqw, 100cqh * var(--aspect)); aspect-ratio: var(--aspect); position: relative; touch-action: none; }
@@ -67,7 +68,7 @@ video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cov
 }
 .stage [role=status]:empty { padding: 0; }
 .stage button { color: var(--accent-text); flex-shrink: 0; white-space: nowrap; }
-.controls { container-type: inline-size; max-height: 60dvh; overflow-y: auto; padding-bottom: 4px; }
+.controls { container-type: inline-size; font-size: .6875rem; max-height: 60dvh; overflow-y: auto; padding-bottom: 4px; }
 .transport, .tools, input[type=range] { display: grid; margin: auto; width: min(100%, 640px); }
 .transport { grid-template-columns: 1fr 44px minmax(44px, 1fr) 44px; align-items: center; padding-inline: 6px; }
 .transport span { font-size: .875rem; font-variant-numeric: tabular-nums; }
@@ -76,7 +77,7 @@ input[type=range] { height: 44px; padding: 0 12px; }
 .rows { display: grid; }
 .tools { grid-area: 1 / 1; grid-template-columns: repeat(6, 1fr); min-height: 70px; }
 .tools[inert] { visibility: hidden; }
-.tools button { font-size: .6875rem; flex-direction: column; gap: 4px; }
+.tools button { flex-direction: column; gap: 4px; }
 .shapes { grid-template-columns: repeat(4, 1fr) .85fr; }
 .shapes span { font-weight: 400; }
 .tools [aria-pressed=true] { color: var(--accent-text); background: var(--surface); }
@@ -92,7 +93,8 @@ canvas.first { border-left: 2px solid var(--surface); }
 canvas.last { border-right: 2px solid var(--surface); }
 canvas.selected { border-color: var(--accent-text); }
 
-@container (width < 264px) {
+/* A digit's width (ch) grows with an Android phone's larger letters, px and rem don't: below 40 of them a word no longer fits its button. */
+@container (width < 264px) or (width < 40ch) {
   .tools { grid-template-columns: repeat(3, 1fr); }
 }
 

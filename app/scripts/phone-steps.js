@@ -69,6 +69,17 @@
       if (each.childElementCount || !shown(each) || each.closest("[aria-hidden=true]")) continue;
       if (each.scrollWidth > each.clientWidth + 1 && getComputedStyle(each).overflowX !== "visible") wrong.push(`cut off: "${nameOf(each)}"`);
     }
+    for (const texts = document.createTreeWalker(front(), NodeFilter.SHOW_TEXT); texts.nextNode();) {
+      const text = texts.currentNode;
+      if (!shown(text.parentElement)) continue;
+      for (const { 0: word, index } of text.data.matchAll(/[^\s-]+/g)) {
+        const range = document.createRange();
+        range.setStart(text, index);
+        range.setEnd(text, index + word.length);
+        const lines = [...range.getClientRects()].map((box) => box.top);
+        if (Math.max(...lines) - Math.min(...lines) > 5) wrong.push(`"${word}" breaks inside the word`);
+      }
+    }
     if (wrong.length) throw new Error(wrong.join("; "));
   };
 
