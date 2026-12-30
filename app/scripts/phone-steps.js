@@ -8,6 +8,8 @@
   // sheet's answer is that of a person who saved the film, and all before it is the phone's own.
   const iPhone = shell?.getPlatform() === "ios", ask = shell?.nativePromise;
   if (iPhone) shell.nativePromise = (part, does, what) => part === "Sharing" && does === "save" ? Promise.resolve({ saved: true }) : ask(part, does, what);
+  // The phone's own list of places to choose a film from would stay open as well, and no share sheet opens over it.
+  if (iPhone) addEventListener("click", (event) => { if (event.target.matches?.("input[type=file]")) event.preventDefault(); }, true);
   const rest = (milliseconds) => new Promise((done) => setTimeout(done, milliseconds));
   const until = async (what, look, seconds = 30) => {
     for (const end = performance.now() + seconds * 1000; performance.now() < end; await rest(50)) {
@@ -281,14 +283,20 @@
     },
   };
   if (iPhone) window.phoneSteps.shareSheet = async () => {
-    shell.nativePromise = ask;
-    const { lastModified } = await savedFilm();
+    // The phone answers this call once somebody closes the sheet, and nobody here does. So an answer says that none opened.
+    let asked = false, answer;
+    shell.nativePromise = (part, does, what) => {
+      const said = ask(part, does, what);
+      if (part === "Sharing" && does === "save") {
+        asked = true;
+        said.then((reply) => { answer = JSON.stringify(reply); }, (error) => { answer = String(error?.message ?? error); });
+      }
+      return said;
+    };
     await press(words.save.open);
     await press(words.save.start);
-    await until("the film saved once more", async () => {
-      const file = await savedFilm().catch(() => null);
-      return file?.size && file.lastModified > lastModified;
-    }, 50);
+    await until("the film handed to the phone's share sheet", () => asked, 50);
     await rest(4000); // the sheet's way up
+    if (answer !== undefined) throw new Error(`the phone's share sheet didn't open: ${answer}`);
   };
 })();
