@@ -11,7 +11,11 @@ export interface PhoneDownload {
 
 export const phoneDownload: PhoneDownload = {
   iPhone: "https://testflight.apple.com/join/grX4xhuK",
-  android: { bytes: 3_239_450, sha256: "cf0211c1cd2ed5edee2b6a81d83acb03f876643ae1d63ab5a3706ed42e8ecdb3" },
+  android: {
+    bytes: 3_239_450,
+    sha256: "cf0211c1cd2ed5edee2b6a81d83acb03f876643ae1d63ab5a3706ed42e8ecdb3",
+    googlePlay: "https://play.google.com/store/apps/details?id=com.hubnx.video",
+  },
 };
 
 /** For `pnpm dev`: the longest words either card can have. */

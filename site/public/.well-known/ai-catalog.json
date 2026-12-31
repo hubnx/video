@@ -9,7 +9,7 @@
       "identifier": "urn:air:video.hubnx.com:video-editor",
       "displayName": "hubnx Video",
       "type": "application/ld+json",
-      "description": "A free, open-source video editor for talking videos. It captions speech in English and 24 other European languages, finds long pauses to cut, cleans up the voice and makes vertical shorts. Exports up to 4K with no watermark. No account, and videos stay on your computer. It edits one video at a time: no second clip, music or titles yet. Open it at https://video.hubnx.com/",
+      "description": "A free, open-source video editor for talking videos. It captions speech in English and 24 other European languages, finds long pauses to cut, cleans up the voice and makes vertical shorts. Exports up to 4K with no watermark. No account, and videos stay on your computer. It edits one video at a time: no second clip, music or titles yet. A smaller app for Android cuts pauses and mistakes and makes a video upright. Open it at https://video.hubnx.com/",
       "tags": [
         "video editor",
         "captions",
@@ -27,8 +27,8 @@
         "@type": "SoftwareApplication",
         "name": "hubnx Video",
         "url": "https://video.hubnx.com/",
-        "description": "A free, open-source video editor for talking videos. It captions speech in English and 24 other European languages, finds long pauses to cut, cleans up the voice and makes vertical shorts. Exports up to 4K with no watermark. No account, and videos stay on your computer. It edits one video at a time: no second clip, music or titles yet.",
-        "operatingSystem": "macOS 13 or later, Windows 10 or 11, 64-bit Linux",
+        "description": "A free, open-source video editor for talking videos. It captions speech in English and 24 other European languages, finds long pauses to cut, cleans up the voice and makes vertical shorts. Exports up to 4K with no watermark. No account, and videos stay on your computer. It edits one video at a time: no second clip, music or titles yet. A smaller app for Android cuts pauses and mistakes and makes a video upright.",
+        "operatingSystem": "macOS 13 or later, Windows 10 or 11, 64-bit Linux, Android",
         "applicationCategory": "MultimediaApplication",
         "isAccessibleForFree": true,
         "offers": {
@@ -41,6 +41,9 @@
           "name": "Hub Nexus",
           "url": "https://www.hubnx.com"
         },
+        "installUrl": [
+          "https://play.google.com/store/apps/details?id=com.hubnx.video"
+        ],
         "downloadUrl": "https://video.hubnx.com/download/"
       }
     }
