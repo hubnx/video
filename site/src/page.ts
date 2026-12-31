@@ -7,7 +7,7 @@ import { FeedbackForm, renderFeedbackForm } from "@hubnx/web-parts/feedback-form
 import { openFeedbackLinksAsPopup } from "@hubnx/web-parts/feedback-link";
 import { APP_NAME } from "../../app/src/shared/app-api.ts";
 import { FEEDBACK } from "./feedback.ts";
-import { visitorTarget } from "./visitor.ts";
+import { visitorPhone, visitorTarget } from "./visitor.ts";
 
 openFeedbackLinksAsPopup(FEEDBACK);
 
@@ -26,18 +26,31 @@ if (holder && done) {
   });
 }
 
-// The visitor's system, when the browser says which it is: its card marked, and the home page's button fetching its
-// file, with the other systems a link away. Unknown, nothing is marked and the button goes to the download page.
+// Only a known computer gets its installer directly. Phones go to the phone page where the site offers it.
 const target = await visitorTarget();
 if (target) {
   const tag = document.querySelector<HTMLElement>(`.download[data-target="${target}"] .yours`);
   if (tag) tag.hidden = false;
-  const hero = document.querySelector<HTMLAnchorElement>("[data-download]");
-  const file = hero ? (JSON.parse(hero.dataset.download!) as Record<string, { href: string; label: string }>)[target] : undefined;
-  if (hero && file) {
-    hero.href = file.href;
-    hero.textContent = file.label;
-    hero.setAttribute("download", "");
+}
+
+const phone = visitorPhone();
+if (phone) {
+  document.querySelector("[data-on-computer]")?.remove();
+  if (phone === "android") {
+    const card = document.querySelector("[data-android]");
+    card?.parentElement?.prepend(card);
+  }
+}
+
+const hero = document.querySelector<HTMLAnchorElement>("[data-download]");
+if (hero) {
+  const link = phone && document.querySelector<HTMLAnchorElement>(`[data-phones~="${phone}"]`);
+  const file = target && (JSON.parse(hero.dataset.download!) as Record<string, { href: string; label: string }>)[target];
+  const offer = link ? { href: link.href, label: "Get the phone app" } : file;
+  if (offer) {
+    hero.href = offer.href;
+    hero.textContent = offer.label;
+    if (file) hero.setAttribute("download", "");
     document.querySelector<HTMLElement>("[data-download-systems]")!.hidden = true;
     document.querySelector<HTMLElement>("[data-download-others]")!.hidden = false;
   }

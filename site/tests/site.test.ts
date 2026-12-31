@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 import { LINUX_DEB, PUBLISHED, RELEASE_FILES } from "../../app/scripts/release-files.ts";
 import { renderDownloads, VERSION } from "../src/downloads.ts";
 import { moreFromHubNexus, otherApps } from "@hubnx/web-parts/more-from-hub-nexus";
-import { renderShareTags, SHARE_PICTURE } from "../src/share.ts";
+import { PHONE_PICTURE, renderShareTags, SHARE_PICTURE } from "../src/share.ts";
 import { INDEXED, robotsMeta, robotsTxt, sitemapXml } from "../src/site.ts";
 
 it("keeps crawlers off the installers and on the download page", () => {
@@ -28,14 +28,14 @@ it("links every file the release makes, by the name its package is given", () =>
 
 it("gives every page people share a link preview: its own title and description, and the app's picture", () => {
   const page = (folder: string) => readFileSync(new URL(`../${folder}index.html`, import.meta.url), "utf8");
-  for (const folder of ["", "download/", "premiere-rush-alternative/", "about/", "licenses/", "privacy/", "terms/", "feedback/"])
+  for (const folder of ["", "download/", "app/", "premiere-rush-alternative/", "about/", "licenses/", "privacy/", "terms/", "feedback/"])
     expect(page(folder), folder || "home").toContain("<!--share-->");
   const tags = renderShareTags(`<title>A &amp; "B"</title><meta name="description" content="Words." /><link rel="canonical" href="https://x/y/" />`, "https://x");
   expect(tags).toContain('<meta property="og:title" content="A &amp; &quot;B&quot;" />');
   expect(tags).toContain('<meta property="og:url" content="https://x/y/" />');
   expect(tags).toContain(`<meta property="og:image" content="https://x${SHARE_PICTURE.path}" />`);
   expect(() => renderShareTags("<title>No description</title>", "https://x")).toThrow();
-  expect(existsSync(new URL(`../public${SHARE_PICTURE.path}`, import.meta.url))).toBe(true);
+  for (const { path } of [SHARE_PICTURE, PHONE_PICTURE]) expect(existsSync(new URL(`../public${path}`, import.meta.url)), path).toBe(true);
 });
 
 // More from Hub Nexus: every other live app, from web-parts' one list, on the home page and About. A hand-kept copy

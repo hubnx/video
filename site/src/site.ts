@@ -1,4 +1,5 @@
 /** The site's address, and what search engines are told: robots.txt, sitemap.xml, each page's robots tag. */
+import { ANDROID_PATH, phoneDownload, phoneNames } from "./phone-download.ts";
 
 export const SITE_URL = "https://video.hubnx.com";
 
@@ -20,13 +21,15 @@ export function robotsMeta(): string {
 // stays allowed.
 const RULES = "User-agent: *\nAllow: /\nDisallow: /download/*.\nAllow: /download/$\n";
 
-export function robotsTxt(): string {
-  return INDEXED ? `${RULES}\nSitemap: ${SITE_URL}/sitemap.xml\nAgentmap: ${SITE_URL}/.well-known/ai-catalog.json\n` : RULES;
+export function robotsTxt(phone = phoneDownload): string {
+  const rules = phone.android ? `${RULES}Disallow: ${ANDROID_PATH}\n` : RULES;
+  return INDEXED ? `${rules}\nSitemap: ${SITE_URL}/sitemap.xml\nAgentmap: ${SITE_URL}/.well-known/ai-catalog.json\n` : rules;
 }
 
 /** Empty until the site is in search. */
-export function sitemapXml(): string {
+export function sitemapXml(phone = phoneDownload): string {
   if (!INDEXED) return "";
-  const urls = INDEXED_PAGES.map((page) => `  <url><loc>${SITE_URL}${page}</loc></url>`).join("\n");
+  const pages = phoneNames(phone) ? [...INDEXED_PAGES, "/app/"] : INDEXED_PAGES;
+  const urls = pages.map((page) => `  <url><loc>${SITE_URL}${page}</loc></url>`).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }

@@ -15,6 +15,10 @@ import { renderDownloads, renderHeroDownload, VERSION, WINDOWS_INSTALLER } from 
 import { renderFooter } from "./src/footer.ts";
 import { renderHeader } from "./src/header.ts";
 import { renderIconLinks } from "./src/icons.ts";
+import {
+  ANDROID_PATH, androidFile, examplePhoneDownload, phoneDownload, phoneNames, renderPhoneAnswer, renderPhoneDownloads, renderPhoneLine, renderPhoneRow,
+  type PhoneDownload,
+} from "./src/phone-download.ts";
 import { renderShareTags } from "./src/share.ts";
 import { robotsMeta, robotsTxt, SITE_URL, sitemapXml } from "./src/site.ts";
 
@@ -65,9 +69,22 @@ const WORDS: Record<string, string> = {
   "%FFMPEG_RELEASE%": (JSON.parse(readFileSync(new URL("../ffmpeg/builds.json", import.meta.url), "utf8")) as { release: string }).release,
 };
 
-function prerender(): Plugin {
+export function prerender(phone: PhoneDownload, apk?: URL): Plugin {
+  const parts: typeof PARTS = {
+    ...PARTS,
+    phoneLine: () => renderPhoneLine(phone),
+    phoneDownloads: () => renderPhoneDownloads(phone),
+    phoneRow: () => renderPhoneRow(phone),
+    phoneAnswer: () => renderPhoneAnswer(phone),
+  };
+  const words: typeof WORDS = { ...WORDS, "%PHONES%": phoneNames(phone) };
   return {
     name: "video-prerender",
+    configureServer(server) {
+      server.middlewares.use(ANDROID_PATH, (_request, response) => {
+        response.end("An example for development. The app itself will be on video.hubnx.com/app/.\n");
+      });
+    },
     transformIndexHtml: {
       order: "pre",
       handler(html) {
@@ -76,12 +93,12 @@ function prerender(): Plugin {
           // The share tags read the page's own title and description, so they go in before the other parts.
           .replace("<!--share-->", () => renderShareTags(html, SITE_URL))
           .replace(/<!--([a-zA-Z]+)-->/g, (_comment, name: string) => {
-            const part = PARTS[name];
+            const part = parts[name];
             if (!part) throw new Error(`no part called ${name} for <!--${name}-->`);
             return part();
           })
           .replace(/%[A-Z_]+%/g, (token) => {
-            const word = WORDS[token];
+            const word = words[token];
             if (word === undefined) throw new Error(`no word for ${token}`);
             return word;
           });
@@ -89,31 +106,42 @@ function prerender(): Plugin {
       },
     },
     generateBundle() {
-      const sitemap = sitemapXml();
+      if (phone.android) this.emitFile({ type: "asset", fileName: ANDROID_PATH.slice(1), source: androidFile(phone.android, apk) });
+      const sitemap = sitemapXml(phone);
       if (sitemap) this.emitFile({ type: "asset", fileName: "sitemap.xml", source: sitemap });
-      this.emitFile({ type: "asset", fileName: "robots.txt", source: robotsTxt() });
+      this.emitFile({ type: "asset", fileName: "robots.txt", source: robotsTxt(phone) });
     },
   };
 }
 
 const page = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
-export default defineConfig({
-  plugins: [prerender(), licensesPage({ siteUrl: SITE_URL }), chromiumNoticesPage()],
-  build: {
-    rolldownOptions: {
-      input: {
-        home: page("./index.html"),
-        download: page("./download/index.html"),
-        about: page("./about/index.html"),
-        // For Premiere Rush's users, after Adobe ended it (docs/research/premiere-rush-switching.md).
-        premiereRush: page("./premiere-rush-alternative/index.html"),
-        feedback: page("./feedback/index.html"),
-        privacy: page("./privacy/index.html"),
-        terms: page("./terms/index.html"),
-        licenses: page("./licenses/index.html"),
-        notFound: page("./404.html"), // CloudFront shows it for any missing address
+export function downloadPages(phone: PhoneDownload) {
+  return {
+    home: page("./index.html"),
+    download: page("./download/index.html"),
+    ...(phoneNames(phone) ? { app: page("./app/index.html") } : {}),
+  };
+}
+
+export default defineConfig(({ command }) => {
+  const phone = command === "serve" ? examplePhoneDownload : phoneDownload;
+  return {
+    plugins: [prerender(phone), licensesPage({ siteUrl: SITE_URL }), chromiumNoticesPage()],
+    build: {
+      rolldownOptions: {
+        input: {
+          ...downloadPages(phone),
+          about: page("./about/index.html"),
+          // For Premiere Rush's users, after Adobe ended it (docs/research/premiere-rush-switching.md).
+          premiereRush: page("./premiere-rush-alternative/index.html"),
+          feedback: page("./feedback/index.html"),
+          privacy: page("./privacy/index.html"),
+          terms: page("./terms/index.html"),
+          licenses: page("./licenses/index.html"),
+          notFound: page("./404.html"), // CloudFront shows it for any missing address
+        },
       },
     },
-  },
+  };
 });

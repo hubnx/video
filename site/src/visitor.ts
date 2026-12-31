@@ -10,9 +10,16 @@ interface ClientHints {
   getHighEntropyValues(hints: string[]): Promise<{ architecture?: string }>;
 }
 
-export async function visitorTarget(): Promise<Target | null> {
+export function visitorPhone(): "apple" | "android" | null {
   const agent = navigator.userAgent;
-  if (/iPhone|iPad|Android/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)) return null;
+  if (/Android/.test(agent)) return "android";
+  if (/iPhone|iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)) return "apple";
+  return null;
+}
+
+export async function visitorTarget(): Promise<Target | null> {
+  if (visitorPhone()) return null;
+  const agent = navigator.userAgent;
   if (/Windows/.test(agent)) return "win-x64"; // an Arm PC runs the x64 installer too
   if (/Linux|X11/.test(agent)) return "linux-x64";
   if (!/Macintosh/.test(agent)) return null;

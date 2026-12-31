@@ -333,6 +333,61 @@ main {
   text-align: center;
 }
 
+.phone-app {
+  overflow-wrap: anywhere;
+}
+
+.phone-app .download {
+  grid-row: span 3;
+}
+
+.phone-app .download:only-child {
+  max-width: var(--reading);
+  justify-self: center;
+}
+
+/* The words in the middle of a button as tall as its neighbour's, the arrow of a link that leaves the site beside them. */
+.phone-app .button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* The app's own screen: above the words on a phone, beside them where there's room. */
+.phone-shot img {
+  display: block;
+  width: min(280px, 100%);
+  height: auto;
+  margin: 40px auto 0;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  box-shadow: var(--shadow);
+}
+
+@media (min-width: 900px) {
+  .phone-about {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 56px;
+  }
+
+  .phone-about .document {
+    margin-inline: 0;
+  }
+
+  .phone-shot {
+    order: 1;
+  }
+}
+
+[data-phones] {
+  padding-block: 10px;
+  overflow-wrap: anywhere;
+}
+
 /* The .deb, Linux's other download, on a line of its own under the AppImage, never wrapped after a dot. */
 .download .also {
   display: block;
