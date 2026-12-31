@@ -1,0 +1,48 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "hubnx Video",
+    "documentationUrl": "https://video.hubnx.com/"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:video.hubnx.com:video-editor",
+      "displayName": "hubnx Video",
+      "type": "application/ld+json",
+      "description": "A free, open-source video editor for talking videos. It captions speech in English and 24 other European languages, finds long pauses to cut, cleans up the voice and makes vertical shorts. Exports up to 4K with no watermark. No account, and videos stay on your computer. It edits one video at a time: no second clip, music or titles yet. Open it at https://video.hubnx.com/",
+      "tags": [
+        "video editor",
+        "captions",
+        "silence removal",
+        "shorts"
+      ],
+      "representativeQueries": [
+        "cut the long pauses out of a video of me talking",
+        "add captions to a video for free with no watermark",
+        "turn a landscape talk into a vertical short",
+        "edit a video by deleting words in the transcript"
+      ],
+      "data": {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "hubnx Video",
+        "url": "https://video.hubnx.com/",
+        "description": "A free, open-source video editor for talking videos. It captions speech in English and 24 other European languages, finds long pauses to cut, cleans up the voice and makes vertical shorts. Exports up to 4K with no watermark. No account, and videos stay on your computer. It edits one video at a time: no second clip, music or titles yet.",
+        "operatingSystem": "macOS 13 or later, Windows 10 or 11, 64-bit Linux",
+        "applicationCategory": "MultimediaApplication",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "Hub Nexus",
+          "url": "https://www.hubnx.com"
+        },
+        "downloadUrl": "https://video.hubnx.com/download/"
+      }
+    }
+  ]
+}

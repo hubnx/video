@@ -21,7 +21,7 @@ export function robotsMeta(): string {
 const RULES = "User-agent: *\nAllow: /\nDisallow: /download/*.\nAllow: /download/$\n";
 
 export function robotsTxt(): string {
-  return INDEXED ? `${RULES}\nSitemap: ${SITE_URL}/sitemap.xml\n` : RULES;
+  return INDEXED ? `${RULES}\nSitemap: ${SITE_URL}/sitemap.xml\nAgentmap: ${SITE_URL}/.well-known/ai-catalog.json\n` : RULES;
 }
 
 /** Empty until the site is in search. */
