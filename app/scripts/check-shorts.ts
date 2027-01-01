@@ -20,7 +20,7 @@
  *   pnpm build && pnpm exec node scripts/check-shorts.ts
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { _electron as electron, type ElectronApplication, type Page } from "playwright-core";
 import { words } from "../src/words.ts";
@@ -95,12 +95,17 @@ const said = "Today I'm showing how a long talk becomes a short. The camera foll
 const speech = path.join(clips, "speech.aiff");
 execFileSync("say", ["-o", speech, said]);
 const talk = path.join(clips, "talk.mp4");
-run("-f", "lavfi", "-i", `color=c=gray:size=1280x720:rate=${SYNC_RATE}`, "-loop", "1", "-i", face,
-  "-f", "lavfi", "-i", `aevalsrc='if(between(t,1,1+1/${SYNC_RATE}),sin(2*PI*1000*t),0)':s=48000:d=2.5`, "-i", speech,
+// The sound first, so the picture can be told its length: in FFmpeg 6.1 `-shortest` never ends beside a looped picture.
+const sound = path.join(clips, "talk.raw");
+const asSound = ["-f", "s16le", "-ar", "48000", "-ac", "1"];
+run("-f", "lavfi", "-i", `aevalsrc='if(between(t,1,1+1/${SYNC_RATE}),sin(2*PI*1000*t),0)':s=48000:d=2.5`, "-i", speech,
+  "-filter_complex", "[1:a]aresample=48000,aformat=channel_layouts=mono,apad=pad_dur=2[s];[0:a][s]concat=n=2:v=0:a=1[a]",
+  "-map", "[a]", ...asSound, sound);
+run("-f", "lavfi", "-i", `color=c=gray:size=1280x720:rate=${SYNC_RATE}`, "-loop", "1", "-i", face, ...asSound, "-i", sound,
   "-filter_complex", `[0:v]geq=lum='if(eq(N,${SYNC_RATE}),if(gt(Y,H/4),235,90),90)':cb=128:cr=128,format=yuv420p[grey];`
-    + `[1:v]scale=-2:360[f];[grey][f]overlay=x=380:y=200:enable='gte(t,2)'[v];`
-    + "[3:a]aresample=48000,aformat=channel_layouts=mono,apad=pad_dur=2[s];[2:a][s]concat=n=2:v=0:a=1[a]",
-  "-map", "[v]", "-map", "[a]", "-shortest", "-c:v", "libx264", "-g", "30", "-pix_fmt", "yuv420p", "-c:a", "aac", talk);
+    + `[1:v]scale=-2:360[f];[grey][f]overlay=x=380:y=200:enable='gte(t,2)'[v]`,
+  "-map", "[v]", "-map", "2:a", "-t", String(statSync(sound).size / (2 * 48_000)),
+  "-c:v", "libx264", "-g", "30", "-pix_fmt", "yuv420p", "-c:a", "aac", talk);
 
 async function openClip(app: ElectronApplication, page: Page, file: string): Promise<void> {
   await app.evaluate(({ dialog }, chosen) => {
@@ -289,20 +294,31 @@ async function exportShort(app: ElectronApplication, page: Page, file: string): 
     const gap = Math.abs(sync.flash / SYNC_RATE - sync.beepAt);
     expect(sync.flash >= 0 && gap <= 1 / SYNC_RATE + 1e-6, `the flash (frame ${sync.flash}) and the beep (${sync.beepAt.toFixed(3)} s) within a frame`);
     // The captions: the lit word's yellow (#ffd84d, preview/captions.ts), looked for in frames through the talk at a
-    // quarter size, and where on the picture it sits.
+    // quarter size, and where on the picture it sits. A forehead in the light comes to 240, 175, 125.
     const frames = execFileSync(maker, ["-hide_banner", "-loglevel", "error", "-ss", "2.5", "-i", exported, "-vf", "fps=2,scale=270:480", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 256 * 1024 * 1024 });
     const frameBytes = 270 * 480 * 3;
     const rows: number[] = [];
+    const astray = new Map<number, number>(); // the frame, and its yellow outside the lower third
     for (let start = 0; start + frameBytes <= frames.length; start += frameBytes) {
       for (let pixel = 0; pixel < 270 * 480; pixel++) {
         const [red, green, blue] = [frames[start + pixel * 3]!, frames[start + pixel * 3 + 1]!, frames[start + pixel * 3 + 2]!];
-        if (red > 200 && green > 170 && blue < 130 && red - blue > 100) rows.push(Math.floor(pixel / 270) / 480);
+        if (red > 225 && green > 185 && blue < 110) {
+          const row = Math.floor(pixel / 270) / 480;
+          rows.push(row);
+          if (row < 0.55 || row > 0.8) astray.set(start / frameBytes, (astray.get(start / frameBytes) ?? 0) + 1);
+        }
       }
     }
     rows.sort((one, other) => one - other);
     const lowest = rows[Math.floor(rows.length * 0.02)] ?? -1;
     const highest = rows[Math.floor(rows.length * 0.98)] ?? -1;
-    expect(rows.length > 50 && lowest >= 0.55 && highest <= 0.8,
+    const sitRight = rows.length > 50 && lowest >= 0.55 && highest <= 0.8;
+    if (!sitRight && astray.size) { // the frame that has most of it, to look at
+      const [frame, count] = [...astray].sort((one, other) => other[1] - one[1])[0]!;
+      run("-ss", String(2.5 + frame / 2), "-i", exported, "-frames:v", "1", path.join(folder, "captions-astray.png"));
+      console.log(`yellow outside the lower third in ${astray.size} frames, most (${count}) at ${2.5 + frame / 2} s: captions-astray.png`);
+    }
+    expect(sitRight,
       `the lit captions sit in the lower third (${rows.length} yellow pixels, from ${(lowest * 100).toFixed(0)}% to ${(highest * 100).toFixed(0)}% down)`);
     results.export = { size, sync, captionRows: [lowest, highest] };
   }
