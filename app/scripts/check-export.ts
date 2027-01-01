@@ -298,8 +298,8 @@ try {
   });
   const lowBand = execFileSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-ss", "12", "-i", captioned, "-frames:v", "1", "-vf", "crop=iw:ih*0.15:0:ih*0.8,scale=320:-2",
     "-f", "rawvideo", "-pix_fmt", "gray", "-"]);
-  const bright = lowBand.filter((value) => value > 230).length;
-  expect(bright > 300, `captions drawn into the exported picture (${bright} bright pixels in its lower band at 12 s)`);
+  const bright = lowBand.filter((value) => value > 230).length; // 0 without captions; with them 411 on a Mac, 285 on Linux, whose letters are thinner.
+  expect(bright > 100, `captions drawn into the exported picture (${bright} bright pixels in its lower band at 12 s)`);
 
   // A minute of a phone's 4K HEVC, at 4K.
   const big = path.join(folder, "phone-4k.mp4");
